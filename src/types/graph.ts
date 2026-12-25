@@ -1,0 +1,128 @@
+export type TransportMode = 'rail' | 'sbahn' | 'bus' | 'tram' | 'bike' | 'walk';
+
+export type NodeType = 'hub' | 'region' | 'poi' | 'accommodation' | 'event';
+
+export type ElevatorStatus = 'step_free' | 'ramp_only' | 'operational' | 'caution';
+
+export type TravelProfile = 'bike' | 'walk' | 'accessible';
+
+export type RoutePreference = 'balanced' | 'fastest' | 'scenic_bike';
+
+export interface KnowledgeNode {
+  id: string;
+  type: NodeType;
+  is_core_hub: boolean;
+  name: string;
+  short_name: string;
+  region_label: string;
+  country: 'DE' | 'FR' | 'CH';
+  coordinates: [number, number]; // [lng, lat]
+  elevation_m: number;
+  available_modes: TransportMode[];
+  platforms?: number;
+  accessibility_notes: string;
+  elevator_status: ElevatorStatus;
+  elevator_notes: string;
+  bike_transfer_rating: number; // 1.0 - 5.0
+  recommended_transfer_min: Record<TravelProfile, number>;
+  bike_infrastructure: string[];
+  community_notes: string[];
+  last_verified_at: string;
+  event_date?: string;
+  placeholders: {
+    community_feedback_count: number;
+    linked_accommodations: string[];
+    linked_events: string[];
+  };
+}
+
+export interface BikeCarriagePolicy {
+  allowed: boolean;
+  rating: 'excellent' | 'good' | 'restricted';
+  cost: string;
+  notes: string;
+}
+
+export interface KnowledgeEdge {
+  id: string;
+  from: string;
+  to: string;
+  bidirectional: boolean;
+  mode: Exclude<TransportMode, 'tram'>;
+  line_name: string;
+  operator: string;
+  frequency_min: number;
+  duration_min: number;
+  distance_km: number;
+  elevation_gain_m: number;
+  bike_carriage: BikeCarriagePolicy;
+  accessibility: string;
+  booking_provider: 'db' | 'sncf' | 'none';
+  geometry: [number, number][]; // [lng, lat][]
+}
+
+export interface KnowledgeGraph {
+  schema_version: string;
+  pilot_region: {
+    id: string;
+    name: string;
+    center: [number, number];
+    default_zoom: number;
+    bounds: [[number, number], [number, number]];
+  };
+  nodes: KnowledgeNode[];
+  edges: KnowledgeEdge[];
+}
+
+export interface RouteLeg {
+  edgeId: string;
+  fromNodeId: string;
+  toNodeId: string;
+  mode: KnowledgeEdge['mode'];
+  lineName: string;
+  operator: string;
+  durationMin: number;
+  distanceKm: number;
+  elevationGainM: number;
+  departTime: string;
+  arriveTime: string;
+  bikeCarriage: BikeCarriagePolicy;
+  accessibility: string;
+  bookingProvider: KnowledgeEdge['booking_provider'];
+  geometry: [number, number][];
+  osmEnriched?: boolean;
+  /** True when user stays on the same train/line across an intermediate station */
+  stayOnBoardFromPrevious?: boolean;
+  transferBefore?: {
+    hubId: string;
+    hubName: string;
+    bufferMin: number;
+    elevatorStatus: ElevatorStatus;
+    elevatorNotes: string;
+    bikeRating: number;
+    warning?: string;
+  };
+}
+
+export interface ComputedRoute {
+  id: string;
+  label: string;
+  subtitle: string;
+  legs: RouteLeg[];
+  totalDurationMin: number;
+  totalDistanceKm: number;
+  totalElevationGainM: number;
+  transferCount: number;
+  bikeDistanceKm: number;
+  railDistanceKm: number;
+  busDistanceKm: number;
+  walkDistanceKm: number;
+  departTime: string;
+  arriveTime: string;
+  co2TripKg: number;
+  co2CarKg: number;
+  co2SavedKg: number;
+  crossBorder: boolean;
+  bikeFriendlyScore: 'hoch' | 'mittel' | 'eingeschränkt';
+  warnings: string[];
+}
