@@ -1,15 +1,16 @@
-import { Download, X } from 'lucide-react';
-import type { KnowledgeGraph } from '../types/graph';
+import { Download, MessageSquare, X } from 'lucide-react';
+import type { KnowledgeGraph, NodeComment } from '../types/graph';
+import { exportCommentsAsJson } from '../lib/commentStore';
 
 interface GraphDataDrawerProps {
   graph: KnowledgeGraph;
+  comments: NodeComment[];
   onClose: () => void;
 }
 
-export default function GraphDataDrawer({ graph, onClose }: GraphDataDrawerProps) {
+export default function GraphDataDrawer({ graph, comments, onClose }: GraphDataDrawerProps) {
   const coreHubs = graph.nodes.filter((n) => n.is_core_hub);
   const regionsAndPois = graph.nodes.filter((n) => n.type === 'region' || n.type === 'poi');
-  const placeholders = graph.nodes.filter((n) => n.type === 'accommodation' || n.type === 'event');
 
   const handleDownloadJson = () => {
     const blob = new Blob([JSON.stringify(graph, null, 2)], {
@@ -18,7 +19,7 @@ export default function GraphDataDrawer({ graph, onClose }: GraphDataDrawerProps
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'knowledge-graph-suedbaden-vogesen.json';
+    a.download = 'knowledge-graph-suedbaden-elsass-ch.json';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -29,7 +30,7 @@ export default function GraphDataDrawer({ graph, onClose }: GraphDataDrawerProps
     schema_version: graph.schema_version,
     pilot_region: graph.pilot_region.name,
     sample_hub: coreHubs[0],
-    sample_cross_border_edge: graph.edges.find((e) => e.id === 'edge-breisach-neufbrisach-bike'),
+    latest_user_comment: comments[0] || '(Noch kein eigener Kommentar angelegt)',
   };
 
   return (
@@ -53,7 +54,7 @@ export default function GraphDataDrawer({ graph, onClose }: GraphDataDrawerProps
         <div className="stats-strip">
           <div className="stat-tile">
             <div className="stat-value">{coreHubs.length}</div>
-            <div className="stat-label">Start-Hubs (DE &amp; FR)</div>
+            <div className="stat-label">Hubs (DE / FR / CH)</div>
           </div>
           <div className="stat-tile">
             <div className="stat-value">{regionsAndPois.length}</div>
@@ -64,26 +65,30 @@ export default function GraphDataDrawer({ graph, onClose }: GraphDataDrawerProps
             <div className="stat-label">Graph-Verbindungen</div>
           </div>
           <div className="stat-tile">
-            <div className="stat-value">{placeholders.length}</div>
-            <div className="stat-label">Unterkunft/Event-Slots</div>
+            <div className="stat-value">{comments.length}</div>
+            <div className="stat-label">Eigene Kommentare</div>
           </div>
         </div>
 
-        <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--ink-secondary)', lineHeight: 1.5 }}>
-          Der Graph enthält die 7 Start-Hubs (Freiburg Hbf, Offenburg, Titisee, Lörrach, Müllheim,
-          Breisach, Colmar), Naturziele sowie vorbereitete Knoten-Typen für Unterkünfte und zeitliche
-          Events inklusive <code>accessibility_notes</code>, <code>bike_transfer_rating</code> und
-          Fahrradmitnahme-Regeln.
+        <p style={{ margin: 0, fontSize: '0.81rem', color: 'var(--ink-secondary)', lineHeight: 1.5 }}>
+          Alle Knoten tragen offizielle DB-IBNR- &amp; SBB-IDs sowie Umstiegsattribute. Deine
+          Kommentare zu Knoten und freien Zielen werden aktuell lokal im Browser gespeichert und
+          entsprechen bereits dem Schema für den späteren Google-Cloud-Ausbau (Firestore).
         </p>
 
         <pre className="code-preview">{JSON.stringify(sampleSchema, null, 2)}</pre>
 
         <div className="action-row">
-          <button type="button" className="btn" onClick={onClose}>
-            Zurück zur Karte
+          <button
+            type="button"
+            className="btn"
+            disabled={comments.length === 0}
+            onClick={() => exportCommentsAsJson(comments)}
+          >
+            <MessageSquare size={15} /> Kommentare exportieren ({comments.length})
           </button>
           <button type="button" className="btn btn--primary" onClick={handleDownloadJson}>
-            <Download size={15} /> Komplette JSON-Datei laden
+            <Download size={15} /> Wissensgraph-JSON laden
           </button>
         </div>
       </div>

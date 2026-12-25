@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Accessibility,
   AlertTriangle,
@@ -13,6 +13,7 @@ import {
   Footprints,
   Leaf,
   Map as MapIcon,
+  MessageSquarePlus,
   Navigation,
   RefreshCw,
   Route,
@@ -22,37 +23,43 @@ import type {
   ComputedRoute,
   KnowledgeGraph,
   KnowledgeNode,
+  NodeComment,
+  RouteEndpoint,
   RoutePreference,
   TravelProfile,
 } from './types/graph';
-import { findIntermodalRoutes } from './lib/router';
 import {
   downloadRouteGpx,
   downloadRouteIcs,
   getBookingLinks,
 } from './lib/exporters';
+import {
+  addComment,
+  buildCustomDestinationNodes,
+  deleteComment,
+  loadComments,
+  type NewCommentInput,
+} from './lib/commentStore';
+import {
+  computeFreeIntermodalRoutes,
+  isWithinPilotRegion,
+  nodeToEndpoint,
+  reverseGeocodeRegionalPoint,
+} from './lib/freeRouting';
 import MapView from './components/MapView';
 import HubInspector from './components/HubInspector';
 import JourneyModeModal from './components/JourneyModeModal';
 import GraphDataDrawer from './components/GraphDataDrawer';
 import LiveTimetableCard from './components/LiveTimetableCard';
+import PlaceSearchInput from './components/PlaceSearchInput';
 
 interface PresetTrip {
   id: string;
   label: string;
-  from: string;
-  to: string;
+  from: RouteEndpoint;
+  to: RouteEndpoint;
   profile: TravelProfile;
 }
-
-const PRESET_TRIPS: PresetTrip[] = [
-  { id: 'fr-colmar', label: 'Freiburg → Colmar (DE/FR)', from: 'freiburg-hbf', to: 'colmar', profile: 'bike' },
-  { id: 'fr-basel', label: 'Freiburg → Basel SBB (DE/CH)', from: 'freiburg-hbf', to: 'basel-sbb', profile: 'bike' },
-  { id: 'fr-feldberg', label: 'Freiburg → Feldberg', from: 'freiburg-hbf', to: 'feldberg-pass', profile: 'bike' },
-  { id: 'lo-zurich', label: 'Lörrach → Zürich HB (CH)', from: 'loerrach', to: 'zuerich-hb', profile: 'bike' },
-  { id: 'og-titisee', label: 'Offenburg → Titisee', from: 'offenburg', to: 'titisee', profile: 'bike' },
-  { id: 'fr-munster', label: 'Freiburg → Vogesen', from: 'freiburg-hbf', to: 'munster-vogesen', profile: 'bike' },
-];
 
 const MODE_META: Record<string, { label: string; className: string }> = {
   rail: { label: 'Bahn', className: 'badge--rail' },
@@ -84,31 +91,70 @@ function todayIso(): string {
   return `${y}-${m}-${d}`;
 }
 
+function endpointToInspectableNode(ep: RouteEndpoint): KnowledgeNode {
+  return {
+    id: ep.id,
+    type: 'custom_destination',
+    is_core_hub: false,
+    name: ep.name,
+    short_name: ep.shortName,
+    region_label: ep.subtitle,
+    country: ep.country,
+    coordinates: ep.coordinates,
+    elevation_m: 300,
+    available_modes: ['bike', 'walk'],
+    accessibility_notes: 'Frei gewählter Punkt in der Region Freiburg / Elsass / Schweiz.',
+    elevator_status: 'step_free',
+    elevator_notes: 'Füge hier eigene Tipps zu Radwegen, Einkehr oder ÖPNV-Anbindung hinzu.',
+    bike_transfer_rating: 4.5,
+    recommended_transfer_min: { walk: 3, bike: 5, accessible: 5 },
+    bike_infrastructure: ['Freie intermodale Anreise über nahegelegene Hubs'],
+    community_notes: [],
+    last_verified_at: todayIso(),
+    placeholders: {
+      community_feedback_count: 0,
+      linked_accommodations: [],
+      linked_events: [],
+    },
+  };
+}
+
 export default function App() {
   const [graph, setGraph] = useState<KnowledgeGraph | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [fromId, setFromId] = useState('freiburg-hbf');
-  const [toId, setToId] = useState('colmar');
+  const [fromEndpoint, setFromEndpoint] = useState<RouteEndpoint | null>(null);
+  const [toEndpoint, setToEndpoint] = useState<RouteEndpoint | null>(null);
   const [profile, setProfile] = useState<TravelProfile>('bike');
   const [preference, setPreference] = useState<RoutePreference>('balanced');
   const [departureTime, setDepartureTime] = useState('09:15');
   const [travelDate, setTravelDate] = useState(todayIso);
 
+  const [baseRoutes, setBaseRoutes] = useState<ComputedRoute[]>([]);
+  const [routingLoading, setRoutingLoading] = useState(false);
   const [selectedRouteIndex, setSelectedRouteIndex] = useState(0);
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+
+  const [comments, setComments] = useState<NodeComment[]>(() => loadComments());
+  const [inspectedNode, setInspectedNode] = useState<KnowledgeNode | null>(null);
+  const [mapPickMode, setMapPickMode] = useState<'start' | 'end' | null>(null);
+  const [mapNotice, setMapNotice] = useState<string | null>(null);
+
   const [showKnowledgeOverlay, setShowKnowledgeOverlay] = useState(false);
   const [showJourneyMode, setShowJourneyMode] = useState(false);
   const [showGraphDrawer, setShowGraphDrawer] = useState(false);
   const [mobileView, setMobileView] = useState<'planner' | 'map'>('planner');
 
-  // Optional live BRouter OSM bike-geometry enrichment
+  // Optional live BRouter OSM bike-geometry enrichment for curated routes
   const [osmOverrides, setOsmOverrides] = useState<
-    Record<string, { coordinates: [number, number][]; distance_km: number; elevation_gain_m: number; duration_min: number }>
+    Record<
+      string,
+      { coordinates: [number, number][]; distance_km: number; elevation_gain_m: number; duration_min: number }
+    >
   >({});
   const [osmLoading, setOsmLoading] = useState(false);
   const [osmMessage, setOsmMessage] = useState<{ kind: 'info' | 'warning'; text: string } | null>(null);
 
+  // Load Knowledge Graph (dual-compatible: GitHub Pages static + Cloud Run /api/graph)
   useEffect(() => {
     let cancelled = false;
     const loadGraph = async () => {
@@ -122,7 +168,13 @@ export default function App() {
             continue;
           }
           const data = (await res.json()) as KnowledgeGraph;
-          if (!cancelled) setGraph(data);
+          if (!cancelled) {
+            setGraph(data);
+            const fr = data.nodes.find((n) => n.id === 'freiburg-hbf');
+            const colmar = data.nodes.find((n) => n.id === 'colmar');
+            if (fr) setFromEndpoint(nodeToEndpoint(fr));
+            if (colmar) setToEndpoint(nodeToEndpoint(colmar));
+          }
           return;
         } catch (err) {
           lastErr = err instanceof Error ? err.message : 'Netzwerkfehler';
@@ -138,33 +190,143 @@ export default function App() {
     };
   }, []);
 
+  const existingNodeIds = useMemo(
+    () => new Set(graph ? graph.nodes.map((n) => n.id) : []),
+    [graph]
+  );
+
+  const customDestinationNodes = useMemo(
+    () => buildCustomDestinationNodes(comments, existingNodeIds),
+    [comments, existingNodeIds]
+  );
+
   const nodeMap = useMemo(() => {
-    if (!graph) return new Map<string, KnowledgeNode>();
-    return new Map(graph.nodes.map((n) => [n.id, n]));
+    const map = new Map<string, KnowledgeNode>();
+    if (graph) {
+      for (const n of graph.nodes) map.set(n.id, n);
+    }
+    for (const c of customDestinationNodes) map.set(c.id, c);
+    return map;
+  }, [graph, customDestinationNodes]);
+
+  const commentCountsByTarget = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const c of comments) {
+      counts[c.targetId] = (counts[c.targetId] || 0) + 1;
+    }
+    return counts;
+  }, [comments]);
+
+  const presetTrips: PresetTrip[] = useMemo(() => {
+    if (!graph) return [];
+    const byId = (id: string) => graph.nodes.find((n) => n.id === id);
+    const list: PresetTrip[] = [];
+    const fr = byId('freiburg-hbf');
+    const colmar = byId('colmar');
+    const basel = byId('basel-sbb');
+    const feldberg = byId('feldberg-pass');
+    const loerrach = byId('loerrach');
+    const zuerich = byId('zuerich-hb');
+
+    if (fr && colmar) {
+      list.push({
+        id: 'fr-colmar',
+        label: 'Freiburg → Colmar (DE/FR)',
+        from: nodeToEndpoint(fr),
+        to: nodeToEndpoint(colmar),
+        profile: 'bike',
+      });
+    }
+    if (fr && basel) {
+      list.push({
+        id: 'fr-basel',
+        label: 'Freiburg → Basel SBB (DE/CH)',
+        from: nodeToEndpoint(fr),
+        to: nodeToEndpoint(basel),
+        profile: 'bike',
+      });
+    }
+    if (fr && feldberg) {
+      list.push({
+        id: 'fr-feldberg',
+        label: 'Freiburg → Feldberg',
+        from: nodeToEndpoint(fr),
+        to: nodeToEndpoint(feldberg),
+        profile: 'bike',
+      });
+    }
+    if (loerrach && zuerich) {
+      list.push({
+        id: 'lo-zurich',
+        label: 'Lörrach → Zürich HB (CH)',
+        from: nodeToEndpoint(loerrach),
+        to: nodeToEndpoint(zuerich),
+        profile: 'bike',
+      });
+    }
+    // Free cross-border example: Staufen -> Riquewihr (Elsass)
+    list.push({
+      id: 'free-staufen-riquewihr',
+      label: 'Freie Route: Staufen → Riquewihr',
+      from: {
+        kind: 'custom',
+        id: 'custom:7.7315,47.8819',
+        name: 'Staufen im Breisgau',
+        shortName: 'Staufen',
+        subtitle: 'Ort · Baden-Württemberg (DE)',
+        country: 'DE',
+        coordinates: [7.7315, 47.8819],
+      },
+      to: {
+        kind: 'custom',
+        id: 'custom:7.2980,48.1661',
+        name: 'Riquewihr (Elsass)',
+        shortName: 'Riquewihr',
+        subtitle: 'Weindorf · Haut-Rhin (FR)',
+        country: 'FR',
+        coordinates: [7.298, 48.1661],
+      },
+      profile: 'bike',
+    });
+
+    return list;
   }, [graph]);
 
-  const coreHubs = useMemo(
-    () => (graph ? graph.nodes.filter((n) => n.is_core_hub) : []),
-    [graph]
-  );
+  // Compute routes (both curated graph & free custom endpoints!)
+  useEffect(() => {
+    if (!graph || !fromEndpoint || !toEndpoint) return;
+    if (fromEndpoint.id === toEndpoint.id) {
+      setBaseRoutes([]);
+      return;
+    }
 
-  const regionNodes = useMemo(
-    () => (graph ? graph.nodes.filter((n) => n.type === 'region' || n.type === 'poi') : []),
-    [graph]
-  );
+    let cancelled = false;
+    const isFree = fromEndpoint.kind === 'custom' || toEndpoint.kind === 'custom';
+    if (isFree) setRoutingLoading(true);
 
-  const baseRoutes = useMemo(() => {
-    if (!graph) return [];
-    return findIntermodalRoutes(graph, {
-      fromId,
-      toId,
+    computeFreeIntermodalRoutes(
+      graph,
+      fromEndpoint,
+      toEndpoint,
       departureTime,
+      travelDate,
       profile,
-      preference,
+      preference
+    ).then((computed) => {
+      if (!cancelled) {
+        setBaseRoutes(computed);
+        setSelectedRouteIndex(0);
+        setRoutingLoading(false);
+        setOsmMessage(null);
+      }
     });
-  }, [graph, fromId, toId, departureTime, profile, preference]);
 
-  // Apply any fetched OSM bike leg refinements transparently
+    return () => {
+      cancelled = true;
+    };
+  }, [graph, fromEndpoint, toEndpoint, departureTime, travelDate, profile, preference]);
+
+  // Apply optional manual BRouter refinements on curated routes
   const routes: ComputedRoute[] = useMemo(() => {
     return baseRoutes.map((route) => {
       let updated = false;
@@ -186,7 +348,10 @@ export default function App() {
         nextLegs.reduce((sum, l) => sum + l.distanceKm, 0).toFixed(1)
       );
       const bikeDistanceKm = Number(
-        nextLegs.filter((l) => l.mode === 'bike').reduce((sum, l) => sum + l.distanceKm, 0).toFixed(1)
+        nextLegs
+          .filter((l) => l.mode === 'bike')
+          .reduce((sum, l) => sum + l.distanceKm, 0)
+          .toFixed(1)
       );
       const totalElevationGainM = nextLegs.reduce((sum, l) => sum + l.elevationGainM, 0);
       return {
@@ -199,13 +364,8 @@ export default function App() {
     });
   }, [baseRoutes, osmOverrides]);
 
-  useEffect(() => {
-    setSelectedRouteIndex(0);
-    setOsmMessage(null);
-  }, [fromId, toId, profile, preference]);
-
   const activeRoute = routes[selectedRouteIndex] || routes[0] || null;
-  const selectedNode = selectedNodeId ? nodeMap.get(selectedNodeId) || null : null;
+
   const bookingLinks = useMemo(
     () =>
       activeRoute
@@ -217,7 +377,7 @@ export default function App() {
   const liveTransitPair = useMemo(() => {
     if (!activeRoute) return null;
     const transitLegs = activeRoute.legs.filter(
-      (l) => l.mode === 'rail' || l.mode === 'sbahn' || l.mode === 'bus'
+      (l) => (l.mode === 'rail' || l.mode === 'sbahn' || l.mode === 'bus') && !l.liveTransit
     );
     if (transitLegs.length === 0) return null;
     const fromNode = nodeMap.get(transitLegs[0].fromNodeId);
@@ -227,20 +387,55 @@ export default function App() {
   }, [activeRoute, nodeMap]);
 
   const handleSwap = () => {
-    setFromId(toId);
-    setToId(fromId);
+    if (!fromEndpoint || !toEndpoint) return;
+    setFromEndpoint(toEndpoint);
+    setToEndpoint(fromEndpoint);
   };
 
-  const handlePreset = (preset: PresetTrip) => {
-    setFromId(preset.from);
-    setToId(preset.to);
-    setProfile(preset.profile);
-    setSelectedRouteIndex(0);
-  };
+  const handleAddComment = useCallback((input: NewCommentInput) => {
+    const updated = addComment(input);
+    setComments(updated);
+  }, []);
+
+  const handleDeleteComment = useCallback((commentId: string) => {
+    const updated = deleteComment(commentId);
+    setComments(updated);
+  }, []);
+
+  const handleMapClickLocation = useCallback(
+    async (lng: number, lat: number) => {
+      if (!isWithinPilotRegion(lng, lat)) {
+        setMapNotice(
+          'Bitte wähle einen Punkt innerhalb der Region Freiburg, Schwarzwald, Elsass oder Nordschweiz.'
+        );
+        return;
+      }
+      setMapNotice(null);
+      const endpoint = await reverseGeocodeRegionalPoint(lng, lat);
+
+      if (mapPickMode === 'start') {
+        setFromEndpoint(endpoint);
+        setMapPickMode(null);
+        setMobileView('planner');
+        return;
+      }
+      if (mapPickMode === 'end') {
+        setToEndpoint(endpoint);
+        setMapPickMode(null);
+        setMobileView('planner');
+        return;
+      }
+
+      // Normal map click -> open inspector so user can set Start, set Destination, or add a Comment!
+      const existing = nodeMap.get(endpoint.id);
+      setInspectedNode(existing || endpointToInspectableNode(endpoint));
+    },
+    [mapPickMode, nodeMap]
+  );
 
   const handleEnrichBikeLegsWithOsm = async () => {
     if (!activeRoute) return;
-    const bikeLegs = activeRoute.legs.filter((l) => l.mode === 'bike');
+    const bikeLegs = activeRoute.legs.filter((l) => l.mode === 'bike' && !l.osmEnriched);
     if (bikeLegs.length === 0) return;
 
     setOsmLoading(true);
@@ -268,7 +463,6 @@ export default function App() {
           | { coordinates: [number, number][]; distance_km: number; elevation_gain_m: number; duration_min: number }
           | null = null;
 
-        // 1. Try Node/Cloud Run backend proxy first
         try {
           const proxyRes = await fetch(`/api/bike-route?${params.toString()}`);
           const contentType = proxyRes.headers.get('content-type') || '';
@@ -284,10 +478,9 @@ export default function App() {
             }
           }
         } catch {
-          // Ignore and try direct BRouter on static hosts (e.g. GitHub Pages)
+          // Fallback to direct BRouter on GitHub Pages
         }
 
-        // 2. Direct BRouter OSM GeoJSON fallback for static GitHub Pages
         if (!resolved) {
           const directUrl = `https://brouter.de/brouter?lonlats=${fromNode.coordinates[0]},${fromNode.coordinates[1]}|${toNode.coordinates[0]},${toNode.coordinates[1]}&profile=trekking&alternativeidx=0&format=geojson`;
           const directRes = await fetch(directUrl);
@@ -349,7 +542,7 @@ export default function App() {
     );
   }
 
-  if (!graph) {
+  if (!graph || !fromEndpoint || !toEndpoint) {
     return (
       <main
         style={{
@@ -360,12 +553,18 @@ export default function App() {
           fontWeight: 600,
         }}
       >
-        Lade Pilotregion Südbaden · Schwarzwald · Vogesen …
+        Lade Region Freiburg · Schwarzwald · Elsass · Schweiz …
       </main>
     );
   }
 
-  const hasBikeLegsInActive = Boolean(activeRoute?.legs.some((l) => l.mode === 'bike'));
+  const hasUnenrichedBikeLegs = Boolean(
+    activeRoute?.legs.some((l) => l.mode === 'bike' && !l.osmEnriched)
+  );
+
+  const inspectedComments = inspectedNode
+    ? comments.filter((c) => c.targetId === inspectedNode.id)
+    : [];
 
   return (
     <div className={`app-shell app-shell--mobile-${mobileView}`}>
@@ -386,73 +585,53 @@ export default function App() {
             type="button"
             className="icon-btn"
             onClick={() => setShowGraphDrawer(true)}
-            title="Wissensgraph-Datenstruktur ansehen"
+            title="Wissensgraph & eigene Kommentare ansehen"
           >
             <Database size={14} />
-            <span>Graph</span>
+            <span>Graph{comments.length > 0 ? ` (${comments.length})` : ''}</span>
           </button>
         </header>
 
         <div className="sidebar-scroll">
-          {/* Route Planner Controls */}
-          <section className="planner-card" aria-label="Intermodale Routenplanung">
+          {/* Free Route Planner Controls */}
+          <section className="planner-card" aria-label="Freie intermodale Routenplanung">
             <div className="station-inputs">
               <div className="station-stack">
-                <label className="field-row" htmlFor="select-from">
-                  <span className="field-dot field-dot--start" />
-                  <span className="field-control-wrap">
-                    <span className="field-label">Start</span>
-                    <select
-                      id="select-from"
-                      className="field-select"
-                      value={fromId}
-                      onChange={(e) => setFromId(e.target.value)}
-                    >
-                      <optgroup label="Start-Hubs (Bahnhöfe)">
-                        {coreHubs.map((n) => (
-                          <option key={n.id} value={n.id}>
-                            {n.name} ({n.country})
-                          </option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="Naturregionen &amp; Ziele">
-                        {regionNodes.map((n) => (
-                          <option key={n.id} value={n.id}>
-                            {n.name} ({n.country})
-                          </option>
-                        ))}
-                      </optgroup>
-                    </select>
-                  </span>
-                </label>
+                <PlaceSearchInput
+                  id="input-from"
+                  label="Start (frei oder Hub)"
+                  dotVariant="start"
+                  value={fromEndpoint}
+                  graphNodes={graph.nodes}
+                  customNodes={customDestinationNodes}
+                  pickingOnMap={mapPickMode === 'start'}
+                  onSelect={(ep) => {
+                    setFromEndpoint(ep);
+                    setMapPickMode(null);
+                  }}
+                  onStartMapPick={() => {
+                    setMapPickMode((m) => (m === 'start' ? null : 'start'));
+                    setMobileView('map');
+                  }}
+                />
 
-                <label className="field-row" htmlFor="select-to">
-                  <span className="field-dot field-dot--end" />
-                  <span className="field-control-wrap">
-                    <span className="field-label">Ziel</span>
-                    <select
-                      id="select-to"
-                      className="field-select"
-                      value={toId}
-                      onChange={(e) => setToId(e.target.value)}
-                    >
-                      <optgroup label="Start-Hubs (Bahnhöfe)">
-                        {coreHubs.map((n) => (
-                          <option key={n.id} value={n.id}>
-                            {n.name} ({n.country})
-                          </option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="Naturregionen &amp; Ziele">
-                        {regionNodes.map((n) => (
-                          <option key={n.id} value={n.id}>
-                            {n.name} ({n.country})
-                          </option>
-                        ))}
-                      </optgroup>
-                    </select>
-                  </span>
-                </label>
+                <PlaceSearchInput
+                  id="input-to"
+                  label="Ziel (frei oder Hub)"
+                  dotVariant="end"
+                  value={toEndpoint}
+                  graphNodes={graph.nodes}
+                  customNodes={customDestinationNodes}
+                  pickingOnMap={mapPickMode === 'end'}
+                  onSelect={(ep) => {
+                    setToEndpoint(ep);
+                    setMapPickMode(null);
+                  }}
+                  onStartMapPick={() => {
+                    setMapPickMode((m) => (m === 'end' ? null : 'end'));
+                    setMobileView('map');
+                  }}
+                />
               </div>
 
               <button
@@ -521,17 +700,22 @@ export default function App() {
 
             <div>
               <div className="field-label" style={{ marginBottom: 6 }}>
-                Pilot-Testrouten
+                Schnellstart · Freiburg · Elsass · Schweiz
               </div>
               <div className="presets-bar">
-                {PRESET_TRIPS.map((preset) => {
-                  const isCurrent = preset.from === fromId && preset.to === toId;
+                {presetTrips.map((preset) => {
+                  const isCurrent =
+                    preset.from.id === fromEndpoint.id && preset.to.id === toEndpoint.id;
                   return (
                     <button
                       key={preset.id}
                       type="button"
                       className={`preset-chip${isCurrent ? ' preset-chip--active' : ''}`}
-                      onClick={() => handlePreset(preset)}
+                      onClick={() => {
+                        setFromEndpoint(preset.from);
+                        setToEndpoint(preset.to);
+                        setProfile(preset.profile);
+                      }}
                     >
                       {preset.label}
                     </button>
@@ -541,18 +725,32 @@ export default function App() {
             </div>
           </section>
 
+          {mapNotice && (
+            <div role="alert" className="alert-banner alert-banner--warning">
+              <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>{mapNotice}</span>
+            </div>
+          )}
+
           {/* Route Alternatives */}
-          {fromId === toId ? (
+          {fromEndpoint.id === toEndpoint.id ? (
             <div role="alert" className="alert-banner alert-banner--warning">
               <AlertTriangle size={16} />
               <span>Bitte wähle unterschiedliche Start- und Zielpunkte.</span>
+            </div>
+          ) : routingLoading ? (
+            <div className="alert-banner alert-banner--info">
+              <Compass size={16} style={{ flexShrink: 0 }} />
+              <span>
+                Berechne freie intermodale Routen (Hubs + OpenStreetMap-Radweg + Live-ÖPNV) …
+              </span>
             </div>
           ) : routes.length === 0 ? (
             <div role="alert" className="alert-banner alert-banner--warning">
               <AlertTriangle size={16} />
               <span>
-                Für dieses Profil ist im Pilot-Graphen keine passende Verbindung hinterlegt. Probiere
-                das Profil „Mit Rad“ oder wähle einen der 7 Start-Hubs.
+                Für dieses Profil konnte keine Route berechnet werden – probiere „Mit Rad“ oder
+                wähle einen anderen Start-/Zielpunkt in der Region.
               </span>
             </div>
           ) : (
@@ -632,7 +830,7 @@ export default function App() {
           )}
 
           {/* Active Route Detail & Itinerary */}
-          {activeRoute && (
+          {activeRoute && !routingLoading && (
             <section className="itinerary-card" aria-label="Reiseverlauf und Export">
               <div className="co2-strip">
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
@@ -673,10 +871,15 @@ export default function App() {
                 {activeRoute.legs.map((leg, idx) => {
                   const fromNode = nodeMap.get(leg.fromNodeId);
                   const toNode = nodeMap.get(leg.toNodeId);
+                  const fromLabel = leg.fromLabelOverride || fromNode?.name || leg.fromNodeId;
+                  const toLabel = leg.toLabelOverride || toNode?.name || leg.toNodeId;
                   const modeMeta = MODE_META[leg.mode];
 
                   return (
-                    <div key={`${leg.edgeId}-${idx}`} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div
+                      key={`${leg.edgeId}-${idx}`}
+                      style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                    >
                       {leg.transferBefore && (
                         <div
                           className={`transfer-card${
@@ -686,9 +889,7 @@ export default function App() {
                           }`}
                         >
                           <div className="transfer-header">
-                            <span>
-                              Umstieg in {leg.transferBefore.hubName}
-                            </span>
+                            <span>Umstieg in {leg.transferBefore.hubName}</span>
                             <span style={{ fontFamily: 'var(--font-mono)' }}>
                               {leg.transferBefore.bufferMin} Min. Puffer
                             </span>
@@ -700,10 +901,19 @@ export default function App() {
                       )}
 
                       {leg.stayOnBoardFromPrevious && (
-                        <div style={{ fontSize: '0.74rem', color: 'var(--pine-700)', fontWeight: 600, paddingLeft: 66 }}>
+                        <div
+                          style={{
+                            fontSize: '0.74rem',
+                            color: 'var(--pine-700)',
+                            fontWeight: 600,
+                            paddingLeft: 66,
+                          }}
+                        >
                           {leg.mode === 'bike' || leg.mode === 'walk'
-                            ? `↳ Direkte Weiterfahrt über ${fromNode?.short_name}`
-                            : `↳ Durchgehende Verbindung – sitzen bleiben in ${fromNode?.short_name}`}
+                            ? `↳ Direkte Weiterfahrt über ${fromNode?.short_name || fromLabel}`
+                            : `↳ Durchgehende Verbindung – sitzen bleiben in ${
+                                fromNode?.short_name || fromLabel
+                              }`}
                         </div>
                       )}
 
@@ -723,9 +933,15 @@ export default function App() {
                           <button
                             type="button"
                             className="leg-station-btn"
-                            onClick={() => fromNode && setSelectedNodeId(fromNode.id)}
+                            onClick={() => {
+                              if (fromNode) {
+                                setInspectedNode(fromNode);
+                              } else if (idx === 0) {
+                                setInspectedNode(endpointToInspectableNode(fromEndpoint));
+                              }
+                            }}
                           >
-                            {fromNode?.name || leg.fromNodeId}
+                            {fromLabel}
                           </button>
 
                           <div className="leg-summary">
@@ -742,9 +958,8 @@ export default function App() {
                                 <span>↗ {leg.elevationGainM} hm</span>
                               </>
                             )}
-                            {leg.osmEnriched && (
-                              <span className="badge badge--walk">OSM live</span>
-                            )}
+                            {leg.osmEnriched && <span className="badge badge--walk">OSM live</span>}
+                            {leg.liveTransit && <span className="badge badge--rail">Live-ÖPNV</span>}
                           </div>
 
                           <div className="leg-note">
@@ -755,9 +970,15 @@ export default function App() {
                           <button
                             type="button"
                             className="leg-station-btn"
-                            onClick={() => toNode && setSelectedNodeId(toNode.id)}
+                            onClick={() => {
+                              if (toNode) {
+                                setInspectedNode(toNode);
+                              } else if (idx === activeRoute.legs.length - 1) {
+                                setInspectedNode(endpointToInspectableNode(toEndpoint));
+                              }
+                            }}
                           >
-                            {toNode?.name || leg.toNodeId}
+                            {toLabel}
                           </button>
                         </div>
                       </div>
@@ -776,17 +997,32 @@ export default function App() {
                 />
               )}
 
-              {/* Primary Journey Mode + OSM Refinement */}
-              <button
-                id="btn-start-journey-mode"
-                type="button"
-                className="btn btn--primary btn--full"
-                onClick={() => setShowJourneyMode(true)}
-              >
-                <Navigation size={15} /> Umstiegs-Modus starten
-              </button>
+              {/* Journey Mode & Destination Comment Shortcut */}
+              <div className="action-row">
+                <button
+                  id="btn-start-journey-mode"
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={() => setShowJourneyMode(true)}
+                >
+                  <Navigation size={15} /> Umstiegs-Modus
+                </button>
+                <button
+                  id="btn-comment-destination"
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    const target =
+                      nodeMap.get(toEndpoint.id) || endpointToInspectableNode(toEndpoint);
+                    setInspectedNode(target);
+                    setMobileView('map');
+                  }}
+                >
+                  <MessageSquarePlus size={15} /> Ziel kommentieren
+                </button>
+              </div>
 
-              {hasBikeLegsInActive && (
+              {hasUnenrichedBikeLegs && (
                 <button
                   id="btn-enrich-osm"
                   type="button"
@@ -835,7 +1071,7 @@ export default function App() {
                     color: 'var(--ink-muted)',
                   }}
                 >
-                  <span>Reisedatum für Kalender-Export:</span>
+                  <span>Reisedatum für Live-Fahrplan &amp; Kalender:</span>
                   <input
                     id="input-travel-date"
                     type="date"
@@ -884,27 +1120,51 @@ export default function App() {
 
       <MapView
         graph={graph}
+        customDestinationNodes={customDestinationNodes}
+        commentCountsByTarget={commentCountsByTarget}
         activeRoute={activeRoute}
-        selectedNodeId={selectedNodeId}
+        fromEndpoint={fromEndpoint}
+        toEndpoint={toEndpoint}
+        selectedNodeId={inspectedNode?.id || null}
         showKnowledgeOverlay={showKnowledgeOverlay}
+        mapPickMode={mapPickMode}
+        onCancelMapPick={() => setMapPickMode(null)}
         onToggleKnowledgeOverlay={() => setShowKnowledgeOverlay((v) => !v)}
-        onSelectNode={(node) => setSelectedNodeId(node.id)}
+        onSelectNode={(node) => {
+          if (mapPickMode === 'start') {
+            setFromEndpoint(nodeToEndpoint(node));
+            setMapPickMode(null);
+            setMobileView('planner');
+            return;
+          }
+          if (mapPickMode === 'end') {
+            setToEndpoint(nodeToEndpoint(node));
+            setMapPickMode(null);
+            setMobileView('planner');
+            return;
+          }
+          setInspectedNode(node);
+        }}
+        onMapClickLocation={handleMapClickLocation}
       />
 
-      {selectedNode && (
+      {inspectedNode && (
         <HubInspector
-          node={selectedNode}
-          onClose={() => setSelectedNodeId(null)}
-          onSetStart={(id) => {
-            setFromId(id);
-            setSelectedNodeId(null);
+          node={inspectedNode}
+          comments={inspectedComments}
+          onClose={() => setInspectedNode(null)}
+          onSetStart={(node) => {
+            setFromEndpoint(nodeToEndpoint(node));
+            setInspectedNode(null);
             setMobileView('planner');
           }}
-          onSetEnd={(id) => {
-            setToId(id);
-            setSelectedNodeId(null);
+          onSetEnd={(node) => {
+            setToEndpoint(nodeToEndpoint(node));
+            setInspectedNode(null);
             setMobileView('planner');
           }}
+          onAddComment={handleAddComment}
+          onDeleteComment={handleDeleteComment}
         />
       )}
 
@@ -913,11 +1173,16 @@ export default function App() {
           route={activeRoute}
           nodeMap={nodeMap}
           onClose={() => setShowJourneyMode(false)}
+          onAddComment={handleAddComment}
         />
       )}
 
       {showGraphDrawer && (
-        <GraphDataDrawer graph={graph} onClose={() => setShowGraphDrawer(false)} />
+        <GraphDataDrawer
+          graph={graph}
+          comments={comments}
+          onClose={() => setShowGraphDrawer(false)}
+        />
       )}
 
       <button

@@ -1,19 +1,36 @@
+import { useState } from 'react';
 import {
   Accessibility,
   ArrowRight,
   Bike,
   Calendar,
   MapPin,
+  MessageSquarePlus,
+  Star,
+  Trash2,
   TrainFront,
   X,
 } from 'lucide-react';
-import type { ElevatorStatus, KnowledgeNode } from '../types/graph';
+import type {
+  CommentCategory,
+  ElevatorStatus,
+  KnowledgeNode,
+  NodeComment,
+} from '../types/graph';
+import {
+  COMMENT_CATEGORY_META,
+  computeEffectiveRating,
+  type NewCommentInput,
+} from '../lib/commentStore';
 
 interface HubInspectorProps {
   node: KnowledgeNode;
+  comments: NodeComment[];
   onClose: () => void;
-  onSetStart: (nodeId: string) => void;
-  onSetEnd: (nodeId: string) => void;
+  onSetStart: (node: KnowledgeNode) => void;
+  onSetEnd: (node: KnowledgeNode) => void;
+  onAddComment: (input: NewCommentInput) => void;
+  onDeleteComment: (commentId: string) => void;
 }
 
 const ELEVATOR_LABELS: Record<ElevatorStatus, { label: string; badgeClass: string }> = {
@@ -29,17 +46,92 @@ const NODE_TYPE_LABELS: Record<KnowledgeNode['type'], string> = {
   poi: 'Zwischenziel / Grenzpunkt',
   accommodation: 'Unterkunfts-Platzhalter',
   event: 'Event-Knoten (Zeitpunkt)',
+  custom_destination: 'Freies Ziel · Community-Pin',
 };
+
+function formatDateShort(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('de-DE', {
+      day: '2-digit',
+      month: '2-digit',
+      year: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(iso));
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
 
 export default function HubInspector({
   node,
+  comments,
   onClose,
   onSetStart,
   onSetEnd,
+  onAddComment,
+  onDeleteComment,
 }: HubInspectorProps) {
+  const [composerOpen, setComposerOpen] = useState(node.type === 'custom_destination');
+  const [category, setCategory] = useState<CommentCategory>(
+    node.type === 'hub' ? 'accessibility' : 'tip'
+  );
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [rating, setRating] = useState<number>(0);
+  const [text, setText] = useState('');
+  const [authorLabel, setAuthorLabel] = useState('');
+
   const elevatorMeta = ELEVATOR_LABELS[node.elevator_status];
-  const isRoutable = node.type === 'hub' || node.type === 'region' || node.type === 'poi';
-  const ratingPct = Math.round((node.bike_transfer_rating / 5) * 100);
+  const isRoutable =
+    node.type === 'hub' ||
+    node.type === 'region' ||
+    node.type === 'poi' ||
+    node.type === 'custom_destination';
+
+  const { rating: effectiveRating, userRatingCount } = computeEffectiveRating(
+    node.bike_transfer_rating,
+    comments
+  );
+  const ratingPct = Math.round((effectiveRating / 5) * 100);
+  const categoryMeta = COMMENT_CATEGORY_META[category];
+
+  const toggleTag = (tag: string) => {
+    setSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
+
+  const handleSubmit = (evt: React.FormEvent) => {
+    evt.preventDefault();
+    if (!text.trim() && selectedTags.length === 0) return;
+
+    const targetType: NodeComment['targetType'] =
+      node.type === 'hub'
+        ? 'hub'
+        : node.type === 'region'
+          ? 'region'
+          : node.type === 'poi'
+            ? 'poi'
+            : 'custom_destination';
+
+    onAddComment({
+      targetId: node.id,
+      targetType,
+      targetName: node.name,
+      targetCoordinates: node.coordinates,
+      targetCountry: node.country,
+      category,
+      rating: rating > 0 ? rating : undefined,
+      tags: selectedTags,
+      text: text.trim() || selectedTags.join(' · '),
+      authorLabel: authorLabel.trim() || 'Anonym',
+    });
+
+    setText('');
+    setSelectedTags([]);
+    setRating(0);
+    setComposerOpen(false);
+  };
 
   return (
     <aside className="inspector-panel" aria-label={`Details zu ${node.name}`}>
@@ -49,9 +141,8 @@ export default function HubInspector({
             {NODE_TYPE_LABELS[node.type]} · {node.country}
           </span>
           <h2>{node.name}</h2>
-          <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
-            {node.region_label} · {node.elevation_m} m ü. NN ·{' '}
-            {node.coordinates[1].toFixed(4)}, {node.coordinates[0].toFixed(4)}
+          <span style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
+            {node.region_label} · {node.coordinates[1].toFixed(4)}, {node.coordinates[0].toFixed(4)}
           </span>
         </div>
         <button
@@ -64,6 +155,17 @@ export default function HubInspector({
         </button>
       </div>
 
+      {isRoutable && (
+        <div className="action-row">
+          <button type="button" className="btn" onClick={() => onSetStart(node)}>
+            <MapPin size={14} /> Als Start
+          </button>
+          <button type="button" className="btn btn--primary" onClick={() => onSetEnd(node)}>
+            Als Ziel <ArrowRight size={14} />
+          </button>
+        </div>
+      )}
+
       {node.event_date && (
         <div className="alert-banner alert-banner--info">
           <Calendar size={15} style={{ flexShrink: 0, marginTop: 1 }} />
@@ -71,39 +173,44 @@ export default function HubInspector({
         </div>
       )}
 
-      <div className="rating-bar-wrap">
-        <div className="rating-bar-top">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-            <Bike size={14} /> Rad-Umstiegsqualität
-          </span>
-          <span style={{ fontFamily: 'var(--font-mono)' }}>
-            {node.bike_transfer_rating.toFixed(1)} / 5.0
-          </span>
-        </div>
-        <div className="rating-track">
-          <div className="rating-fill" style={{ width: `${ratingPct}%` }} />
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-          <span className={`badge ${elevatorMeta.badgeClass}`}>
-            <Accessibility size={12} /> {elevatorMeta.label}
-          </span>
-          {node.platforms && (
-            <span className="badge badge--neutral">
-              <TrainFront size={12} /> {node.platforms} Gleise
+      {node.type !== 'custom_destination' && (
+        <div className="rating-bar-wrap">
+          <div className="rating-bar-top">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Bike size={14} /> Rad-Umstiegsqualität
             </span>
-          )}
+            <span style={{ fontFamily: 'var(--font-mono)' }}>
+              {effectiveRating.toFixed(1)} / 5.0
+              {userRatingCount > 0 ? ` (+${userRatingCount})` : ''}
+            </span>
+          </div>
+          <div className="rating-track">
+            <div className="rating-fill" style={{ width: `${ratingPct}%` }} />
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+            <span className={`badge ${elevatorMeta.badgeClass}`}>
+              <Accessibility size={12} /> {elevatorMeta.label}
+            </span>
+            {node.platforms && (
+              <span className="badge badge--neutral">
+                <TrainFront size={12} /> {node.platforms} Gleise
+              </span>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
-      <div>
-        <h3 className="inspector-section-title">Barrierefreiheit &amp; Umstieg</h3>
-        <p style={{ margin: '0 0 6px', fontSize: '0.8rem', lineHeight: 1.45 }}>
-          {node.accessibility_notes}
-        </p>
-        <p style={{ margin: 0, fontSize: '0.77rem', color: 'var(--ink-secondary)', lineHeight: 1.4 }}>
-          {node.elevator_notes}
-        </p>
-      </div>
+      {node.type !== 'custom_destination' && (
+        <div>
+          <h3 className="inspector-section-title">Barrierefreiheit &amp; Umstieg</h3>
+          <p style={{ margin: '0 0 5px', fontSize: '0.79rem', lineHeight: 1.45 }}>
+            {node.accessibility_notes}
+          </p>
+          <p style={{ margin: 0, fontSize: '0.76rem', color: 'var(--ink-secondary)', lineHeight: 1.4 }}>
+            {node.elevator_notes}
+          </p>
+        </div>
+      )}
 
       {node.type === 'hub' && (
         <div
@@ -135,42 +242,174 @@ export default function HubInspector({
         </div>
       )}
 
-      <div>
-        <h3 className="inspector-section-title">Infrastruktur &amp; Anschlüsse</h3>
-        <ul className="inspector-list">
-          {node.bike_infrastructure.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </div>
+      {/* Community Comments Section */}
+      <div className="comment-section">
+        <div className="comment-section-header">
+          <h3 className="inspector-section-title" style={{ margin: 0 }}>
+            Kommentare &amp; Hinweise ({comments.length + node.community_notes.length})
+          </h3>
+          <button
+            id="btn-toggle-comment-form"
+            type="button"
+            className="icon-btn"
+            style={{ padding: '4px 9px', fontSize: '0.73rem' }}
+            onClick={() => setComposerOpen((v) => !v)}
+          >
+            <MessageSquarePlus size={13} />
+            <span>{composerOpen ? 'Abbrechen' : 'Kommentar'}</span>
+          </button>
+        </div>
 
-      {node.community_notes.length > 0 && (
-        <div>
-          <h3 className="inspector-section-title">Erfahrungswerte (Wissensgraph)</h3>
-          <ul className="inspector-list">
+        {composerOpen && (
+          <form className="comment-form" onSubmit={handleSubmit}>
+            <div className="presets-bar">
+              {(Object.keys(COMMENT_CATEGORY_META) as CommentCategory[]).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  className={`preset-chip${category === cat ? ' preset-chip--active' : ''}`}
+                  style={{ fontSize: '0.69rem', padding: '3px 8px' }}
+                  onClick={() => {
+                    setCategory(cat);
+                    setSelectedTags([]);
+                  }}
+                >
+                  {COMMENT_CATEGORY_META[cat].label}
+                </button>
+              ))}
+            </div>
+
+            <div className="presets-bar">
+              {categoryMeta.quickTags.map((tag) => {
+                const active = selectedTags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    className={`preset-chip${active ? ' preset-chip--active' : ''}`}
+                    style={{ fontSize: '0.69rem', padding: '3px 8px' }}
+                    onClick={() => toggleTag(tag)}
+                  >
+                    + {tag}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="star-row" role="group" aria-label="Optionale Bewertung">
+              <span style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
+                Bewertung (optional):
+              </span>
+              {[1, 2, 3, 4, 5].map((starVal) => (
+                <button
+                  key={starVal}
+                  type="button"
+                  className={`star-btn${rating >= starVal ? ' star-btn--active' : ''}`}
+                  onClick={() => setRating((r) => (r === starVal ? 0 : starVal))}
+                  aria-label={`${starVal} von 5 Sternen`}
+                >
+                  <Star size={14} fill={rating >= starVal ? 'currentColor' : 'none'} />
+                </button>
+              ))}
+            </div>
+
+            <textarea
+              id="textarea-node-comment"
+              className="comment-textarea"
+              rows={3}
+              placeholder={`Deine Erfahrung zu ${node.short_name} (z. B. Aufzug, Radabteil, Einkehr, Wegzustand) …`}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input
+                type="text"
+                className="comment-author-input"
+                placeholder="Name / Kürzel (optional, sonst Anonym)"
+                value={authorLabel}
+                onChange={(e) => setAuthorLabel(e.target.value)}
+              />
+              <button
+                id="btn-submit-node-comment"
+                type="submit"
+                className="btn btn--primary"
+                style={{ padding: '7px 12px', fontSize: '0.76rem' }}
+                disabled={!text.trim() && selectedTags.length === 0}
+              >
+                Speichern
+              </button>
+            </div>
+            <span style={{ fontSize: '0.68rem', color: 'var(--ink-muted)' }}>
+              Lokal im Browser gespeichert (als JSON exportierbar · gemeinsamer Cloud-Sync folgt in
+              Sprint 2).
+            </span>
+          </form>
+        )}
+
+        {/* User-added comments */}
+        {comments.length > 0 && (
+          <div className="comment-list">
+            {comments.map((cmt) => (
+              <div key={cmt.id} className="comment-item">
+                <div className="comment-item-top">
+                  <span className="badge badge--walk">
+                    {COMMENT_CATEGORY_META[cmt.category]?.label || 'Hinweis'}
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    {cmt.rating && (
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 700 }}>
+                        ★ {cmt.rating}/5
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      className="close-btn"
+                      style={{ width: 22, height: 22 }}
+                      onClick={() => onDeleteComment(cmt.id)}
+                      title="Kommentar löschen"
+                      aria-label="Kommentar löschen"
+                    >
+                      <Trash2 size={11} />
+                    </button>
+                  </div>
+                </div>
+                {cmt.tags.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                    {cmt.tags.map((t) => (
+                      <span key={t} className="badge badge--neutral">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <p style={{ margin: 0, fontSize: '0.79rem', lineHeight: 1.45 }}>{cmt.text}</p>
+                <span style={{ fontSize: '0.69rem', color: 'var(--ink-muted)' }}>
+                  {cmt.authorLabel} · {formatDateShort(cmt.createdAt)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Curated baseline notes */}
+        {node.community_notes.length > 0 && (
+          <ul className="inspector-list" style={{ marginTop: 4 }}>
             {node.community_notes.map((note) => (
               <li key={note}>{note}</li>
             ))}
           </ul>
-        </div>
-      )}
+        )}
+      </div>
 
-      {isRoutable && (
-        <div className="action-row">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => onSetStart(node.id)}
-          >
-            <MapPin size={14} /> Als Start
-          </button>
-          <button
-            type="button"
-            className="btn btn--primary"
-            onClick={() => onSetEnd(node.id)}
-          >
-            Als Ziel <ArrowRight size={14} />
-          </button>
+      {node.type !== 'custom_destination' && (
+        <div>
+          <h3 className="inspector-section-title">Infrastruktur &amp; Anschlüsse</h3>
+          <ul className="inspector-list">
+            {node.bike_infrastructure.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
         </div>
       )}
     </aside>

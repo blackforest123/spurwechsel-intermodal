@@ -1,12 +1,14 @@
 export type TransportMode = 'rail' | 'sbahn' | 'bus' | 'tram' | 'bike' | 'walk';
 
-export type NodeType = 'hub' | 'region' | 'poi' | 'accommodation' | 'event';
+export type NodeType = 'hub' | 'region' | 'poi' | 'accommodation' | 'event' | 'custom_destination';
 
 export type ElevatorStatus = 'step_free' | 'ramp_only' | 'operational' | 'caution';
 
 export type TravelProfile = 'bike' | 'walk' | 'accessible';
 
 export type RoutePreference = 'balanced' | 'fastest' | 'scenic_bike';
+
+export type CommentCategory = 'accessibility' | 'bike' | 'transfer' | 'tip';
 
 export interface KnowledgeNode {
   id: string;
@@ -18,11 +20,8 @@ export interface KnowledgeNode {
   country: 'DE' | 'FR' | 'CH';
   coordinates: [number, number]; // [lng, lat]
   elevation_m: number;
-  /** Official DB EVA / IBNR number used for bahn.de deep-links (soid/zoid) */
   db_ibnr?: string;
-  /** Official DB display station name */
   db_name?: string;
-  /** Official SBB / OpenData.ch station ID */
   sbb_id?: string;
   available_modes: TransportMode[];
   platforms?: number;
@@ -40,6 +39,33 @@ export interface KnowledgeNode {
     linked_accommodations: string[];
     linked_events: string[];
   };
+}
+
+export interface RouteEndpoint {
+  kind: 'node' | 'custom';
+  id: string;
+  name: string;
+  shortName: string;
+  subtitle: string;
+  country: 'DE' | 'FR' | 'CH';
+  coordinates: [number, number]; // [lng, lat]
+  nodeId?: string;
+}
+
+export interface NodeComment {
+  id: string;
+  targetId: string;
+  targetType: 'hub' | 'region' | 'poi' | 'custom_destination';
+  targetName: string;
+  targetCoordinates: [number, number];
+  targetCountry: 'DE' | 'FR' | 'CH';
+  category: CommentCategory;
+  rating?: number; // 1..5 optional
+  tags: string[];
+  text: string;
+  authorLabel: string;
+  createdAt: string;
+  storage: 'local_prototype';
 }
 
 export interface BikeCarriagePolicy {
@@ -84,6 +110,8 @@ export interface RouteLeg {
   edgeId: string;
   fromNodeId: string;
   toNodeId: string;
+  fromLabelOverride?: string;
+  toLabelOverride?: string;
   mode: KnowledgeEdge['mode'];
   lineName: string;
   operator: string;
@@ -97,6 +125,7 @@ export interface RouteLeg {
   bookingProvider: KnowledgeEdge['booking_provider'];
   geometry: [number, number][];
   osmEnriched?: boolean;
+  liveTransit?: boolean;
   stayOnBoardFromPrevious?: boolean;
   transferBefore?: {
     hubId: string;
@@ -131,6 +160,7 @@ export interface ComputedRoute {
   countries: Array<'DE' | 'FR' | 'CH'>;
   bikeFriendlyScore: 'hoch' | 'mittel' | 'eingeschränkt';
   warnings: string[];
+  isFreeRoute?: boolean;
 }
 
 export interface LiveDepartureConnection {

@@ -33,9 +33,13 @@ function triggerDownload(filename: string, content: string, mimeType: string) {
 }
 
 export function buildGpxString(route: ComputedRoute, nodeMap: Map<string, KnowledgeNode>): string {
-  const startNode = nodeMap.get(route.legs[0]?.fromNodeId || '');
-  const endNode = nodeMap.get(route.legs[route.legs.length - 1]?.toNodeId || '');
-  const routeTitle = `${startNode?.short_name || 'Start'} nach ${endNode?.short_name || 'Ziel'} (${route.label})`;
+  const firstLeg = route.legs[0];
+  const lastLeg = route.legs[route.legs.length - 1];
+  const startLabel =
+    firstLeg?.fromLabelOverride || nodeMap.get(firstLeg?.fromNodeId || '')?.short_name || 'Start';
+  const endLabel =
+    lastLeg?.toLabelOverride || nodeMap.get(lastLeg?.toNodeId || '')?.short_name || 'Ziel';
+  const routeTitle = `${startLabel} nach ${endLabel} (${route.label})`;
 
   const visitedNodeIds = new Set<string>();
   const waypoints: string[] = [];
@@ -59,8 +63,9 @@ export function buildGpxString(route: ComputedRoute, nodeMap: Map<string, Knowle
 
   const tracks = route.legs
     .map((leg, idx) => {
-      const fromName = nodeMap.get(leg.fromNodeId)?.short_name || leg.fromNodeId;
-      const toName = nodeMap.get(leg.toNodeId)?.short_name || leg.toNodeId;
+      const fromName =
+        leg.fromLabelOverride || nodeMap.get(leg.fromNodeId)?.short_name || leg.fromNodeId;
+      const toName = leg.toLabelOverride || nodeMap.get(leg.toNodeId)?.short_name || leg.toNodeId;
       const points = leg.geometry
         .map(
           (pt) =>
@@ -93,8 +98,12 @@ export function buildGpxString(route: ComputedRoute, nodeMap: Map<string, Knowle
 }
 
 export function downloadRouteGpx(route: ComputedRoute, nodeMap: Map<string, KnowledgeNode>) {
-  const start = nodeMap.get(route.legs[0]?.fromNodeId || '')?.short_name || 'start';
-  const end = nodeMap.get(route.legs[route.legs.length - 1]?.toNodeId || '')?.short_name || 'ziel';
+  const firstLeg = route.legs[0];
+  const lastLeg = route.legs[route.legs.length - 1];
+  const start =
+    firstLeg?.fromLabelOverride || nodeMap.get(firstLeg?.fromNodeId || '')?.short_name || 'start';
+  const end =
+    lastLeg?.toLabelOverride || nodeMap.get(lastLeg?.toNodeId || '')?.short_name || 'ziel';
   const filename = `spurwechsel-${slugify(start)}-${slugify(end)}.gpx`;
   triggerDownload(filename, buildGpxString(route, nodeMap), 'application/gpx+xml;charset=utf-8');
 }
@@ -114,9 +123,13 @@ export function buildIcsString(
   nodeMap: Map<string, KnowledgeNode>,
   travelDateIso: string
 ): string {
-  const startNode = nodeMap.get(route.legs[0]?.fromNodeId || '');
-  const endNode = nodeMap.get(route.legs[route.legs.length - 1]?.toNodeId || '');
-  const summary = `Spurwechsel: ${startNode?.short_name || 'Start'} → ${endNode?.short_name || 'Ziel'} (${route.label})`;
+  const firstLeg = route.legs[0];
+  const lastLeg = route.legs[route.legs.length - 1];
+  const startName =
+    firstLeg?.fromLabelOverride || nodeMap.get(firstLeg?.fromNodeId || '')?.short_name || 'Start';
+  const endName =
+    lastLeg?.toLabelOverride || nodeMap.get(lastLeg?.toNodeId || '')?.short_name || 'Ziel';
+  const summary = `Spurwechsel: ${startName} → ${endName} (${route.label})`;
 
   const lines: string[] = [
     `Intermodale Reise (${route.totalDurationMin} Min., ${route.totalDistanceKm} km, ~${route.co2SavedKg} kg CO2 gespart)`,
@@ -124,8 +137,9 @@ export function buildIcsString(
   ];
 
   for (const leg of route.legs) {
-    const fromName = nodeMap.get(leg.fromNodeId)?.short_name || leg.fromNodeId;
-    const toName = nodeMap.get(leg.toNodeId)?.short_name || leg.toNodeId;
+    const fromName =
+      leg.fromLabelOverride || nodeMap.get(leg.fromNodeId)?.short_name || leg.fromNodeId;
+    const toName = leg.toLabelOverride || nodeMap.get(leg.toNodeId)?.short_name || leg.toNodeId;
     if (leg.transferBefore) {
       lines.push(
         `Umstieg ${leg.transferBefore.hubName} (${leg.transferBefore.bufferMin} Min. Puffer): ${leg.transferBefore.elevatorNotes}`
@@ -152,7 +166,7 @@ export function buildIcsString(
     `DTSTART:${dtStart}`,
     `DTEND:${dtEnd}`,
     `SUMMARY:${escapeIcsText(summary)}`,
-    `LOCATION:${escapeIcsText(startNode?.name || 'Südbaden')}`,
+    `LOCATION:${escapeIcsText(startName)}`,
     `DESCRIPTION:${escapeIcsText(lines.join('\n'))}`,
     'BEGIN:VALARM',
     'TRIGGER:-PT15M',
@@ -170,8 +184,12 @@ export function downloadRouteIcs(
   nodeMap: Map<string, KnowledgeNode>,
   travelDateIso: string
 ) {
-  const start = nodeMap.get(route.legs[0]?.fromNodeId || '')?.short_name || 'start';
-  const end = nodeMap.get(route.legs[route.legs.length - 1]?.toNodeId || '')?.short_name || 'ziel';
+  const firstLeg = route.legs[0];
+  const lastLeg = route.legs[route.legs.length - 1];
+  const start =
+    firstLeg?.fromLabelOverride || nodeMap.get(firstLeg?.fromNodeId || '')?.short_name || 'start';
+  const end =
+    lastLeg?.toLabelOverride || nodeMap.get(lastLeg?.toNodeId || '')?.short_name || 'ziel';
   const filename = `spurwechsel-${slugify(start)}-${slugify(end)}.ics`;
   triggerDownload(filename, buildIcsString(route, nodeMap, travelDateIso), 'text/calendar;charset=utf-8');
 }

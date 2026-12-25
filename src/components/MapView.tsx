@@ -1,15 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
-import { AlertTriangle, Compass, Layers } from 'lucide-react';
-import type { ComputedRoute, KnowledgeGraph, KnowledgeNode } from '../types/graph';
+import { AlertTriangle, Compass, Crosshair, Layers, X } from 'lucide-react';
+import type {
+  ComputedRoute,
+  KnowledgeGraph,
+  KnowledgeNode,
+  RouteEndpoint,
+} from '../types/graph';
 
 interface MapViewProps {
   graph: KnowledgeGraph;
+  customDestinationNodes: KnowledgeNode[];
+  commentCountsByTarget: Record<string, number>;
   activeRoute: ComputedRoute | null;
+  fromEndpoint: RouteEndpoint;
+  toEndpoint: RouteEndpoint;
   selectedNodeId: string | null;
   showKnowledgeOverlay: boolean;
+  mapPickMode: 'start' | 'end' | null;
+  onCancelMapPick: () => void;
   onToggleKnowledgeOverlay: () => void;
   onSelectNode: (node: KnowledgeNode) => void;
+  onMapClickLocation: (lng: number, lat: number) => void;
 }
 
 const MODE_COLORS: Record<string, string> = {
@@ -50,7 +62,6 @@ function buildBaseNetworkGeoJson(graph: KnowledgeGraph): GeoJSON.FeatureCollecti
         id: edge.id,
         mode: edge.mode,
         color: MODE_COLORS[edge.mode] || '#45564c',
-        isDashed: edge.mode === 'bike' || edge.mode === 'walk',
       },
       geometry: {
         type: 'LineString',
@@ -84,18 +95,30 @@ function buildActiveRouteGeoJson(route: ComputedRoute | null): GeoJSON.FeatureCo
 
 export default function MapView({
   graph,
+  customDestinationNodes,
+  commentCountsByTarget,
   activeRoute,
+  fromEndpoint,
+  toEndpoint,
   selectedNodeId,
   showKnowledgeOverlay,
+  mapPickMode,
+  onCancelMapPick,
   onToggleKnowledgeOverlay,
   onSelectNode,
+  onMapClickLocation,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const fallbackAppliedRef = useRef(false);
+  const mapClickCbRef = useRef(onMapClickLocation);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
+
+  useEffect(() => {
+    mapClickCbRef.current = onMapClickLocation;
+  }, [onMapClickLocation]);
 
   // Initialize MapLibre instance once
   useEffect(() => {
@@ -127,8 +150,8 @@ export default function MapView({
           filter: ['in', ['get', 'mode'], ['literal', ['rail', 'sbahn', 'bus']]],
           paint: {
             'line-color': ['get', 'color'],
-            'line-width': 2.5,
-            'line-opacity': 0.32,
+            'line-width': 2.4,
+            'line-opacity': 0.28,
           },
         });
       }
@@ -141,8 +164,8 @@ export default function MapView({
           filter: ['in', ['get', 'mode'], ['literal', ['bike', 'walk']]],
           paint: {
             'line-color': ['get', 'color'],
-            'line-width': 2.2,
-            'line-opacity': 0.34,
+            'line-width': 2.1,
+            'line-opacity': 0.3,
             'line-dasharray': [2.5, 2],
           },
         });
@@ -188,6 +211,10 @@ export default function MapView({
 
     map.on('style.load', attachLayers);
 
+    map.on('click', (evt) => {
+      mapClickCbRef.current(evt.lngLat.lng, evt.lngLat.lat);
+    });
+
     map.on('error', (event) => {
       if (!fallbackAppliedRef.current) {
         fallbackAppliedRef.current = true;
@@ -209,7 +236,14 @@ export default function MapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graph]);
 
-  // Update active route geometry and smoothly frame bounds
+  // Cursor hint when picking Start/End on map
+  useEffect(() => {
+    const canvas = mapRef.current?.getCanvas();
+    if (!canvas) return;
+    canvas.style.cursor = mapPickMode ? 'crosshair' : '';
+  }, [mapPickMode]);
+
+  // Update active route geometry and frame bounds
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -228,15 +262,15 @@ export default function MapView({
       }
       if (!bounds.isEmpty()) {
         map.fitBounds(bounds, {
-          padding: { top: 75, bottom: 90, left: 60, right: 60 },
-          maxZoom: 12.2,
+          padding: { top: 80, bottom: 90, left: 60, right: 60 },
+          maxZoom: 12.6,
           duration: 650,
         });
       }
     }
   }, [activeRoute, mapReady]);
 
-  // Render interactive markers for hubs, regions, and optional Knowledge Graph nodes
+  // Render interactive markers for hubs, regions, custom community destinations, and free start/end pins
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -244,12 +278,15 @@ export default function MapView({
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = [];
 
-    const visibleNodes = graph.nodes.filter((node) => {
-      if (node.type === 'accommodation' || node.type === 'event') {
-        return showKnowledgeOverlay;
-      }
-      return true;
-    });
+    const visibleNodes: KnowledgeNode[] = [
+      ...graph.nodes.filter((node) => {
+        if (node.type === 'accommodation' || node.type === 'event') {
+          return showKnowledgeOverlay;
+        }
+        return true;
+      }),
+      ...customDestinationNodes,
+    ];
 
     for (const node of visibleNodes) {
       const el = document.createElement('button');
@@ -266,13 +303,21 @@ export default function MapView({
             ? '⌂'
             : node.type === 'event'
               ? '★'
-              : '▲';
+              : node.type === 'custom_destination'
+                ? '✦'
+                : '▲';
 
       const nameSpan = document.createElement('span');
       nameSpan.textContent = `${prefix} ${node.short_name}`;
       el.appendChild(nameSpan);
 
-      if (node.is_core_hub) {
+      const commentCount = commentCountsByTarget[node.id] || 0;
+      if (commentCount > 0) {
+        const cmtSpan = document.createElement('span');
+        cmtSpan.className = 'marker-comment-count';
+        cmtSpan.textContent = `${commentCount}`;
+        el.appendChild(cmtSpan);
+      } else if (node.is_core_hub) {
         const countrySpan = document.createElement('span');
         countrySpan.className = 'marker-country';
         countrySpan.textContent = node.country;
@@ -289,7 +334,43 @@ export default function MapView({
         .addTo(map);
       markersRef.current.push(marker);
     }
-  }, [graph, selectedNodeId, showKnowledgeOverlay, onSelectNode]);
+
+    // Add distinct A / B pins for free custom endpoints not already shown as custom_destination pins
+    const renderedIds = new Set(visibleNodes.map((n) => n.id));
+    const freeEndpoints: Array<{ ep: RouteEndpoint; badge: 'A' | 'B' }> = [];
+    if (fromEndpoint.kind === 'custom' && !renderedIds.has(fromEndpoint.id)) {
+      freeEndpoints.push({ ep: fromEndpoint, badge: 'A' });
+    }
+    if (toEndpoint.kind === 'custom' && !renderedIds.has(toEndpoint.id)) {
+      freeEndpoints.push({ ep: toEndpoint, badge: 'B' });
+    }
+
+    for (const { ep, badge } of freeEndpoints) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = `map-marker map-marker--free-${badge.toLowerCase()}`;
+      el.textContent = `${badge} · ${ep.shortName}`;
+      el.addEventListener('click', (evt) => {
+        evt.stopPropagation();
+        onMapClickLocation(ep.coordinates[0], ep.coordinates[1]);
+      });
+
+      const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+        .setLngLat(ep.coordinates)
+        .addTo(map);
+      markersRef.current.push(marker);
+    }
+  }, [
+    graph,
+    customDestinationNodes,
+    commentCountsByTarget,
+    fromEndpoint,
+    toEndpoint,
+    selectedNodeId,
+    showKnowledgeOverlay,
+    onSelectNode,
+    onMapClickLocation,
+  ]);
 
   const handleResetView = () => {
     mapRef.current?.flyTo({
@@ -300,7 +381,10 @@ export default function MapView({
   };
 
   return (
-    <section className="map-stage" aria-label="Interaktive Karte Südbaden, Schwarzwald und Vogesen">
+    <section
+      className="map-stage"
+      aria-label="Interaktive Karte Freiburg, Schwarzwald, Elsass und Schweiz"
+    >
       <div ref={containerRef} className="map-container" />
 
       <div className="map-hud-top">
@@ -312,7 +396,7 @@ export default function MapView({
         >
           <Layers size={15} />
           <span>
-            Wissensgraph-Ebene: Unterkünfte &amp; Events {showKnowledgeOverlay ? 'aktiv' : 'aus'}
+            Unterkünfte &amp; Events {showKnowledgeOverlay ? 'aktiv' : 'aus'}
           </span>
         </button>
 
@@ -323,8 +407,35 @@ export default function MapView({
           onClick={handleResetView}
         >
           <Compass size={15} />
-          <span>Pilotregion zentrieren</span>
+          <span>Region zentrieren</span>
         </button>
+
+        {mapPickMode && (
+          <div className="map-pill map-pill--picking" role="status">
+            <Crosshair size={14} />
+            <span>
+              Auf Karte tippen für <strong>{mapPickMode === 'start' ? 'Start' : 'Ziel'}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={onCancelMapPick}
+              aria-label="Kartenauswahl abbrechen"
+              style={{
+                border: 'none',
+                background: 'rgba(255,255,255,0.2)',
+                color: '#ffffff',
+                borderRadius: 99,
+                width: 20,
+                height: 20,
+                display: 'grid',
+                placeItems: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <X size={12} />
+            </button>
+          </div>
+        )}
       </div>
 
       {mapError && (
@@ -345,11 +456,14 @@ export default function MapView({
         </span>
         <span className="legend-item">
           <span className="legend-swatch" style={{ background: '#2d6a4f' }} />
-          Wanderweg
+          Fußweg
         </span>
         <span className="legend-item">
           <span className="legend-swatch" style={{ background: '#9a6116' }} />
-          Grenzbus
+          Bus
+        </span>
+        <span style={{ color: 'var(--ink-muted)', fontWeight: 500 }}>
+          · Tipp: Beliebigen Punkt auf der Karte anklicken für freie Route &amp; Kommentar
         </span>
       </div>
     </section>
