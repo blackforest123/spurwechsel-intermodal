@@ -34,11 +34,56 @@ export interface KnowledgeNode {
   community_notes: string[];
   last_verified_at: string;
   event_date?: string;
+  event_date_label?: string;
+  event_url?: string;
+  event_category?: string;
   placeholders: {
     community_feedback_count: number;
     linked_accommodations: string[];
     linked_events: string[];
   };
+}
+
+export interface WeekendTourDay {
+  day_label: 'Freitag' | 'Samstag' | 'Sonntag';
+  stage_title: string;
+  train_summary?: string;
+  bike_duration_h: number;
+  distance_km: number;
+  elevation_gain_m: number;
+  overnight?: {
+    name: string;
+    type: 'Hütte / Refuge' | 'Camping' | 'Gîte / Gasthof' | 'Heimreise';
+    notes: string;
+  };
+  waypoint: [number, number]; // [lng, lat]
+}
+
+export interface WeekendTour {
+  id: string;
+  title: string;
+  region: string;
+  countries: Array<'DE' | 'FR' | 'CH'>;
+  bike_type: string;
+  difficulty: 'Mittel' | 'Sportlich' | 'Einsteigerfreundlich';
+  summary: string;
+  rail_tip: string;
+  start_station: {
+    name: string;
+    short_name: string;
+    country: 'DE' | 'FR' | 'CH';
+    coordinates: [number, number];
+    node_id?: string;
+  };
+  end_station: {
+    name: string;
+    short_name: string;
+    country: 'DE' | 'FR' | 'CH';
+    coordinates: [number, number];
+    node_id?: string;
+  };
+  days: WeekendTourDay[];
+  geometry: [number, number][];
 }
 
 export interface RouteEndpoint {
@@ -104,6 +149,7 @@ export interface KnowledgeGraph {
   };
   nodes: KnowledgeNode[];
   edges: KnowledgeEdge[];
+  weekend_tours?: WeekendTour[];
 }
 
 export interface RouteLeg {

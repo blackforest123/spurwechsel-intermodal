@@ -5,6 +5,7 @@ import {
   ArrowUpDown,
   Bike,
   Bus,
+  Calendar,
   CalendarPlus,
   Compass,
   Database,
@@ -17,6 +18,7 @@ import {
   Navigation,
   RefreshCw,
   Route,
+  Tent,
   TrainFront,
 } from 'lucide-react';
 import type {
@@ -27,10 +29,12 @@ import type {
   RouteEndpoint,
   RoutePreference,
   TravelProfile,
+  WeekendTour,
 } from './types/graph';
 import {
   downloadRouteGpx,
   downloadRouteIcs,
+  downloadWeekendTourGpx,
   getBookingLinks,
 } from './lib/exporters';
 import {
@@ -52,6 +56,8 @@ import JourneyModeModal from './components/JourneyModeModal';
 import GraphDataDrawer from './components/GraphDataDrawer';
 import LiveTimetableCard from './components/LiveTimetableCard';
 import PlaceSearchInput from './components/PlaceSearchInput';
+import WeekendToursPanel from './components/WeekendToursPanel';
+import Events2027Panel from './components/Events2027Panel';
 
 interface PresetTrip {
   id: string;
@@ -139,6 +145,8 @@ export default function App() {
   const [mapPickMode, setMapPickMode] = useState<'start' | 'end' | null>(null);
   const [mapNotice, setMapNotice] = useState<string | null>(null);
 
+  const [sidebarTab, setSidebarTab] = useState<'planner' | 'weekends' | 'events'>('planner');
+  const [activeWeekendTour, setActiveWeekendTour] = useState<WeekendTour | null>(null);
   const [showKnowledgeOverlay, setShowKnowledgeOverlay] = useState(false);
   const [showJourneyMode, setShowJourneyMode] = useState(false);
   const [showGraphDrawer, setShowGraphDrawer] = useState(false);
@@ -386,6 +394,72 @@ export default function App() {
     return { fromNode, toNode };
   }, [activeRoute, nodeMap]);
 
+  const weekendTours = useMemo(() => graph?.weekend_tours || [], [graph]);
+
+  const eventNodes2027 = useMemo(
+    () => (graph ? graph.nodes.filter((n) => n.type === 'event') : []),
+    [graph]
+  );
+
+  const handleSelectSidebarTab = (tab: 'planner' | 'weekends' | 'events') => {
+    setSidebarTab(tab);
+    setMapPickMode(null);
+    if (tab === 'planner') {
+      setActiveWeekendTour(null);
+    } else if (tab === 'weekends') {
+      setActiveWeekendTour((prev) => prev || weekendTours[0] || null);
+    } else if (tab === 'events') {
+      setActiveWeekendTour(null);
+      setShowKnowledgeOverlay(true);
+    }
+  };
+
+  const handlePlanWeekendArrival = (tour: WeekendTour) => {
+    const startStationNode = tour.start_station.node_id
+      ? nodeMap.get(tour.start_station.node_id)
+      : undefined;
+
+    const targetEndpoint: RouteEndpoint = startStationNode
+      ? nodeToEndpoint(startStationNode)
+      : {
+          kind: 'custom',
+          id: `wknd-start:${tour.id}`,
+          name: tour.start_station.name,
+          shortName: tour.start_station.short_name,
+          subtitle: `Startbahnhof · ${tour.region}`,
+          country: tour.start_station.country,
+          coordinates: tour.start_station.coordinates,
+        };
+
+    const freiburg = nodeMap.get('freiburg-hbf');
+    if (freiburg && (!fromEndpoint || fromEndpoint.id === targetEndpoint.id)) {
+      setFromEndpoint(nodeToEndpoint(freiburg));
+    }
+    setToEndpoint(targetEndpoint);
+    setProfile('bike');
+    setActiveWeekendTour(null);
+    setSidebarTab('planner');
+    setMobileView('planner');
+  };
+
+  const handlePlanEventArrival = (eventNode: KnowledgeNode) => {
+    const targetEndpoint = nodeToEndpoint(eventNode);
+    const freiburg = nodeMap.get('freiburg-hbf');
+    if (freiburg && (!fromEndpoint || fromEndpoint.id === targetEndpoint.id)) {
+      setFromEndpoint(nodeToEndpoint(freiburg));
+    }
+    setToEndpoint(targetEndpoint);
+    if (eventNode.event_date) {
+      setTravelDate(eventNode.event_date);
+    }
+    setProfile('bike');
+    setShowKnowledgeOverlay(true);
+    setActiveWeekendTour(null);
+    setInspectedNode(null);
+    setSidebarTab('planner');
+    setMobileView('planner');
+  };
+
   const handleSwap = () => {
     if (!fromEndpoint || !toEndpoint) return;
     setFromEndpoint(toEndpoint);
@@ -592,7 +666,61 @@ export default function App() {
           </button>
         </header>
 
+        <nav className="sidebar-tabs" aria-label="Bereiche">
+          <button
+            id="tab-planner"
+            type="button"
+            className={`sidebar-tab${sidebarTab === 'planner' ? ' sidebar-tab--active' : ''}`}
+            onClick={() => handleSelectSidebarTab('planner')}
+          >
+            <Route size={13} />
+            <span>Planer</span>
+          </button>
+          <button
+            id="tab-weekends"
+            type="button"
+            className={`sidebar-tab${sidebarTab === 'weekends' ? ' sidebar-tab--active' : ''}`}
+            onClick={() => handleSelectSidebarTab('weekends')}
+          >
+            <Tent size={13} />
+            <span>Wochenenden ({weekendTours.length})</span>
+          </button>
+          <button
+            id="tab-events-2027"
+            type="button"
+            className={`sidebar-tab${sidebarTab === 'events' ? ' sidebar-tab--active' : ''}`}
+            onClick={() => handleSelectSidebarTab('events')}
+          >
+            <Calendar size={13} />
+            <span>Events 2027 ({eventNodes2027.length})</span>
+          </button>
+        </nav>
+
         <div className="sidebar-scroll">
+          {sidebarTab === 'weekends' ? (
+            <WeekendToursPanel
+              tours={weekendTours}
+              activeTourId={activeWeekendTour?.id || null}
+              onSelectTour={(tour) => {
+                setActiveWeekendTour(tour);
+                setMobileView('map');
+              }}
+              onPlanArrival={handlePlanWeekendArrival}
+              onDownloadGpx={downloadWeekendTourGpx}
+            />
+          ) : sidebarTab === 'events' ? (
+            <Events2027Panel
+              events={eventNodes2027}
+              commentCountsByTarget={commentCountsByTarget}
+              onInspectEvent={(evt) => {
+                setShowKnowledgeOverlay(true);
+                setInspectedNode(evt);
+                setMobileView('map');
+              }}
+              onPlanArrivalToEvent={handlePlanEventArrival}
+            />
+          ) : (
+            <>
           {/* Free Route Planner Controls */}
           <section className="planner-card" aria-label="Freie intermodale Routenplanung">
             <div className="station-inputs">
@@ -1115,6 +1243,8 @@ export default function App() {
               )}
             </section>
           )}
+            </>
+          )}
         </div>
       </aside>
 
@@ -1123,6 +1253,7 @@ export default function App() {
         customDestinationNodes={customDestinationNodes}
         commentCountsByTarget={commentCountsByTarget}
         activeRoute={activeRoute}
+        activeWeekendTour={activeWeekendTour}
         fromEndpoint={fromEndpoint}
         toEndpoint={toEndpoint}
         selectedNodeId={inspectedNode?.id || null}
@@ -1134,12 +1265,16 @@ export default function App() {
           if (mapPickMode === 'start') {
             setFromEndpoint(nodeToEndpoint(node));
             setMapPickMode(null);
+            setActiveWeekendTour(null);
+            setSidebarTab('planner');
             setMobileView('planner');
             return;
           }
           if (mapPickMode === 'end') {
             setToEndpoint(nodeToEndpoint(node));
             setMapPickMode(null);
+            setActiveWeekendTour(null);
+            setSidebarTab('planner');
             setMobileView('planner');
             return;
           }
@@ -1156,11 +1291,19 @@ export default function App() {
           onSetStart={(node) => {
             setFromEndpoint(nodeToEndpoint(node));
             setInspectedNode(null);
+            setActiveWeekendTour(null);
+            setSidebarTab('planner');
             setMobileView('planner');
           }}
           onSetEnd={(node) => {
+            if (node.type === 'event') {
+              handlePlanEventArrival(node);
+              return;
+            }
             setToEndpoint(nodeToEndpoint(node));
             setInspectedNode(null);
+            setActiveWeekendTour(null);
+            setSidebarTab('planner');
             setMobileView('planner');
           }}
           onAddComment={handleAddComment}

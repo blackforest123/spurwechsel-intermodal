@@ -6,6 +6,7 @@ import type {
   KnowledgeGraph,
   KnowledgeNode,
   RouteEndpoint,
+  WeekendTour,
 } from '../types/graph';
 
 interface MapViewProps {
@@ -13,6 +14,7 @@ interface MapViewProps {
   customDestinationNodes: KnowledgeNode[];
   commentCountsByTarget: Record<string, number>;
   activeRoute: ComputedRoute | null;
+  activeWeekendTour: WeekendTour | null;
   fromEndpoint: RouteEndpoint;
   toEndpoint: RouteEndpoint;
   selectedNodeId: string | null;
@@ -71,7 +73,30 @@ function buildBaseNetworkGeoJson(graph: KnowledgeGraph): GeoJSON.FeatureCollecti
   };
 }
 
-function buildActiveRouteGeoJson(route: ComputedRoute | null): GeoJSON.FeatureCollection {
+function buildActiveRouteGeoJson(
+  route: ComputedRoute | null,
+  weekendTour: WeekendTour | null
+): GeoJSON.FeatureCollection {
+  if (weekendTour) {
+    return {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: {
+            edgeId: weekendTour.id,
+            mode: 'bike',
+            color: '#c05a2b',
+            legIndex: 0,
+          },
+          geometry: {
+            type: 'LineString',
+            coordinates: weekendTour.geometry,
+          },
+        },
+      ],
+    };
+  }
   if (!route) {
     return { type: 'FeatureCollection', features: [] };
   }
@@ -98,6 +123,7 @@ export default function MapView({
   customDestinationNodes,
   commentCountsByTarget,
   activeRoute,
+  activeWeekendTour,
   fromEndpoint,
   toEndpoint,
   selectedNodeId,
@@ -174,7 +200,7 @@ export default function MapView({
       if (!map.getSource('active-route')) {
         map.addSource('active-route', {
           type: 'geojson',
-          data: buildActiveRouteGeoJson(activeRoute),
+          data: buildActiveRouteGeoJson(activeRoute, activeWeekendTour),
         });
       }
 
@@ -243,14 +269,34 @@ export default function MapView({
     canvas.style.cursor = mapPickMode ? 'crosshair' : '';
   }, [mapPickMode]);
 
-  // Update active route geometry and frame bounds
+  // Update active route / weekend tour geometry and frame bounds
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
 
     const source = map.getSource('active-route') as maplibregl.GeoJSONSource | undefined;
     if (source) {
-      source.setData(buildActiveRouteGeoJson(activeRoute));
+      source.setData(buildActiveRouteGeoJson(activeRoute, activeWeekendTour));
+    }
+
+    if (activeWeekendTour && activeWeekendTour.geometry.length > 0) {
+      const bounds = new maplibregl.LngLatBounds();
+      for (const coord of activeWeekendTour.geometry) {
+        bounds.extend([coord[0], coord[1]]);
+      }
+      bounds.extend(activeWeekendTour.start_station.coordinates);
+      bounds.extend(activeWeekendTour.end_station.coordinates);
+      for (const day of activeWeekendTour.days) {
+        bounds.extend(day.waypoint);
+      }
+      if (!bounds.isEmpty()) {
+        map.fitBounds(bounds, {
+          padding: { top: 80, bottom: 90, left: 60, right: 60 },
+          maxZoom: 11.8,
+          duration: 650,
+        });
+      }
+      return;
     }
 
     if (activeRoute && activeRoute.legs.length > 0) {
@@ -268,9 +314,9 @@ export default function MapView({
         });
       }
     }
-  }, [activeRoute, mapReady]);
+  }, [activeRoute, activeWeekendTour, mapReady]);
 
-  // Render interactive markers for hubs, regions, custom community destinations, and free start/end pins
+  // Render interactive markers for hubs, regions, custom community destinations, weekend waypoints, and free start/end pins
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -335,35 +381,61 @@ export default function MapView({
       markersRef.current.push(marker);
     }
 
-    // Add distinct A / B pins for free custom endpoints not already shown as custom_destination pins
-    const renderedIds = new Set(visibleNodes.map((n) => n.id));
-    const freeEndpoints: Array<{ ep: RouteEndpoint; badge: 'A' | 'B' }> = [];
-    if (fromEndpoint.kind === 'custom' && !renderedIds.has(fromEndpoint.id)) {
-      freeEndpoints.push({ ep: fromEndpoint, badge: 'A' });
-    }
-    if (toEndpoint.kind === 'custom' && !renderedIds.has(toEndpoint.id)) {
-      freeEndpoints.push({ ep: toEndpoint, badge: 'B' });
-    }
+    // Weekend tour day-by-day markers when a weekend package is previewed
+    if (activeWeekendTour) {
+      const startEl = document.createElement('div');
+      startEl.className = 'map-marker map-marker--weekend-day';
+      startEl.textContent = `Start · ${activeWeekendTour.start_station.short_name}`;
+      markersRef.current.push(
+        new maplibregl.Marker({ element: startEl, anchor: 'center' })
+          .setLngLat(activeWeekendTour.start_station.coordinates)
+          .addTo(map)
+      );
 
-    for (const { ep, badge } of freeEndpoints) {
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.className = `map-marker map-marker--free-${badge.toLowerCase()}`;
-      el.textContent = `${badge} · ${ep.shortName}`;
-      el.addEventListener('click', (evt) => {
-        evt.stopPropagation();
-        onMapClickLocation(ep.coordinates[0], ep.coordinates[1]);
-      });
+      for (const day of activeWeekendTour.days) {
+        const shortDay = day.day_label.slice(0, 2);
+        const labelTarget = day.overnight?.name || day.stage_title;
+        const dayEl = document.createElement('div');
+        dayEl.className = 'map-marker map-marker--weekend-day';
+        dayEl.textContent = `${shortDay} · ${labelTarget}`;
+        markersRef.current.push(
+          new maplibregl.Marker({ element: dayEl, anchor: 'center' })
+            .setLngLat(day.waypoint)
+            .addTo(map)
+        );
+      }
+    } else {
+      // Add distinct A / B pins for free custom endpoints not already shown as custom_destination pins
+      const renderedIds = new Set(visibleNodes.map((n) => n.id));
+      const freeEndpoints: Array<{ ep: RouteEndpoint; badge: 'A' | 'B' }> = [];
+      if (fromEndpoint.kind === 'custom' && !renderedIds.has(fromEndpoint.id)) {
+        freeEndpoints.push({ ep: fromEndpoint, badge: 'A' });
+      }
+      if (toEndpoint.kind === 'custom' && !renderedIds.has(toEndpoint.id)) {
+        freeEndpoints.push({ ep: toEndpoint, badge: 'B' });
+      }
 
-      const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
-        .setLngLat(ep.coordinates)
-        .addTo(map);
-      markersRef.current.push(marker);
+      for (const { ep, badge } of freeEndpoints) {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = `map-marker map-marker--free-${badge.toLowerCase()}`;
+        el.textContent = `${badge} · ${ep.shortName}`;
+        el.addEventListener('click', (evt) => {
+          evt.stopPropagation();
+          onMapClickLocation(ep.coordinates[0], ep.coordinates[1]);
+        });
+
+        const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+          .setLngLat(ep.coordinates)
+          .addTo(map);
+        markersRef.current.push(marker);
+      }
     }
   }, [
     graph,
     customDestinationNodes,
     commentCountsByTarget,
+    activeWeekendTour,
     fromEndpoint,
     toEndpoint,
     selectedNodeId,

@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.1.0",
+  "schema_version": "1.2.0",
   "pilot_region": {
     "id": "suedbaden-schwarzwald-vogesen-ch",
     "name": "Südbaden · Schwarzwald · Vogesen · Nordschweiz",
@@ -466,48 +466,254 @@
       "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
     },
     {
-      "id": "evt-schwarzwald-bike",
+      "id": "evt-gravel-rhine-2027",
       "type": "event",
       "is_core_hub": false,
-      "name": "Schwarzwald Bikepacking Treff · Mai 2027",
-      "short_name": "Bike-Treff Titisee",
-      "region_label": "Event-Knoten (Zeitpunkt)",
+      "name": "Gravel Rallye Rhine Valley 2027",
+      "short_name": "Gravel Rhine Valley",
+      "region_label": "Freiburg · Kaiserstuhl · Elsass · Basel",
       "country": "DE",
-      "coordinates": [8.148, 47.896],
-      "elevation_m": 850,
-      "available_modes": ["sbahn", "bike", "walk"],
-      "accessibility_notes": "Autofreies Community-Wochenende direkt am Bahnhof Titisee mit gemeinsamen Gruppenanreisen per Höllentalbahn.",
+      "coordinates": [7.848, 47.994],
+      "elevation_m": 270,
+      "available_modes": ["rail", "sbahn", "bike"],
+      "accessibility_notes": "Self-supported Bikepacking-Gravel-Event (145–555 km) ohne Zeitdruck mitten in unserer Pilotregion Freiburg–Colmar–Basel.",
+      "elevator_status": "operational",
+      "elevator_notes": "Start direkt ab Freiburg – optimale Bahnanreise über Freiburg Hbf (RE7 / S1 / ICE).",
+      "bike_transfer_rating": 4.6,
+      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
+      "bike_infrastructure": ["145–555 km Bikepacking ohne Zeitdruck", "Direkter Start ab Hub Freiburg Hbf", "Route führt durch Kaiserstuhl, Elsass & Basel"],
+      "community_notes": ["Perfektes Frühjahrs-Event für gemeinsame autofreie Anreise aus Südbaden, Elsass & Schweiz."],
+      "last_verified_at": "2026-12-25",
+      "event_date": "2027-04-22",
+      "event_date_label": "22.–25. April 2027",
+      "event_url": "https://gravel-rallye.com/rhine-valley/",
+      "event_category": "Gravel & Bikepacking",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+    },
+    {
+      "id": "evt-zueri-escape-2027",
+      "type": "event",
+      "is_core_hub": false,
+      "name": "Züri Escape 2027 (Gravel Bikepacking)",
+      "short_name": "Züri Escape",
+      "region_label": "Zürich (CH)",
+      "country": "CH",
+      "coordinates": [8.532, 47.376],
+      "elevation_m": 408,
+      "available_modes": ["rail", "bike"],
+      "accessibility_notes": "400 km Self-supported Gravel-Bikepacking-Abenteuer rund um Zürich mit Fokus auf Gemeinschaft & Genuss.",
+      "elevator_status": "operational",
+      "elevator_notes": "Anreise ab Freiburg über Basel SBB nach Zürich HB per SBB IC/ICE in ca. 2 Std. 15 Min.",
+      "bike_transfer_rating": 4.7,
+      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
+      "bike_infrastructure": ["400 km Self-supported Gravel", "Direkter SBB-Anschluss Zürich HB", "Velo-Reservation im IC ab Basel früh prüfen"],
+      "community_notes": ["Ideal für ein verlängertes autofreies Bikepacking-Wochenende in der Schweiz."],
+      "last_verified_at": "2026-12-25",
+      "event_date": "2027-05-28",
+      "event_date_label": "28.–30. Mai 2027",
+      "event_url": "https://www.zuri-escape.com/",
+      "event_category": "Gravel & Bikepacking",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+    },
+    {
+      "id": "evt-trans-jura-2027",
+      "type": "event",
+      "is_core_hub": false,
+      "name": "Gravel Trans Jura 2027",
+      "short_name": "Gravel Trans Jura",
+      "region_label": "Schweizer Jura (CH)",
+      "country": "CH",
+      "coordinates": [8.308, 47.473],
+      "elevation_m": 385,
+      "available_modes": ["rail", "bike"],
+      "accessibility_notes": "Mehrtägiges Gravel-Bikepacking-Abenteuer quer durch den Schweizer Jura – Start in der Nordschweiz (Baden), Ziel am Genfersee.",
+      "elevator_status": "operational",
+      "elevator_notes": "Startpunkt Baden (AG) in 45 Min. ab Basel SBB per SBB IR36 erreichbar; Rückfahrt ab Nyon/Genf komplett per SBB.",
+      "bike_transfer_rating": 4.6,
+      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
+      "bike_infrastructure": ["Punkt-zu-Punkt-Strecke: Zug zwingend idealer als Auto!", "SBB-Anbindung an Start und Ziel"],
+      "community_notes": ["Klassisches Beispiel, wo die autofreie Bahnanreise dem Auto klar überlegen ist (Start ≠ Ziel)."],
+      "last_verified_at": "2026-12-25",
+      "event_date": "2027-06-02",
+      "event_date_label": "2.–8. Juni 2027",
+      "event_url": "https://battistrada.com/en/cycling-calendar/switzerland/bikepacking/?category=12",
+      "event_category": "Gravel & Bikepacking",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+    },
+    {
+      "id": "evt-alsacienne-2027",
+      "type": "event",
+      "is_core_hub": false,
+      "name": "L'Alsacienne Cyclosportive 2027",
+      "short_name": "L'Alsacienne (Kruth)",
+      "region_label": "Kruth · Vogesen (FR)",
+      "country": "FR",
+      "coordinates": [6.964, 47.931],
+      "elevation_m": 490,
+      "available_modes": ["rail", "bike"],
+      "accessibility_notes": "Vogesen-Radmarathon (56–195 km) in Kruth (Haut-Rhin), ausdrücklich auch für Radwanderer und E-Bikes geöffnet.",
+      "elevator_status": "step_free",
+      "elevator_notes": "Direkter Regionalbahnhof Kruth (TER Fluo ab Mulhouse / Thann) mit kostenloser Fahrradmitnahme.",
+      "bike_transfer_rating": 4.5,
+      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
+      "bike_infrastructure": ["TER-Bahnhof direkt im Startort Kruth", "Distanzen 56 bis 195 km über Vogesen-Pässe", "Offen für Randonneure & E-Bikes"],
+      "community_notes": ["Super kombinierbar mit einer Übernachtung am Lac de Kruth-Wildenstein."],
+      "last_verified_at": "2026-12-25",
+      "event_date": "2027-06-27",
+      "event_date_label": "27. Juni 2027",
+      "event_url": "https://www.alsacienne-cyclo.org/de/",
+      "event_category": "Radmarathon & Randonnée",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-colmar-cyclo"], "linked_events": [] }
+    },
+    {
+      "id": "evt-gravel-blackforest-2027",
+      "type": "event",
+      "is_core_hub": false,
+      "name": "Gravel Rallye Black Forest 2027",
+      "short_name": "Gravel Black Forest",
+      "region_label": "Titisee · Hochschwarzwald",
+      "country": "DE",
+      "coordinates": [8.152, 47.899],
+      "elevation_m": 858,
+      "available_modes": ["sbahn", "bike"],
+      "accessibility_notes": "165–555 km Bikepacking-Erlebnis rund um Titisee, Highlands des Schwarzwalds, Rhein und Bodensee ohne Zeitdruck.",
       "elevator_status": "ramp_only",
-      "elevator_notes": "Zeitlicher Knoten im Wissensgraphen (15.–17. Mai 2027).",
+      "elevator_notes": "Direkt am Hub Titisee (S1 Höllentalbahn ab Freiburg Hbf im 30-Min.-Takt, breite stufenlose Rampen).",
       "bike_transfer_rating": 4.8,
       "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
-      "bike_infrastructure": ["Gemeinsame Anreise ab Freiburg & Offenburg", "Gepäckdepot am Start"],
-      "community_notes": ["Verknüpft mit Hub Titisee & Feldberg-Routen."],
+      "bike_infrastructure": ["Direktstart am Bahnhof Titisee", "Spart 580 hm Anreise per S1-Zug", "165 bis 555 km Bikepacking"],
+      "community_notes": ["Eines der passendsten Events 2027 für die autofreie Anreise mit der Höllentalbahn."],
       "last_verified_at": "2026-12-25",
-      "event_date": "2027-05-15",
+      "event_date": "2027-07-15",
+      "event_date_label": "15.–18. Juli 2027",
+      "event_url": "https://gravel-rallye.com/black-forest/",
+      "event_category": "Gravel & Bikepacking",
       "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-feldberg-nfh"], "linked_events": [] }
     },
     {
-      "id": "evt-fete-velo-alsace",
+      "id": "evt-schauinslandkoenig-2027",
       "type": "event",
       "is_core_hub": false,
-      "name": "Fête du Vélo Alsace · Juni 2027",
-      "short_name": "Fête du Vélo",
-      "region_label": "Event-Knoten (Zeitpunkt)",
-      "country": "FR",
-      "coordinates": [7.354, 48.078],
-      "elevation_m": 196,
-      "available_modes": ["rail", "bike", "walk"],
-      "accessibility_notes": "Autofreier Rad-Tag im Elsass mit grenzüberschreitender Sternfahrt ab Freiburg über Breisach nach Colmar.",
-      "elevator_status": "operational",
-      "elevator_notes": "Zeitlicher Knoten im Wissensgraphen (06. Juni 2027).",
+      "name": "Schauinslandkönig 2027",
+      "short_name": "Schauinslandkönig",
+      "region_label": "Freiburg-Horben · Schwarzwald",
+      "country": "DE",
+      "coordinates": [7.855, 47.939],
+      "elevation_m": 460,
+      "available_modes": ["tram", "rail", "bike"],
+      "accessibility_notes": "Legendäres Bergzeitfahren (11,5 km / 770 hm) auf der Schauinslandstraße – direkt ab Freiburg per Rad einrollbar.",
+      "elevator_status": "step_free",
+      "elevator_notes": "Vom Bahnhof Freiburg Hbf sind es nur 7 km flaches Einrollen bis zur Talstation Horben.",
       "bike_transfer_rating": 4.7,
       "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
-      "bike_infrastructure": ["Sternfahrt ab Breisach & Colmar", "Gratis TER-Verstärkerzüge"],
-      "community_notes": ["Perfekter Anlass für grenzüberschreitende Gruppenplanung."],
+      "bike_infrastructure": ["7 km Einrollstrecke ab Freiburg Hbf", "Auch für Gravel-, E-Bikes & Handbikes"],
+      "community_notes": ["Kein Auto nötig – perfekt ab Freiburg Hbf kombinierbar."],
       "last_verified_at": "2026-12-25",
-      "event_date": "2027-06-06",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-colmar-cyclo"], "linked_events": [] }
+      "event_date": "2027-07-18",
+      "event_date_label": "18. Juli 2027",
+      "event_url": "https://www.schauinslandkoenig.de/",
+      "event_category": "Bergzeitfahren",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+    },
+    {
+      "id": "evt-ultra-gravel-2027",
+      "type": "event",
+      "is_core_hub": false,
+      "name": "Black Forest ULTRA Bike & ULTRA Gravel 2027",
+      "short_name": "ULTRA Bike & Gravel",
+      "region_label": "Kirchzarten · Dreisamtal",
+      "country": "DE",
+      "coordinates": [7.957, 47.969],
+      "elevation_m": 392,
+      "available_modes": ["sbahn", "bike"],
+      "accessibility_notes": "Großes Schwarzwald-Bike-Wochenende inkl. ULTRA Gravel (24.07., „A Ride, not a Race“) und ULTRA Bike Marathon (25.07.).",
+      "elevator_status": "step_free",
+      "elevator_notes": "Bahnhof Kirchzarten liegt direkt an der S1 Höllentalbahn (15 Min. ab Freiburg Hbf, stufenfreier Einstieg).",
+      "bike_transfer_rating": 4.9,
+      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
+      "bike_infrastructure": ["Direkter S1-Bahnhof Kirchzarten", "ULTRA Gravel am Samstag (80–135 km)", "Bequem auch per FR1 Dreisamradweg ab Freiburg"],
+      "community_notes": ["Am Rennwochenende früh in die S1 einsteigen oder die 12 km ab Freiburg gemütlich auf dem FR1 einrollen."],
+      "last_verified_at": "2026-12-25",
+      "event_date": "2027-07-23",
+      "event_date_label": "23.–25. Juli 2027",
+      "event_url": "https://www.ultra-gravel.de/",
+      "event_category": "Gravel & MTB",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-feldberg-nfh"], "linked_events": [] }
+    },
+    {
+      "id": "evt-schwarzwald-super-2027",
+      "type": "event",
+      "is_core_hub": false,
+      "name": "Schwarzwald Super! 2027",
+      "short_name": "Schwarzwald Super!",
+      "region_label": "Münstertal · Südschwarzwald",
+      "country": "DE",
+      "coordinates": [7.783, 47.855],
+      "elevation_m": 410,
+      "available_modes": ["rail", "sbahn", "bike"],
+      "accessibility_notes": "Genuss-Rennradmarathon ohne Zeitnahme über die schönsten Schwarzwaldpässe – private Begleitfahrzeuge sind aus Umweltschutzgründen ausdrücklich verboten.",
+      "elevator_status": "step_free",
+      "elevator_notes": "Anreise per Münstertalbahn (S3 ab Bad Krozingen / Anschluss Freiburg & Müllheim) oder direkt per Rad durchs Münstertal.",
+      "bike_transfer_rating": 4.6,
+      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
+      "bike_infrastructure": ["Kein Rennen, keine Zeitnahme, Fokus Genuss", "Private Begleitautos verboten", "S3 Münstertalbahn direkt bis Münstertal"],
+      "community_notes": ["100 % Werte-Match zu suffizienter, gemeinschaftlicher Mobilität."],
+      "last_verified_at": "2026-12-25",
+      "event_date": "2027-08-08",
+      "event_date_label": "8. August 2027",
+      "event_url": "https://www.schwarzwald-super.de/",
+      "event_category": "Genuss-Radmarathon",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+    },
+    {
+      "id": "evt-tortour-2027",
+      "type": "event",
+      "is_core_hub": false,
+      "name": "TORTOUR Ultracycling 2027",
+      "short_name": "TORTOUR Schaffhausen",
+      "region_label": "Schaffhausen · Hochrhein (CH)",
+      "country": "CH",
+      "coordinates": [8.634, 47.696],
+      "elevation_m": 403,
+      "available_modes": ["rail", "bike"],
+      "accessibility_notes": "Mehrtägiges Ultracycling- & Gravel-Event mit Start & Ziel auf dem Herrenacker in Schaffhausen.",
+      "elevator_status": "operational",
+      "elevator_notes": "Direkte Bahnanbindung über Basel Bad Bf (IRE 3 Hochrheinbahn) oder über Zürich HB (SBB).",
+      "bike_transfer_rating": 4.4,
+      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
+      "bike_infrastructure": ["Bahnhof Schaffhausen 400 m vom Start Herrenacker", "Direkt am Rheinradweg (EuroVelo 15)"],
+      "community_notes": ["Ideal ab Basel Bad Bf per IRE 3 entlang des Hochrheins."],
+      "last_verified_at": "2026-12-25",
+      "event_date": "2027-08-19",
+      "event_date_label": "19.–21. August 2027",
+      "event_url": "https://tortour.com/",
+      "event_category": "Ultracycling & Gravel",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+    },
+    {
+      "id": "evt-silva-nigra-2027",
+      "type": "event",
+      "is_core_hub": false,
+      "name": "SILVA NIGRA 230 (ehem. RiderMan) 2027",
+      "short_name": "SILVA NIGRA 230",
+      "region_label": "Bad Dürrheim · Baar",
+      "country": "DE",
+      "coordinates": [8.536, 48.021],
+      "elevation_m": 703,
+      "available_modes": ["rail", "bus", "bike"],
+      "accessibility_notes": "3-Tage-Radsportwochenende auf gesperrten Schwarzwaldstraßen (65 / 95 / 230 km) inkl. Expo und Bike-Camp.",
+      "elevator_status": "operational",
+      "elevator_notes": "Anreise per Bahn bis Villingen (Schwarzwaldbahn ab Offenburg) oder Donaueschingen (S1/RE ab Freiburg), dann 8 km flach per Rad.",
+      "bike_transfer_rating": 4.3,
+      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
+      "bike_infrastructure": ["8 km flache Rad-Anfahrt ab Bahnhof Villingen / Donaueschingen", "Bike-Camp & Expo vor Ort"],
+      "community_notes": ["Nachfolger des RiderMan mit neuem Namen ab 2027."],
+      "last_verified_at": "2026-12-25",
+      "event_date": "2027-09-03",
+      "event_date_label": "3.–5. September 2027",
+      "event_url": "https://www.silva-nigra-230.com/",
+      "event_category": "Radsport-Wochenende",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
     }
   ],
   "edges": [
@@ -1226,6 +1432,315 @@
         [7.558, 48.024],
         [7.542, 48.021],
         [7.5284, 48.0177]
+      ]
+    }
+  ],
+  "weekend_tours": [
+    {
+      "id": "wknd-jura-doubs",
+      "title": "Schweizer Jura & Doubs-Canyon",
+      "region": "Franches-Montagnes & Drei-Seen-Land",
+      "countries": ["DE", "CH"],
+      "bike_type": "Gravel / Bikepacking",
+      "difficulty": "Mittel",
+      "summary": "Freitag entspannt per SBB ins mittelalterliche St-Ursanne, zwei Tage über einsame Jura-Hochweiden & Seen, Sonntag per SBB direkt heim.",
+      "rail_tip": "Ab Basel SBB gilt das SBB-Velobillett bzw. der Velo-Tagespass (CHF 15); im IR/Regio Richtung Delémont & St-Ursanne ohne Reservation.",
+      "start_station": {
+        "name": "St-Ursanne (Gare SBB)",
+        "short_name": "St-Ursanne",
+        "country": "CH",
+        "coordinates": [7.1526, 47.3672]
+      },
+      "end_station": {
+        "name": "Biel/Bienne Bahnhof (SBB)",
+        "short_name": "Biel/Bienne",
+        "country": "CH",
+        "coordinates": [7.2429, 47.1331]
+      },
+      "days": [
+        {
+          "day_label": "Freitag",
+          "stage_title": "Zug nach St-Ursanne & Einrollen an den Doubs / Hochplateau",
+          "train_summary": "~2,5 Std. Zug (Freiburg → Basel SBB → St-Ursanne)",
+          "bike_duration_h": 2,
+          "distance_km": 24,
+          "elevation_gain_m": 520,
+          "overnight": {
+            "name": "Camping de Tariche (Doubs) / Camping Saignelégier",
+            "type": "Camping",
+            "notes": "Naturcamping direkt am Doubs oder oben auf den Freibergen bei einer Jura-Métairie."
+          },
+          "waypoint": [7.0018, 47.2557]
+        },
+        {
+          "day_label": "Samstag",
+          "stage_title": "Franches-Montagnes · Grand Chasseral · Bielersee",
+          "bike_duration_h": 5,
+          "distance_km": 70,
+          "elevation_gain_m": 1050,
+          "overnight": {
+            "name": "Camping Erlach am Bielersee / Gîte am See",
+            "type": "Camping",
+            "notes": "Badesee-Abend mit Blick auf die St. Petersinsel und die Alpen."
+          },
+          "waypoint": [7.0947, 47.0445]
+        },
+        {
+          "day_label": "Sonntag",
+          "stage_title": "Bielersee-Ufer & Aare bis Biel/Bienne · Heimfahrt",
+          "train_summary": "~2,5 Std. Zug (Biel/Bienne → Basel SBB → Freiburg)",
+          "bike_duration_h": 4,
+          "distance_km": 52,
+          "elevation_gain_m": 280,
+          "overnight": {
+            "name": "Rückreise per SBB / ICE ab Biel/Bienne",
+            "type": "Heimreise",
+            "notes": "Direkter Anschluss im Stundentakt über Basel SBB."
+          },
+          "waypoint": [7.2429, 47.1331]
+        }
+      ],
+      "geometry": [
+        [7.1526, 47.3672],
+        [7.118, 47.345],
+        [7.056, 47.302],
+        [7.0018, 47.2557],
+        [6.995, 47.186],
+        [7.055, 47.132],
+        [7.0947, 47.0445],
+        [7.175, 47.088],
+        [7.2429, 47.1331]
+      ]
+    },
+    {
+      "id": "wknd-vogesen-cretes",
+      "title": "Vogesen-Kamm & Route des Crêtes",
+      "region": "Elsass & Hochvogesen",
+      "countries": ["DE", "FR"],
+      "bike_type": "Gravel / Rennrad / Bikepacking",
+      "difficulty": "Sportlich",
+      "summary": "Mit S1 & TER entspannt ins Münstertal, abends auf die Berghütte am Kamm, samstags Panoramaroute über Hohneck & Grand Ballon, sonntags durch die Weinberge zurück.",
+      "rail_tip": "Freiburg → S1 Breisach → flach per Rad nach Colmar → gratis TER nach Munster. Rückfahrt ab Thann/Mulhouse per TER nach Basel SBB.",
+      "start_station": {
+        "name": "Munster (Vogesen-Tal)",
+        "short_name": "Munster",
+        "country": "FR",
+        "coordinates": [7.1369, 48.0406],
+        "node_id": "munster-vogesen"
+      },
+      "end_station": {
+        "name": "Gare de Mulhouse-Ville",
+        "short_name": "Mulhouse",
+        "country": "FR",
+        "coordinates": [7.3428, 47.7422]
+      },
+      "days": [
+        {
+          "day_label": "Freitag",
+          "stage_title": "Anreise Munster & Auffahrt auf den Vogesenkamm",
+          "train_summary": "~2 Std. Bahn+Rad (Freiburg → Breisach → Colmar → TER Munster)",
+          "bike_duration_h": 2,
+          "distance_km": 21,
+          "elevation_gain_m": 760,
+          "overnight": {
+            "name": "Chalet Refuge des Trois Fours / Auberge de l'Étang du Devin",
+            "type": "Hütte / Refuge",
+            "notes": "Authentische Berghütte am Col de la Schlucht bzw. Accueil-Vélo-Berggasthof mit Käse-Abendessen."
+          },
+          "waypoint": [7.0185, 48.0555]
+        },
+        {
+          "day_label": "Samstag",
+          "stage_title": "Route des Crêtes · Hohneck · Markstein · Grand Ballon",
+          "bike_duration_h": 5,
+          "distance_km": 68,
+          "elevation_gain_m": 1150,
+          "overnight": {
+            "name": "Gîte Accueil Vélo / Camping bei Kruth oder Thann",
+            "type": "Gîte / Gasthof",
+            "notes": "Abfahrt vom Grand Ballon ins Thur-Tal; mehrere fahrradfreundliche Gîtes & Camping am Lac de Kruth."
+          },
+          "waypoint": [7.1012, 47.8089]
+        },
+        {
+          "day_label": "Sonntag",
+          "stage_title": "Elsässer Weinstraße & Rhein-Rhône-Kanal → Mulhouse",
+          "train_summary": "~1,5 Std. Zug (Mulhouse → Basel SBB / Müllheim → Freiburg)",
+          "bike_duration_h": 4,
+          "distance_km": 54,
+          "elevation_gain_m": 240,
+          "overnight": {
+            "name": "Rückfahrt per TER & RE7 ab Mulhouse",
+            "type": "Heimreise",
+            "notes": "Kostenlose Radmitnahme im TER200 bis Basel SBB."
+          },
+          "waypoint": [7.3428, 47.7422]
+        }
+      ],
+      "geometry": [
+        [7.1369, 48.0406],
+        [7.075, 48.052],
+        [7.0185, 48.0555],
+        [7.016, 48.012],
+        [7.032, 47.926],
+        [7.098, 47.901],
+        [7.1012, 47.8089],
+        [7.214, 47.775],
+        [7.3428, 47.7422]
+      ]
+    },
+    {
+      "id": "wknd-oberes-donautal",
+      "title": "Oberes Donautal & Schwäbische Alb",
+      "region": "Naturpark Obere Donau · Donaubergland",
+      "countries": ["DE"],
+      "bike_type": "Trekking / Gravel / E-Bike",
+      "difficulty": "Einsteigerfreundlich",
+      "summary": "Kalkfelsen, DAV-Berghütte über der Donau, einsame Alb-Schotterwege durchs Schmeietal und entspanntes Ausrollen auf dem Donauradweg.",
+      "rail_tip": "Komplett im bwegt-Landestarif Baden-Württemberg: kostenlose Fahrradmitnahme ab 9 Uhr & am Wochenende in S1 und RE-Zügen.",
+      "start_station": {
+        "name": "Bahnhof Hausen im Tal",
+        "short_name": "Hausen im Tal",
+        "country": "DE",
+        "coordinates": [9.0267, 48.0819]
+      },
+      "end_station": {
+        "name": "Donaueschingen Bahnhof",
+        "short_name": "Donaueschingen",
+        "country": "DE",
+        "coordinates": [8.5042, 47.9519]
+      },
+      "days": [
+        {
+          "day_label": "Freitag",
+          "stage_title": "Zug ins Obere Donautal & Einrollen zur Donautalhütte",
+          "train_summary": "~2,5 Std. Zug (Freiburg → Donaueschingen → Hausen im Tal)",
+          "bike_duration_h": 1.5,
+          "distance_km": 20,
+          "elevation_gain_m": 260,
+          "overnight": {
+            "name": "DAV Donautalhütte / Camping Hausen im Tal",
+            "type": "Hütte / Refuge",
+            "notes": "Panoramablick auf die Donautal-Felsen; nur 20 Min. vom Bahnhof Hausen im Tal entfernt."
+          },
+          "waypoint": [9.0124, 48.0748]
+        },
+        {
+          "day_label": "Samstag",
+          "stage_title": "Heuberg · Schmeietal · Sigmaringen (Alb-Gravel)",
+          "bike_duration_h": 5,
+          "distance_km": 72,
+          "elevation_gain_m": 680,
+          "overnight": {
+            "name": "Campingplatz / Rad-Gasthof Sigmaringen",
+            "type": "Camping",
+            "notes": "Direkt an der Donau unterhalb von Schloss Sigmaringen."
+          },
+          "waypoint": [9.2165, 48.0868]
+        },
+        {
+          "day_label": "Sonntag",
+          "stage_title": "Donauradweg flussaufwärts → Tuttlingen / Donaueschingen",
+          "train_summary": "~2 Std. Zug (Donaueschingen → Höllentalbahn → Freiburg)",
+          "bike_duration_h": 4,
+          "distance_km": 58,
+          "elevation_gain_m": 310,
+          "overnight": {
+            "name": "Rückfahrt per S10 / Höllentalbahn ab Donaueschingen",
+            "type": "Heimreise",
+            "notes": "Direkte S-Bahn durchs Höllental ohne Umstieg bis Freiburg Hbf."
+          },
+          "waypoint": [8.5042, 47.9519]
+        }
+      ],
+      "geometry": [
+        [9.0267, 48.0819],
+        [9.0124, 48.0748],
+        [9.075, 48.148],
+        [9.165, 48.132],
+        [9.2165, 48.0868],
+        [8.972, 48.053],
+        [8.818, 47.985],
+        [8.665, 47.955],
+        [8.5042, 47.9519]
+      ]
+    },
+    {
+      "id": "wknd-entlebuch-brienzersee",
+      "title": "UNESCO Entlebuch · Glaubenbielen & Brienzersee",
+      "region": "Zentralschweiz & Berner Oberland",
+      "countries": ["DE", "CH"],
+      "bike_type": "Gravel / Rennrad / Bikepacking",
+      "difficulty": "Sportlich",
+      "summary": "Echtes Alpen-Wochenende komplett ohne Auto: 3h Zug ab Freiburg ins Entlebuch, über den Panoramapass an den Brienzersee und ab Thun/Bern direkt per ICE heim.",
+      "rail_tip": "Hinfahrt via Basel SBB → Luzern → Schüpfheim (SBB Regio). Rückfahrt ab Thun/Bern mit direktem ICE/IC über Basel nach Freiburg (Veloplatz im IC/ICE reservieren!).",
+      "start_station": {
+        "name": "Schüpfheim Bahnhof (SBB)",
+        "short_name": "Schüpfheim",
+        "country": "CH",
+        "coordinates": [8.0176, 46.9519]
+      },
+      "end_station": {
+        "name": "Thun Bahnhof (SBB)",
+        "short_name": "Thun",
+        "country": "CH",
+        "coordinates": [7.6296, 46.7549]
+      },
+      "days": [
+        {
+          "day_label": "Freitag",
+          "stage_title": "Anreise Entlebuch & Auffahrt nach Sörenberg",
+          "train_summary": "~3 Std. Zug (Freiburg → Basel SBB → Luzern → Schüpfheim)",
+          "bike_duration_h": 2,
+          "distance_km": 22,
+          "elevation_gain_m": 540,
+          "overnight": {
+            "name": "Berggasthof / Gruppenunterkunft Sörenberg",
+            "type": "Gîte / Gasthof",
+            "notes": "Mitten in der UNESCO Biosphäre Entlebuch unterhalb des Brienzer Rothorns."
+          },
+          "waypoint": [8.0345, 46.8211]
+        },
+        {
+          "day_label": "Samstag",
+          "stage_title": "Glaubenbielenpass · Sarnersee · Brünig · Brienzersee",
+          "bike_duration_h": 5,
+          "distance_km": 68,
+          "elevation_gain_m": 1220,
+          "overnight": {
+            "name": "Campingplatz am Brienzersee / Brienz",
+            "type": "Camping",
+            "notes": "Türkisfarbener Bergsee nach der spektakulären Panoramastraße."
+          },
+          "waypoint": [8.0369, 46.7545]
+        },
+        {
+          "day_label": "Sonntag",
+          "stage_title": "Brienzersee · Interlaken · Thunersee → Bahnhof Thun",
+          "train_summary": "~2,5–3 Std. Zug (Thun → Bern → Basel SBB → Freiburg)",
+          "bike_duration_h": 4,
+          "distance_km": 56,
+          "elevation_gain_m": 320,
+          "overnight": {
+            "name": "Direkte SBB/ICE-Heimreise ab Thun",
+            "type": "Heimreise",
+            "notes": "Halbstundentakt nach Bern & Basel SBB."
+          },
+          "waypoint": [7.6296, 46.7549]
+        }
+      ],
+      "geometry": [
+        [8.0176, 46.9519],
+        [8.021, 46.885],
+        [8.0345, 46.8211],
+        [8.105, 46.821],
+        [8.183, 46.834],
+        [8.158, 46.786],
+        [8.138, 46.757],
+        [8.0369, 46.7545],
+        [7.863, 46.686],
+        [7.734, 46.706],
+        [7.6296, 46.7549]
       ]
     }
   ]

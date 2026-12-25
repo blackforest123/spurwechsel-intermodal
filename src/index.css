@@ -1433,6 +1433,75 @@ select {
   gap: 6px;
 }
 
+/* Sidebar Navigation Tabs */
+.sidebar-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 8px 18px;
+  background: var(--surface-card);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.sidebar-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 6px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sidebar-tab:hover {
+  background: var(--surface-elevated);
+  color: var(--ink-primary);
+}
+
+.sidebar-tab--active {
+  background: var(--pine-700);
+  color: #ffffff;
+}
+
+/* Weekend Tour Cards */
+.weekend-card--active {
+  border-color: var(--trail-600);
+  box-shadow: 0 0 0 1px var(--trail-600), var(--shadow-sm);
+}
+
+.weekend-days {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.weekend-day-row {
+  border-left: 3px solid var(--trail-600);
+  background: var(--surface-elevated);
+  border-radius: 0 8px 8px 0;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.weekend-day-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.map-marker--weekend-day {
+  background: var(--trail-600);
+  color: #ffffff;
+}
+
 /* Mobile Responsive Switcher */
 .mobile-view-toggle {
   display: none;

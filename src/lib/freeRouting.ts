@@ -10,10 +10,10 @@ import type {
 import { findIntermodalRoutes, formatMinutes } from './router';
 
 export const REGION_BOUNDS = {
-  minLng: 6.6,
-  maxLng: 8.85,
-  minLat: 47.15,
-  maxLat: 48.75,
+  minLng: 6.5,
+  maxLng: 9.45,
+  minLat: 46.55,
+  maxLat: 48.8,
 };
 
 export function isWithinPilotRegion(lng: number, lat: number): boolean {
@@ -42,15 +42,16 @@ export function inferCountryFromCoords(lng: number, lat: number, areas?: string[
 }
 
 export function nodeToEndpoint(node: KnowledgeNode): RouteEndpoint {
+  const isGraphEdgeNode = node.type === 'hub' || node.type === 'region';
   return {
-    kind: node.type === 'custom_destination' ? 'custom' : 'node',
+    kind: isGraphEdgeNode ? 'node' : 'custom',
     id: node.id,
     name: node.name,
     shortName: node.short_name,
     subtitle: `${node.region_label} (${node.country})`,
     country: node.country,
     coordinates: node.coordinates,
-    nodeId: node.type === 'custom_destination' ? undefined : node.id,
+    nodeId: isGraphEdgeNode ? node.id : undefined,
   };
 }
 

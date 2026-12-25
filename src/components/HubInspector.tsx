@@ -86,6 +86,7 @@ export default function HubInspector({
     node.type === 'hub' ||
     node.type === 'region' ||
     node.type === 'poi' ||
+    node.type === 'event' ||
     node.type === 'custom_destination';
 
   const { rating: effectiveRating, userRatingCount } = computeEffectiveRating(
@@ -161,15 +162,28 @@ export default function HubInspector({
             <MapPin size={14} /> Als Start
           </button>
           <button type="button" className="btn btn--primary" onClick={() => onSetEnd(node)}>
-            Als Ziel <ArrowRight size={14} />
+            {node.type === 'event' ? 'Anreise planen' : 'Als Ziel'} <ArrowRight size={14} />
           </button>
         </div>
       )}
 
       {node.event_date && (
-        <div className="alert-banner alert-banner--info">
-          <Calendar size={15} style={{ flexShrink: 0, marginTop: 1 }} />
-          <span>Geplanter Termin im Wissensgraphen: {node.event_date}</span>
+        <div className="alert-banner alert-banner--info" style={{ flexDirection: 'column', gap: 5 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <Calendar size={15} style={{ flexShrink: 0 }} />
+            <strong>{node.event_date_label || node.event_date}</strong>
+            {node.event_category && <span>· {node.event_category}</span>}
+          </div>
+          {node.event_url && (
+            <a
+              href={node.event_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: 'var(--pine-800)', fontWeight: 700, fontSize: '0.76rem' }}
+            >
+              Offizielle Event-Website öffnen ↗
+            </a>
+          )}
         </div>
       )}
 

@@ -108,6 +108,43 @@ export function downloadRouteGpx(route: ComputedRoute, nodeMap: Map<string, Know
   triggerDownload(filename, buildGpxString(route, nodeMap), 'application/gpx+xml;charset=utf-8');
 }
 
+export function downloadWeekendTourGpx(tour: import('../types/graph').WeekendTour) {
+  const waypoints = [
+    `  <wpt lat="${tour.start_station.coordinates[1].toFixed(6)}" lon="${tour.start_station.coordinates[0].toFixed(6)}">\n` +
+      `    <name>${escapeXml(`Start-Bahnhof: ${tour.start_station.name}`)}</name>\n` +
+      `    <desc>${escapeXml(tour.rail_tip)}</desc>\n` +
+      `  </wpt>`,
+    ...tour.days.map(
+      (day) =>
+        `  <wpt lat="${day.waypoint[1].toFixed(6)}" lon="${day.waypoint[0].toFixed(6)}">\n` +
+        `    <name>${escapeXml(`${day.day_label}: ${day.overnight?.name || day.stage_title}`)}</name>\n` +
+        `    <desc>${escapeXml(`${day.stage_title} (~${day.bike_duration_h} Std., ${day.distance_km} km, +${day.elevation_gain_m} hm)`)}</desc>\n` +
+        `  </wpt>`
+    ),
+  ];
+
+  const points = tour.geometry
+    .map((pt) => `      <trkpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}"></trkpt>`)
+    .join('\n');
+
+  const xml =
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<gpx version="1.1" creator="Spurwechsel Weekend Tour" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+    `  <metadata>\n` +
+    `    <name>${escapeXml(`Wochenendtour: ${tour.title}`)}</name>\n` +
+    `    <desc>${escapeXml(`${tour.summary} | ${tour.rail_tip}`)}</desc>\n` +
+    `    <time>${new Date().toISOString()}</time>\n` +
+    `  </metadata>\n` +
+    `${waypoints.join('\n')}\n` +
+    `  <trk>\n` +
+    `    <name>${escapeXml(tour.title)}</name>\n` +
+    `    <trkseg>\n${points}\n    </trkseg>\n` +
+    `  </trk>\n` +
+    `</gpx>\n`;
+
+  triggerDownload(`spurwechsel-wochenende-${slugify(tour.id)}.gpx`, xml, 'application/gpx+xml;charset=utf-8');
+}
+
 function toIcsTimestamp(dateIso: string, hhmm: string): string {
   const cleanDate = dateIso.replace(/-/g, '');
   const [h, m] = hhmm.split(':');
