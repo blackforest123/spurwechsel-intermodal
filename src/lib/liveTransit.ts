@@ -1,0 +1,268 @@
+import type { KnowledgeNode, LiveDepartureConnection } from '../types/graph';
+
+export type LiveTransitSource = 'auto' | 'sbb-opendata' | 'db-transitous';
+
+export interface LiveTransitResult {
+  connections: LiveDepartureConnection[];
+  sourceUsed: 'sbb-opendata' | 'db-transitous';
+  sourceLabel: string;
+  fromStation: string;
+  toStation: string;
+  error?: string;
+}
+
+const BERLIN_TIME_FMT = new Intl.DateTimeFormat('de-DE', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+  timeZone: 'Europe/Berlin',
+});
+
+function formatIsoToCetHHMM(isoString: string): string {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '--:--';
+  return BERLIN_TIME_FMT.format(date);
+}
+
+function parseSbbDurationToMin(durationStr: string | undefined): number {
+  if (!durationStr) return 0;
+  // Format: "00d01:05:00"
+  const match = durationStr.match(/(\d+)d(\d+):(\d+):(\d+)/);
+  if (!match) return 0;
+  const days = Number(match[1]) || 0;
+  const hours = Number(match[2]) || 0;
+  const mins = Number(match[3]) || 0;
+  return days * 1440 + hours * 60 + mins;
+}
+
+function toBerlinIsoTimestamp(dateIso: string, hhmm: string): string {
+  // Build an ISO timestamp in Central European time (CET/CEST approximated cleanly via local Date)
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const [h, min] = hhmm.split(':').map(Number);
+  if (!y || !m || !d) return new Date().toISOString();
+  // Determine CET (+01:00) vs CEST (+02:00) roughly for Europe/Berlin
+  const isSummer = m > 3 && m < 10;
+  const offset = isSummer ? '+02:00' : '+01:00';
+  const hh = String(Number.isFinite(h) ? h : 9).padStart(2, '0');
+  const mm = String(Number.isFinite(min) ? min : 15).padStart(2, '0');
+  return new Date(`${dateIso}T${hh}:${mm}:00${offset}`).toISOString();
+}
+
+async function querySbbOpenData(
+  fromNode: KnowledgeNode,
+  toNode: KnowledgeNode,
+  travelDateIso: string,
+  departureTime: string
+): Promise<LiveTransitResult> {
+  const fromQuery = fromNode.sbb_id || fromNode.db_name || fromNode.name;
+  const toQuery = toNode.sbb_id || toNode.db_name || toNode.name;
+
+  const url = new URL('https://transport.opendata.ch/v1/connections');
+  url.searchParams.set('from', fromQuery);
+  url.searchParams.set('to', toQuery);
+  url.searchParams.set('date', travelDateIso);
+  url.searchParams.set('time', departureTime);
+  url.searchParams.set('limit', '4');
+
+  const res = await fetch(url.toString(), { signal: AbortSignal.timeout(7000) });
+  if (!res.ok) {
+    throw new Error(`SBB OpenData API antwortete mit HTTP ${res.status}`);
+  }
+
+  const data = await res.json();
+  const rawConnections = Array.isArray(data?.connections) ? data.connections : [];
+
+  const connections: LiveDepartureConnection[] = rawConnections
+    .filter((conn: Record<string, unknown>) => conn && conn.from && conn.to)
+    .map((conn: Record<string, any>, idx: number) => ({
+      id: `sbb-${idx}-${conn.from?.departureTimestamp || idx}`,
+      provider: 'sbb-opendata' as const,
+      providerLabel: 'SBB / ÖV Schweiz Live',
+      fromName: conn.from?.station?.name || fromNode.short_name,
+      toName: conn.to?.station?.name || toNode.short_name,
+      departTime: formatIsoToCetHHMM(conn.from?.departure),
+      arriveTime: formatIsoToCetHHMM(conn.to?.arrival),
+      durationMin: parseSbbDurationToMin(conn.duration),
+      transfers: Number(conn.transfers) || 0,
+      platform: conn.from?.platform || undefined,
+      delayMin: typeof conn.from?.delay === 'number' ? conn.from.delay : null,
+      products: Array.isArray(conn.products) ? conn.products.filter(Boolean) : [],
+      realTime: typeof conn.from?.delay === 'number',
+    }));
+
+  return {
+    connections,
+    sourceUsed: 'sbb-opendata',
+    sourceLabel: 'SBB / ÖV Schweiz (transport.opendata.ch)',
+    fromStation: connections[0]?.fromName || fromNode.short_name,
+    toStation: connections[0]?.toName || toNode.short_name,
+  };
+}
+
+async function queryDbTransitous(
+  fromNode: KnowledgeNode,
+  toNode: KnowledgeNode,
+  travelDateIso: string,
+  departureTime: string
+): Promise<LiveTransitResult> {
+  const url = new URL('https://api.transitous.org/api/v1/plan');
+  url.searchParams.set('fromPlace', `${fromNode.coordinates[1]},${fromNode.coordinates[0]}`);
+  url.searchParams.set('toPlace', `${toNode.coordinates[1]},${toNode.coordinates[0]}`);
+  url.searchParams.set('time', toBerlinIsoTimestamp(travelDateIso, departureTime));
+  url.searchParams.set('numItineraries', '5');
+  url.searchParams.set(
+    'transitModes',
+    'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,SUBWAY,METRO,TRAM,BUS'
+  );
+
+  const res = await fetch(url.toString(), { signal: AbortSignal.timeout(7500) });
+  if (!res.ok) {
+    throw new Error(`DB/DELFI Fahrplan-API antwortete mit HTTP ${res.status}`);
+  }
+
+  const data = await res.json();
+  const rawItineraries = Array.isArray(data?.itineraries) ? data.itineraries : [];
+
+  const connections: LiveDepartureConnection[] = [];
+
+  for (let i = 0; i < rawItineraries.length; i++) {
+    const itin = rawItineraries[i];
+    const transitLegs = (Array.isArray(itin?.legs) ? itin.legs : []).filter(
+      (leg: Record<string, any>) => leg.mode && leg.mode !== 'WALK' && leg.mode !== 'BIKE'
+    );
+    if (transitLegs.length === 0) continue;
+
+    // Prefer rail/regional transit over pure long-distance FlixBus coaches
+    const isCoachOnly = transitLegs.every((leg: Record<string, any>) =>
+      String(leg.agencyName || '').toLowerCase().includes('flixbus')
+    );
+    if (isCoachOnly && rawItineraries.length > 1) continue;
+
+    const firstLeg = transitLegs[0];
+    const lastLeg = transitLegs[transitLegs.length - 1];
+    const depIso = firstLeg.startTime || itin.startTime;
+    const arrIso = lastLeg.endTime || itin.endTime;
+    const durationMin = Math.max(
+      1,
+      Math.round((new Date(arrIso).getTime() - new Date(depIso).getTime()) / 60000)
+    );
+
+    const scheduledStart = firstLeg.scheduledStartTime
+      ? new Date(firstLeg.scheduledStartTime).getTime()
+      : null;
+    const actualStart = depIso ? new Date(depIso).getTime() : null;
+    const delayMin =
+      firstLeg.realTime && scheduledStart && actualStart
+        ? Math.round((actualStart - scheduledStart) / 60000)
+        : null;
+
+    const products = transitLegs
+      .map((l: Record<string, any>) => l.routeShortName || l.mode)
+      .filter(Boolean);
+
+    connections.push({
+      id: `db-${i}-${depIso}`,
+      provider: 'db-transitous',
+      providerLabel: 'DB / DELFI & TER Live',
+      fromName: firstLeg.from?.name || fromNode.short_name,
+      toName: lastLeg.to?.name || toNode.short_name,
+      departTime: formatIsoToCetHHMM(depIso),
+      arriveTime: formatIsoToCetHHMM(arrIso),
+      durationMin,
+      transfers: Math.max(0, transitLegs.length - 1),
+      platform: firstLeg.from?.track || undefined,
+      delayMin,
+      products,
+      realTime: Boolean(firstLeg.realTime),
+    });
+
+    if (connections.length >= 4) break;
+  }
+
+  return {
+    connections,
+    sourceUsed: 'db-transitous',
+    sourceLabel: 'DB / DELFI & TER (Transitous MOTIS)',
+    fromStation: connections[0]?.fromName || fromNode.short_name,
+    toStation: connections[0]?.toName || toNode.short_name,
+  };
+}
+
+export async function fetchLiveRailDepartures(
+  fromNode: KnowledgeNode,
+  toNode: KnowledgeNode,
+  travelDateIso: string,
+  departureTime: string,
+  preferredSource: LiveTransitSource = 'auto'
+): Promise<LiveTransitResult> {
+  const bothHaveSbbId = Boolean(fromNode.sbb_id && toNode.sbb_id);
+  const touchesSwitzerland = fromNode.country === 'CH' || toNode.country === 'CH';
+
+  // Pick optimal default provider:
+  // - SBB OpenData for Swiss & DE<->CH / Rheintal corridors with verified SBB Didok IDs
+  // - DB/DELFI Transitous for German regional lines (Höllentalbahn, Breisgau-S-Bahn) & French TER
+  const primary: 'sbb-opendata' | 'db-transitous' =
+    preferredSource === 'sbb-opendata'
+      ? 'sbb-opendata'
+      : preferredSource === 'db-transitous'
+        ? 'db-transitous'
+        : touchesSwitzerland && bothHaveSbbId
+          ? 'sbb-opendata'
+          : bothHaveSbbId &&
+              fromNode.id !== 'colmar' &&
+              toNode.id !== 'colmar'
+            ? 'sbb-opendata'
+            : 'db-transitous';
+
+  const fallback: 'sbb-opendata' | 'db-transitous' =
+    primary === 'sbb-opendata' ? 'db-transitous' : 'sbb-opendata';
+
+  try {
+    const res =
+      primary === 'sbb-opendata'
+        ? await querySbbOpenData(fromNode, toNode, travelDateIso, departureTime)
+        : await queryDbTransitous(fromNode, toNode, travelDateIso, departureTime);
+
+    if (res.connections.length > 0) {
+      return res;
+    }
+
+    // Automatic cross-fallback if primary returned 0 connections
+    if (preferredSource === 'auto') {
+      const fb =
+        fallback === 'sbb-opendata'
+          ? await querySbbOpenData(fromNode, toNode, travelDateIso, departureTime)
+          : await queryDbTransitous(fromNode, toNode, travelDateIso, departureTime);
+      if (fb.connections.length > 0) return fb;
+    }
+
+    return res;
+  } catch (primaryErr) {
+    if (preferredSource === 'auto') {
+      try {
+        const fb =
+          fallback === 'sbb-opendata'
+            ? await querySbbOpenData(fromNode, toNode, travelDateIso, departureTime)
+            : await queryDbTransitous(fromNode, toNode, travelDateIso, departureTime);
+        if (fb.connections.length > 0) return fb;
+      } catch {
+        // Return primary error below
+      }
+    }
+
+    return {
+      connections: [],
+      sourceUsed: primary,
+      sourceLabel:
+        primary === 'sbb-opendata'
+          ? 'SBB / ÖV Schweiz (transport.opendata.ch)'
+          : 'DB / DELFI & TER (Transitous MOTIS)',
+      fromStation: fromNode.short_name,
+      toStation: toNode.short_name,
+      error:
+        primaryErr instanceof Error
+          ? primaryErr.message
+          : 'Live-Fahrplan konnte aktuell nicht abgerufen werden.',
+    };
+  }
+}

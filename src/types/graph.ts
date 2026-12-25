@@ -18,6 +18,12 @@ export interface KnowledgeNode {
   country: 'DE' | 'FR' | 'CH';
   coordinates: [number, number]; // [lng, lat]
   elevation_m: number;
+  /** Official DB EVA / IBNR number used for bahn.de deep-links (soid/zoid) */
+  db_ibnr?: string;
+  /** Official DB display station name */
+  db_name?: string;
+  /** Official SBB / OpenData.ch station ID */
+  sbb_id?: string;
   available_modes: TransportMode[];
   platforms?: number;
   accessibility_notes: string;
@@ -57,7 +63,7 @@ export interface KnowledgeEdge {
   elevation_gain_m: number;
   bike_carriage: BikeCarriagePolicy;
   accessibility: string;
-  booking_provider: 'db' | 'sncf' | 'none';
+  booking_provider: 'db' | 'sbb' | 'sncf' | 'none';
   geometry: [number, number][]; // [lng, lat][]
 }
 
@@ -91,7 +97,6 @@ export interface RouteLeg {
   bookingProvider: KnowledgeEdge['booking_provider'];
   geometry: [number, number][];
   osmEnriched?: boolean;
-  /** True when user stays on the same train/line across an intermediate station */
   stayOnBoardFromPrevious?: boolean;
   transferBefore?: {
     hubId: string;
@@ -123,6 +128,23 @@ export interface ComputedRoute {
   co2CarKg: number;
   co2SavedKg: number;
   crossBorder: boolean;
+  countries: Array<'DE' | 'FR' | 'CH'>;
   bikeFriendlyScore: 'hoch' | 'mittel' | 'eingeschränkt';
   warnings: string[];
+}
+
+export interface LiveDepartureConnection {
+  id: string;
+  provider: 'sbb-opendata' | 'db-transitous';
+  providerLabel: string;
+  fromName: string;
+  toName: string;
+  departTime: string; // "HH:MM"
+  arriveTime: string; // "HH:MM"
+  durationMin: number;
+  transfers: number;
+  platform?: string;
+  delayMin?: number | null;
+  products: string[];
+  realTime?: boolean;
 }

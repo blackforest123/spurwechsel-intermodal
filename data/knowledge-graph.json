@@ -1,11 +1,11 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "pilot_region": {
-    "id": "suedbaden-schwarzwald-vogesen",
-    "name": "Südbaden · Schwarzwald · Vogesen",
-    "center": [7.72, 48.03],
-    "default_zoom": 9.1,
-    "bounds": [[7.0, 47.52], [8.35, 48.55]]
+    "id": "suedbaden-schwarzwald-vogesen-ch",
+    "name": "Südbaden · Schwarzwald · Vogesen · Nordschweiz",
+    "center": [7.78, 47.92],
+    "default_zoom": 8.6,
+    "bounds": [[7.0, 47.30], [8.65, 48.55]]
   },
   "nodes": [
     {
@@ -18,17 +18,16 @@
       "country": "DE",
       "coordinates": [7.8414, 47.9977],
       "elevation_m": 270,
+      "db_ibnr": "8000107",
+      "db_name": "Freiburg(Breisgau) Hbf",
+      "sbb_id": "8014350",
       "available_modes": ["rail", "sbahn", "tram", "bike", "walk"],
       "platforms": 8,
       "accessibility_notes": "Alle Bahnsteige mit Aufzügen aus der Hauptunterführung erreichbar. Stufenfreier Übergang zur Stadtbahnbrücke und Radstation Nord.",
       "elevator_status": "operational",
       "elevator_notes": "Aufzüge sind bei Reiserädern mit Packtaschen oder Anhängern oft knapp; für Gleis 1–8 empfiehlt sich der Nordzugang über die Schnewlin-/Stühlingerbrücke (Rampen).",
       "bike_transfer_rating": 4.2,
-      "recommended_transfer_min": {
-        "walk": 6,
-        "bike": 11,
-        "accessible": 12
-      },
+      "recommended_transfer_min": { "walk": 6, "bike": 11, "accessible": 12 },
       "bike_infrastructure": [
         "Radstation mit 1.000 Stellplätzen (Nordausgang)",
         "Reparatur- & Pumpstation",
@@ -38,12 +37,8 @@
         "Gleis 6–8 (Höllentalbahn & Breisach) liegen außen – mit voll beladenem Rad 3 Min. extra einplanen.",
         "Am Wochenende Richtung Titisee 10 Min. vor Abfahrt am Mehrzweckabteil stehen."
       ],
-      "last_verified_at": "2026-12-20",
-      "placeholders": {
-        "community_feedback_count": 0,
-        "linked_accommodations": [],
-        "linked_events": []
-      }
+      "last_verified_at": "2026-12-25",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
     },
     {
       "id": "offenburg",
@@ -55,17 +50,16 @@
       "country": "DE",
       "coordinates": [7.9467, 48.4765],
       "elevation_m": 160,
+      "db_ibnr": "8000290",
+      "db_name": "Offenburg",
+      "sbb_id": "8014309",
       "available_modes": ["rail", "sbahn", "bus", "bike", "walk"],
       "platforms": 7,
       "accessibility_notes": "Vollständig stufenfrei über Aufzüge an allen Bahnsteigen; breite Unterführung mit guten Schieberillen an den Treppen.",
       "elevator_status": "operational",
       "elevator_notes": "Aufzüge geräumig genug für normale Trekkingräder, bei langen Lastenrädern ggf. schräg einfahren.",
       "bike_transfer_rating": 4.4,
-      "recommended_transfer_min": {
-        "walk": 5,
-        "bike": 9,
-        "accessible": 10
-      },
+      "recommended_transfer_min": { "walk": 5, "bike": 9, "accessible": 10 },
       "bike_infrastructure": [
         "Überdachte Radabstellanlage West & Ost",
         "Anschluss Ortenau-S-Bahn Richtung Straßburg & Schwarzwaldbahn",
@@ -75,12 +69,8 @@
         "Sehr entspannter Umstieg zwischen RE7 (Rheintal) und Schwarzwaldbahn/SWEG.",
         "Auf Bahnsteig 5/6 guter Einstieg in die Mehrzweckabteile Richtung Freiburg."
       ],
-      "last_verified_at": "2026-12-18",
-      "placeholders": {
-        "community_feedback_count": 0,
-        "linked_accommodations": [],
-        "linked_events": []
-      }
+      "last_verified_at": "2026-12-25",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
     },
     {
       "id": "titisee",
@@ -92,17 +82,15 @@
       "country": "DE",
       "coordinates": [8.1558, 47.9022],
       "elevation_m": 858,
+      "db_ibnr": "8005876",
+      "db_name": "Titisee",
       "available_modes": ["sbahn", "bus", "bike", "walk"],
       "platforms": 3,
       "accessibility_notes": "Ebenerdiger Zugang zu Gleis 1; Bahnsteig 2/3 über stufenfreie Rampe/Unterführung erreichbar. Sehr übersichtlicher Bahnhof.",
       "elevator_status": "ramp_only",
       "elevator_notes": "Keine anfälligen Aufzüge nötig – breite Rampen sind auch mit Bikepacking-Gepäck und Kinderanhänger gut befahrbar.",
       "bike_transfer_rating": 4.7,
-      "recommended_transfer_min": {
-        "walk": 4,
-        "bike": 7,
-        "accessible": 8
-      },
+      "recommended_transfer_min": { "walk": 4, "bike": 7, "accessible": 8 },
       "bike_infrastructure": [
         "E-Bike-Ladestation am Bahnhofsvorplatz",
         "Direkteinstieg Bähnleradweg & Feldberg-Auffahrt",
@@ -112,12 +100,8 @@
         "Spart 580 Höhenmeter Anfahrt aus Freiburg – perfekter Hochschwarzwald-Shuttle.",
         "An sonnigen Sommersonntagen kann die S1 bergab Richtung Freiburg stark ausgelastet sein."
       ],
-      "last_verified_at": "2026-12-21",
-      "placeholders": {
-        "community_feedback_count": 0,
-        "linked_accommodations": ["acc-feldberg-nfh"],
-        "linked_events": ["evt-schwarzwald-bike"]
-      }
+      "last_verified_at": "2026-12-25",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-feldberg-nfh"], "linked_events": ["evt-schwarzwald-bike"] }
     },
     {
       "id": "loerrach",
@@ -129,31 +113,26 @@
       "country": "DE",
       "coordinates": [7.6656, 47.6156],
       "elevation_m": 294,
+      "db_ibnr": "8003729",
+      "db_name": "Lörrach Hbf",
+      "sbb_id": "8014441",
       "available_modes": ["sbahn", "bus", "bike", "walk"],
       "platforms": 3,
-      "accessibility_notes": "Stufenfreier Zugang über Rampen und Aufzug zum Mittelbahnsteig; S6 fährt mit Niederflureinstieg.",
+      "accessibility_notes": "Stufenfreier Zugang über Rampen und Aufzug zum Mittelbahnsteig; S6 fährt mit Niederflureinstieg direkt nach Basel SBB.",
       "elevator_status": "operational",
       "elevator_notes": "Kompakter Bahnhof mit kurzen Wegen; S6-Züge (SBB GmbH) haben großzügige Mehrzweckbereiche.",
       "bike_transfer_rating": 4.3,
-      "recommended_transfer_min": {
-        "walk": 4,
-        "bike": 7,
-        "accessible": 8
-      },
+      "recommended_transfer_min": { "walk": 4, "bike": 7, "accessible": 8 },
       "bike_infrastructure": [
         "Fahrradparkhaus direkt am Busbahnhof",
-        "Wiesentalradweg & Anbindung Basel (12 km flach)",
-        "Direkte S6 ins Wiesental und nach Basel SBB"
+        "Wiesentalradweg & direkte Anbindung Basel (12,5 km flach)",
+        "Direkte S6 ins Wiesental und nach Basel SBB (SBB GmbH)"
       ],
       "community_notes": [
-        "Grenzüberschreitende S6 Richtung Basel beachten: Schweizer Veloticket-Regeln ab Riehen/Basel."
+        "Grenzüberschreitende S6 Richtung Basel SBB: Ab Riehen/Basel gilt Schweizer Velotarif (Velo-Tagespass / TNW)."
       ],
-      "last_verified_at": "2026-12-16",
-      "placeholders": {
-        "community_feedback_count": 0,
-        "linked_accommodations": [],
-        "linked_events": []
-      }
+      "last_verified_at": "2026-12-25",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
     },
     {
       "id": "muellheim",
@@ -165,32 +144,26 @@
       "country": "DE",
       "coordinates": [7.6062, 47.8075],
       "elevation_m": 231,
+      "db_ibnr": "8004124",
+      "db_name": "Müllheim im Markgräflerland",
+      "sbb_id": "8014413",
       "available_modes": ["rail", "bus", "bike", "walk"],
       "platforms": 4,
-      "accessibility_notes": "Aufzüge an den Bahnsteigen vorhanden; bei längerem Baugeschehen an der Rheintalbahn gelegentlich provisorische Übergänge beachten.",
+      "accessibility_notes": "Aufzüge an den Bahnsteigen vorhanden; bei Bauarbeiten an der Rheintalbahn gelegentlich provisorische Übergänge beachten.",
       "elevator_status": "caution",
       "elevator_notes": "Aufzug Gleis 2/3 vereinzelt störungsanfällig – Treppen haben Schieberillen, für schwere Räder/Anhänger Zeitpuffer einplanen.",
       "bike_transfer_rating": 3.6,
-      "recommended_transfer_min": {
-        "walk": 5,
-        "bike": 10,
-        "accessible": 12
-      },
+      "recommended_transfer_min": { "walk": 5, "bike": 10, "accessible": 12 },
       "bike_infrastructure": [
         "Bike+Ride-Boxen am Westeingang",
         "Direkter Anschluss an den Badischen Weinradweg",
-        "Grenzverbindung über Neuenburg nach Mulhouse (Elsass)"
+        "Direktzüge Richtung Basel Bad Bf / Basel SBB & Mulhouse"
       ],
       "community_notes": [
-        "Idealer Ausgangspunkt für hügelige Markgräflerland-Touren Richtung Kandern und Badenweiler.",
-        "Wenig Schatten auf dem Mittelbahnsteig im Hochsommer."
+        "Idealer Ausgangspunkt für hügelige Markgräflerland-Touren Richtung Kandern und Badenweiler."
       ],
-      "last_verified_at": "2026-12-19",
-      "placeholders": {
-        "community_feedback_count": 0,
-        "linked_accommodations": [],
-        "linked_events": []
-      }
+      "last_verified_at": "2026-12-25",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
     },
     {
       "id": "breisach",
@@ -202,32 +175,25 @@
       "country": "DE",
       "coordinates": [7.5844, 48.0294],
       "elevation_m": 191,
+      "db_ibnr": "8001143",
+      "db_name": "Breisach",
       "available_modes": ["sbahn", "bus", "bike", "walk"],
       "platforms": 2,
       "accessibility_notes": "Kopfbahnhof komplett ebenerdig ohne Treppen oder Aufzüge – einer der angenehmsten Fahrrad-Umstiege der Region.",
       "elevator_status": "step_free",
       "elevator_notes": "Komplett stufenlos vom S-Bahn-Zug direkt auf den Rheinradweg Richtung Frankreich.",
       "bike_transfer_rating": 4.9,
-      "recommended_transfer_min": {
-        "walk": 3,
-        "bike": 5,
-        "accessible": 5
-      },
+      "recommended_transfer_min": { "walk": 3, "bike": 5, "accessible": 5 },
       "bike_infrastructure": [
         "Ebenerdiger Ausstieg aus der S1 Breisgau-S-Bahn",
         "Nur 900 m bis zur Rheinbrücke nach Neuf-Brisach (FR)",
         "Direkt am EuroVelo 15 (Rheinradweg) & Kaiserstuhlradweg"
       ],
       "community_notes": [
-        "Mit Fahrrad nach Colmar unbedingt die flache Radstrecke über Neuf-Brisach wählen – der Bus 1076 nimmt Räder nur sehr eingeschränkt mit.",
-        "Schöne Einkehr am Rhein direkt vor der Grenzbrücke."
+        "Mit Fahrrad nach Colmar unbedingt die flache Radstrecke über Neuf-Brisach wählen – der Bus 1076 nimmt Räder nur sehr eingeschränkt mit."
       ],
-      "last_verified_at": "2026-12-22",
-      "placeholders": {
-        "community_feedback_count": 0,
-        "linked_accommodations": [],
-        "linked_events": []
-      }
+      "last_verified_at": "2026-12-25",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
     },
     {
       "id": "colmar",
@@ -239,31 +205,89 @@
       "country": "FR",
       "coordinates": [7.3477, 48.0734],
       "elevation_m": 196,
+      "db_ibnr": "8718201",
+      "db_name": "Colmar",
+      "sbb_id": "8718201",
       "available_modes": ["rail", "bus", "bike", "walk"],
       "platforms": 6,
       "accessibility_notes": "Historisches Bahnhofsgebäude mit moderner Unterführung, Aufzügen zu allen Bahnsteigen und klarer TER-Beschilderung.",
       "elevator_status": "operational",
       "elevator_notes": "Aufzüge gut nutzbar; für TER Fluo Richtung Munster meist Gleis A oder B direkt ebenerdig vom Empfangsgebäude.",
       "bike_transfer_rating": 4.5,
-      "recommended_transfer_min": {
-        "walk": 6,
-        "bike": 10,
-        "accessible": 11
-      },
+      "recommended_transfer_min": { "walk": 6, "bike": 10, "accessible": 11 },
       "bike_infrastructure": [
         "Gesicherte Vélostation direkt neben dem Bahnhof",
         "Direktanschluss Véloroute du Vignoble (Elsässer Weinstraße)",
         "TER-Züge ins Vallée de Munster mit kostenloser Radmitnahme"
       ],
       "community_notes": [
-        "In den Regionalzügen (TER Fluo Grand Est) ist die Fahrradmitnahme gratis; im Sommer auf der Linie Straßburg–Basel ggf. kostenlose Rad-Reservierung prüfen."
+        "In den Regionalzügen (TER Fluo Grand Est) ist die Fahrradmitnahme gratis; Richtung Basel/Straßburg im Sommer kostenlose Rad-Reservierung prüfen."
       ],
-      "last_verified_at": "2026-12-22",
-      "placeholders": {
-        "community_feedback_count": 0,
-        "linked_accommodations": ["acc-colmar-cyclo"],
-        "linked_events": ["evt-fete-velo-alsace"]
-      }
+      "last_verified_at": "2026-12-25",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-colmar-cyclo"], "linked_events": ["evt-fete-velo-alsace"] }
+    },
+    {
+      "id": "basel-sbb",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Basel SBB",
+      "short_name": "Basel SBB",
+      "region_label": "Nordwestschweiz · Dreiländereck",
+      "country": "CH",
+      "coordinates": [7.5896, 47.5474],
+      "elevation_m": 277,
+      "db_ibnr": "8500010",
+      "db_name": "Basel SBB",
+      "sbb_id": "8500010",
+      "available_modes": ["rail", "sbahn", "tram", "bike", "walk"],
+      "platforms": 18,
+      "accessibility_notes": "Zentrales Schweizer Bahndrehkreuz mit breiten Rampen an der Passerelle, großen Aufzügen und stufenfreiem Zugang zu allen SBB- & SNCF-Gleisen.",
+      "elevator_status": "ramp_only",
+      "elevator_notes": "Über die Passerelle West/Ost gelangst du per breiter Rampe oder Großraumlift entspannt mit Reiserad & Anhänger auf jeden Bahnsteig.",
+      "bike_transfer_rating": 4.7,
+      "recommended_transfer_min": { "walk": 7, "bike": 10, "accessible": 11 },
+      "bike_infrastructure": [
+        "Große Velostation direkt am Centralbahnplatz & Gundeldingen",
+        "Direktanschluss SchweizMobil Velorouten (Rhein-Route 2 & Jura-Route)",
+        "SBB-Taktknoten nach Zürich, Bern, Luzern & in die Alpen"
+      ],
+      "community_notes": [
+        "SBB-Velobillett: In der Schweiz braucht das Fahrrad ein eigenes Velobillett oder den Velo-Tagespass (CHF 15); in IC-Zügen im Sommer/Wochenende Veloplatz reservieren.",
+        "Übergang zu Gleis 30–35 (SNCF Elsass/Colmar) liegt im Westflügel – 4 Min. extra mit Rad einplanen."
+      ],
+      "last_verified_at": "2026-12-25",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+    },
+    {
+      "id": "zuerich-hb",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Zürich HB",
+      "short_name": "Zürich HB",
+      "region_label": "Schweiz · Alpen-Tor",
+      "country": "CH",
+      "coordinates": [8.5402, 47.3779],
+      "elevation_m": 408,
+      "db_ibnr": "8503000",
+      "db_name": "Zürich HB",
+      "sbb_id": "8503000",
+      "available_modes": ["rail", "sbahn", "tram", "bike", "walk"],
+      "platforms": 26,
+      "accessibility_notes": "Kopfbahnhof (Gleise 3–18 komplett ebenerdig!) sowie unterirdische Durchgangsgleise (31–34 & 41–44) mit Großraumliften und breiten Rampen.",
+      "elevator_status": "operational",
+      "elevator_notes": "Zwischen den ebenerdigen Gleisen 3–18 genial schnell mit Fahrrad; bei Wechsel in die Tiefbahnhöfe (Gleis 31–44) 4 Min. Liftzeit einplanen.",
+      "bike_transfer_rating": 4.5,
+      "recommended_transfer_min": { "walk": 8, "bike": 12, "accessible": 12 },
+      "bike_infrastructure": [
+        "Mehrere kostenlose & bewachte Velostationen (Europaplatz, Süd, Nord)",
+        "Direkte Weiterfahrt in alle Schweizer Alpen- & Bikepacking-Regionen",
+        "Perfekte Verknüpfung mit SBB Mobile & SchweizMobil-Routen"
+      ],
+      "community_notes": [
+        "Bei Anreise aus Freiburg/Basel in die Schweiz (z. B. Festivals oder Alpentouren) idealer SBB-Taktknoten im 15-/30-Minuten-Takt."
+      ],
+      "last_verified_at": "2026-12-25",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
     },
     {
       "id": "feldberg-pass",
@@ -288,12 +312,8 @@
       "community_notes": [
         "Ab Titisee landschaftlich großartige Auffahrt über den Bärental-Radweg statt der Bundesstraße."
       ],
-      "last_verified_at": "2026-12-15",
-      "placeholders": {
-        "community_feedback_count": 0,
-        "linked_accommodations": ["acc-feldberg-nfh"],
-        "linked_events": ["evt-schwarzwald-bike"]
-      }
+      "last_verified_at": "2026-12-25",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-feldberg-nfh"], "linked_events": ["evt-schwarzwald-bike"] }
     },
     {
       "id": "kaiserstuhl-ihringen",
@@ -305,6 +325,8 @@
       "country": "DE",
       "coordinates": [7.6480, 48.0432],
       "elevation_m": 202,
+      "db_ibnr": "8003052",
+      "db_name": "Ihringen",
       "available_modes": ["sbahn", "bike", "walk"],
       "accessibility_notes": "Stufenfreier S-Bahn-Haltepunkt mitten im Weinort; direkter Einstieg in die Vulkan-Terrassen.",
       "elevator_status": "step_free",
@@ -318,12 +340,8 @@
       "community_notes": [
         "Frühjahr und Herbst sind hier wärmer als im Schwarzwald – perfekt für Feierabendrunden per S-Bahn."
       ],
-      "last_verified_at": "2026-12-17",
-      "placeholders": {
-        "community_feedback_count": 0,
-        "linked_accommodations": [],
-        "linked_events": []
-      }
+      "last_verified_at": "2026-12-25",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
     },
     {
       "id": "neuf-brisach",
@@ -348,12 +366,8 @@
       "community_notes": [
         "Perfekter Zwischenstopp für Croissants auf der Rad-Etappe Breisach–Colmar."
       ],
-      "last_verified_at": "2026-12-20",
-      "placeholders": {
-        "community_feedback_count": 0,
-        "linked_accommodations": [],
-        "linked_events": []
-      }
+      "last_verified_at": "2026-12-25",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
     },
     {
       "id": "munster-vogesen",
@@ -378,12 +392,8 @@
       "community_notes": [
         "Mit dem TER ab Colmar entspannt ins Tal fahren und erst ab Munster die Höhenmeter sammeln."
       ],
-      "last_verified_at": "2026-12-19",
-      "placeholders": {
-        "community_feedback_count": 0,
-        "linked_accommodations": ["acc-colmar-cyclo"],
-        "linked_events": ["evt-fete-velo-alsace"]
-      }
+      "last_verified_at": "2026-12-25",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-colmar-cyclo"], "linked_events": ["evt-fete-velo-alsace"] }
     },
     {
       "id": "schluchsee-aha",
@@ -395,6 +405,8 @@
       "country": "DE",
       "coordinates": [8.1518, 47.8260],
       "elevation_m": 935,
+      "db_ibnr": "8000436",
+      "db_name": "Aha",
       "available_modes": ["sbahn", "bike", "walk"],
       "accessibility_notes": "Ebenerdiger Haltepunkt der Dreiseenbahn direkt am Seeufer-Rad- und Wanderweg.",
       "elevator_status": "step_free",
@@ -408,12 +420,8 @@
       "community_notes": [
         "Ideal zum Übernachten/Bikepacking – ruhiger als der Titisee."
       ],
-      "last_verified_at": "2026-12-18",
-      "placeholders": {
-        "community_feedback_count": 0,
-        "linked_accommodations": ["acc-feldberg-nfh"],
-        "linked_events": []
-      }
+      "last_verified_at": "2026-12-25",
+      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-feldberg-nfh"], "linked_events": [] }
     },
     {
       "id": "acc-feldberg-nfh",
@@ -433,7 +441,7 @@
       "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
       "bike_infrastructure": ["Abschließbarer Radraum", "E-Bike-Steckdosen", "ÖPNV-Gästekarte KONUS"],
       "community_notes": ["Anreise komplett autofrei über Titisee oder Bärental möglich."],
-      "last_verified_at": "2026-12-20",
+      "last_verified_at": "2026-12-25",
       "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
     },
     {
@@ -454,7 +462,7 @@
       "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
       "bike_infrastructure": ["Accueil Vélo zertifiziert", "Werkzeug-Set & Waschplatz"],
       "community_notes": ["Perfekte Basis für ein autofreies Vogesen-Wochenende."],
-      "last_verified_at": "2026-12-20",
+      "last_verified_at": "2026-12-25",
       "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
     },
     {
@@ -475,7 +483,7 @@
       "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
       "bike_infrastructure": ["Gemeinsame Anreise ab Freiburg & Offenburg", "Gepäckdepot am Start"],
       "community_notes": ["Verknüpft mit Hub Titisee & Feldberg-Routen."],
-      "last_verified_at": "2026-12-22",
+      "last_verified_at": "2026-12-25",
       "event_date": "2027-05-15",
       "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-feldberg-nfh"], "linked_events": [] }
     },
@@ -497,7 +505,7 @@
       "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
       "bike_infrastructure": ["Sternfahrt ab Breisach & Colmar", "Gratis TER-Verstärkerzüge"],
       "community_notes": ["Perfekter Anlass für grenzüberschreitende Gruppenplanung."],
-      "last_verified_at": "2026-12-22",
+      "last_verified_at": "2026-12-25",
       "event_date": "2027-06-06",
       "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-colmar-cyclo"], "linked_events": [] }
     }
@@ -792,6 +800,35 @@
       ]
     },
     {
+      "id": "edge-colmar-basel-rail",
+      "from": "colmar",
+      "to": "basel-sbb",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "TER200 (Elsass – Basel SBB)",
+      "operator": "SNCF TER Fluo / SBB",
+      "frequency_min": 30,
+      "duration_min": 44,
+      "distance_km": 68.0,
+      "elevation_gain_m": 80,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "good",
+        "cost": "TER gratis (Sommer-Wochenenden ggf. Gratis-Reservierung)",
+        "notes": "Schnelle grenzüberschreitende Verbindung Elsass ↔ Schweiz direkt bis Basel SBB (Gleis 30–35)."
+      },
+      "accessibility": "Einstieg mit 1–2 Stufen bei klassischen Corail-Wagen; moderne Régio2N sind stufenfrei.",
+      "booking_provider": "sbb",
+      "geometry": [
+        [7.3477, 48.0734],
+        [7.335, 47.952],
+        [7.344, 47.742],
+        [7.465, 47.624],
+        [7.556, 47.584],
+        [7.5896, 47.5474]
+      ]
+    },
+    {
       "id": "edge-fr-muellheim-rail",
       "from": "freiburg-hbf",
       "to": "muellheim",
@@ -818,6 +855,121 @@
         [7.674, 47.868],
         [7.638, 47.835],
         [7.6062, 47.8075]
+      ]
+    },
+    {
+      "id": "edge-muellheim-basel-rail",
+      "from": "muellheim",
+      "to": "basel-sbb",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "RE 7 / RB 27 (Rheintalbahn → Basel SBB)",
+      "operator": "DB Regio / SBB",
+      "frequency_min": 30,
+      "duration_min": 38,
+      "distance_km": 36.2,
+      "elevation_gain_m": 46,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "good",
+        "cost": "DE bis Basel Bad Bf bwegt; ab Basel CH-Velobillett",
+        "notes": "Direktzüge bis Basel SBB oder kurzer Umstieg in Basel Bad Bf auf die S6."
+      },
+      "accessibility": "Niederflur-Einstieg; in Basel Bad Bf und Basel SBB barrierefrei per Lift/Rampe.",
+      "booking_provider": "sbb",
+      "geometry": [
+        [7.6062, 47.8075],
+        [7.571, 47.748],
+        [7.558, 47.694],
+        [7.603, 47.616],
+        [7.607, 47.567],
+        [7.5896, 47.5474]
+      ]
+    },
+    {
+      "id": "edge-loerrach-basel-sbahn",
+      "from": "loerrach",
+      "to": "basel-sbb",
+      "bidirectional": true,
+      "mode": "sbahn",
+      "line_name": "S6 (Wiesentalbahn → Basel SBB)",
+      "operator": "SBB GmbH",
+      "frequency_min": 30,
+      "duration_min": 19,
+      "distance_km": 11.4,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "excellent",
+        "cost": "RVL/TNW Verbund bzw. SBB Velobillett ab Grenze",
+        "notes": "Moderne SBB-FLIRT-Züge mit breitem ebenerdigem Einstieg direkt nach Basel Bad Bf und Basel SBB."
+      },
+      "accessibility": "Komplett stufenfrei (Niederflur-S-Bahn).",
+      "booking_provider": "sbb",
+      "geometry": [
+        [7.6656, 47.6156],
+        [7.651, 47.586],
+        [7.607, 47.567],
+        [7.5896, 47.5474]
+      ]
+    },
+    {
+      "id": "edge-loerrach-basel-bike",
+      "from": "loerrach",
+      "to": "basel-sbb",
+      "bidirectional": true,
+      "mode": "bike",
+      "line_name": "Wiesental- & Rheinradweg nach Basel",
+      "operator": "Offener Radweg (DE → CH)",
+      "frequency_min": 0,
+      "duration_min": 40,
+      "distance_km": 12.6,
+      "elevation_gain_m": 45,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "excellent",
+        "cost": "Frei befahrbar",
+        "notes": "Ruhige Radverbindung entlang der Wiese über Riehen direkt an den Rhein und zum Bahnhof Basel SBB."
+      },
+      "accessibility": "Durchgehend asphaltiert und flach.",
+      "booking_provider": "none",
+      "geometry": [
+        [7.6656, 47.6156],
+        [7.648, 47.590],
+        [7.621, 47.571],
+        [7.595, 47.558],
+        [7.5896, 47.5474]
+      ]
+    },
+    {
+      "id": "edge-basel-zuerich-rail",
+      "from": "basel-sbb",
+      "to": "zuerich-hb",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "IC 3 / IR 36 (SBB InterCity / InterRegio)",
+      "operator": "SBB CFF FFS",
+      "frequency_min": 15,
+      "duration_min": 54,
+      "distance_km": 88.2,
+      "elevation_gain_m": 131,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "good",
+        "cost": "SBB Velobillett / Velo-Tagespass (CHF 15)",
+        "notes": "Im 15-Minuten-Takt nach Zürich HB. Im IR 36 meist ohne Reservation; im IC von März bis Okt. am Wochenende Veloplatz-Reservation (CHF 2) prüfen."
+      },
+      "accessibility": "Niederflur-Einstieg in Doppelstock-IC/IR und Giruno-Zügen.",
+      "booking_provider": "sbb",
+      "geometry": [
+        [7.5896, 47.5474],
+        [7.734, 47.484],
+        [7.906, 47.466],
+        [8.046, 47.454],
+        [8.208, 47.481],
+        [8.308, 47.476],
+        [8.419, 47.402],
+        [8.5402, 47.3779]
       ]
     },
     {

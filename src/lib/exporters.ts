@@ -183,32 +183,137 @@ export interface BookingLink {
   scope: string;
 }
 
+function buildBahnDeDeepLink(
+  fromNode: KnowledgeNode,
+  toNode: KnowledgeNode,
+  travelDateIso: string,
+  departureTime: string,
+  includeBike: boolean
+): string {
+  const soName = fromNode.db_name || fromNode.name;
+  const zoName = toNode.db_name || toNode.name;
+  const soid = fromNode.db_ibnr ? `A=1@O=${soName}@L=${fromNode.db_ibnr}@` : `O=${soName}`;
+  const zoid = toNode.db_ibnr ? `A=1@O=${zoName}@L=${toNode.db_ibnr}@` : `O=${zoName}`;
+  const hd = `${travelDateIso}T${departureTime}:00`;
+
+  const params = new URLSearchParams({
+    sts: 'true',
+    so: soName,
+    zo: zoName,
+    soid,
+    zoid,
+    hd,
+    hza: 'D',
+    ar: 'false',
+    s: 'true',
+    d: 'false',
+    fm: includeBike ? 'true' : 'false',
+    bp: 'false',
+  });
+
+  return `https://www.bahn.de/buchung/fahrplan/suche#${params.toString().replace(/\+/g, '%20')}`;
+}
+
+function buildSbbDeepLink(
+  fromNode: KnowledgeNode,
+  toNode: KnowledgeNode,
+  travelDateIso: string,
+  departureTime: string
+): string {
+  const stops = [
+    {
+      value: fromNode.sbb_id || fromNode.db_name || fromNode.name,
+      type: fromNode.sbb_id ? 'ID' : 'NAME',
+      label: fromNode.db_name || fromNode.name,
+    },
+    {
+      value: toNode.sbb_id || toNode.db_name || toNode.name,
+      type: toNode.sbb_id ? 'ID' : 'NAME',
+      label: toNode.db_name || toNode.name,
+    },
+  ];
+  const params = new URLSearchParams({
+    stops: JSON.stringify(stops),
+    date: travelDateIso,
+    time: departureTime,
+    moment: 'DEPARTURE',
+  });
+  return `https://www.sbb.ch/de?${params.toString().replace(/\+/g, '%20')}`;
+}
+
+function buildSearchChDeepLink(
+  fromNode: KnowledgeNode,
+  toNode: KnowledgeNode,
+  travelDateIso: string,
+  departureTime: string
+): string {
+  const fromLabel = fromNode.db_name || fromNode.name;
+  const toLabel = toNode.db_name || toNode.name;
+  const params = new URLSearchParams({
+    time: departureTime,
+    date: travelDateIso,
+  });
+  return `https://fahrplan.search.ch/${encodeURIComponent(fromLabel)}/${encodeURIComponent(toLabel)}?${params.toString()}`;
+}
+
 export function getBookingLinks(
   route: ComputedRoute,
-  nodeMap: Map<string, KnowledgeNode>
+  nodeMap: Map<string, KnowledgeNode>,
+  travelDateIso: string,
+  departureTime: string,
+  includeBike: boolean
 ): BookingLink[] {
   const links: BookingLink[] = [];
   const railOrBusLegs = route.legs.filter((l) => l.bookingProvider !== 'none');
   if (railOrBusLegs.length === 0) return links;
 
-  const hasDb = railOrBusLegs.some((l) => l.bookingProvider === 'db');
-  const hasSncf = railOrBusLegs.some((l) => l.bookingProvider === 'sncf');
+  const firstTransitFrom = nodeMap.get(railOrBusLegs[0].fromNodeId);
+  const lastTransitTo = nodeMap.get(railOrBusLegs[railOrBusLegs.length - 1].toNodeId);
 
-  if (hasDb) {
-    const dbLegs = railOrBusLegs.filter((l) => l.bookingProvider === 'db');
-    const fromName = nodeMap.get(dbLegs[0].fromNodeId)?.name || 'Freiburg (Breisgau) Hbf';
-    const toName = nodeMap.get(dbLegs[dbLegs.length - 1].toNodeId)?.name || 'Titisee';
-    links.push({
-      label: 'DB / bahn.de öffnen',
-      provider: 'Deutsche Bahn',
-      url: `https://www.bahn.de/buchung/fahrplan/suche#sts=true&so=${encodeURIComponent(fromName)}&zo=${encodeURIComponent(toName)}`,
-      scope: `${nodeMap.get(dbLegs[0].fromNodeId)?.short_name} → ${nodeMap.get(dbLegs[dbLegs.length - 1].toNodeId)?.short_name}`,
-    });
+  const dbOrChLegs = railOrBusLegs.filter(
+    (l) => l.bookingProvider === 'db' || l.bookingProvider === 'sbb'
+  );
+  const hasSbb =
+    railOrBusLegs.some((l) => l.bookingProvider === 'sbb') ||
+    route.countries.includes('CH');
+  const hasDb =
+    railOrBusLegs.some((l) => l.bookingProvider === 'db') ||
+    route.countries.includes('DE');
+  const hasSncf =
+    railOrBusLegs.some((l) => l.bookingProvider === 'sncf') ||
+    route.countries.includes('FR');
+
+  if (hasDb && dbOrChLegs.length > 0) {
+    const dbFrom = nodeMap.get(dbOrChLegs[0].fromNodeId);
+    const dbTo = nodeMap.get(dbOrChLegs[dbOrChLegs.length - 1].toNodeId);
+    if (dbFrom && dbTo && dbFrom.db_ibnr && dbTo.db_ibnr) {
+      links.push({
+        label: includeBike ? 'DB / bahn.de (mit Fahrrad)' : 'DB / bahn.de Fahrplan',
+        provider: 'Deutsche Bahn',
+        url: buildBahnDeDeepLink(dbFrom, dbTo, travelDateIso, departureTime, includeBike),
+        scope: `${dbFrom.short_name} → ${dbTo.short_name} · ${departureTime} Uhr`,
+      });
+    }
     links.push({
       label: 'bwegt Fahrplanauskunft',
       provider: 'bwegt BW',
       url: 'https://www.bwegt.de/fahrplanauskunft',
       scope: 'Radmitnahme & Landestarif BW',
+    });
+  }
+
+  if (hasSbb && firstTransitFrom && lastTransitTo) {
+    links.push({
+      label: 'SBB.ch (Bahn Schweiz)',
+      provider: 'SBB CFF FFS',
+      url: buildSbbDeepLink(firstTransitFrom, lastTransitTo, travelDateIso, departureTime),
+      scope: `${firstTransitFrom.short_name} → ${lastTransitTo.short_name} · SBB Billette & Velo`,
+    });
+    links.push({
+      label: 'Schweizer Fahrplan (search.ch)',
+      provider: 'ÖV Schweiz',
+      url: buildSearchChDeepLink(firstTransitFrom, lastTransitTo, travelDateIso, departureTime),
+      scope: 'Direkt vorausgefüllt · SBB & Grenzverkehr',
     });
   }
 

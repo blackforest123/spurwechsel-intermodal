@@ -35,6 +35,7 @@ import MapView from './components/MapView';
 import HubInspector from './components/HubInspector';
 import JourneyModeModal from './components/JourneyModeModal';
 import GraphDataDrawer from './components/GraphDataDrawer';
+import LiveTimetableCard from './components/LiveTimetableCard';
 
 interface PresetTrip {
   id: string;
@@ -46,10 +47,11 @@ interface PresetTrip {
 
 const PRESET_TRIPS: PresetTrip[] = [
   { id: 'fr-colmar', label: 'Freiburg → Colmar (DE/FR)', from: 'freiburg-hbf', to: 'colmar', profile: 'bike' },
+  { id: 'fr-basel', label: 'Freiburg → Basel SBB (DE/CH)', from: 'freiburg-hbf', to: 'basel-sbb', profile: 'bike' },
   { id: 'fr-feldberg', label: 'Freiburg → Feldberg', from: 'freiburg-hbf', to: 'feldberg-pass', profile: 'bike' },
+  { id: 'lo-zurich', label: 'Lörrach → Zürich HB (CH)', from: 'loerrach', to: 'zuerich-hb', profile: 'bike' },
   { id: 'og-titisee', label: 'Offenburg → Titisee', from: 'offenburg', to: 'titisee', profile: 'bike' },
-  { id: 'fr-munster', label: 'Freiburg → Vogesen (Munster)', from: 'freiburg-hbf', to: 'munster-vogesen', profile: 'bike' },
-  { id: 'ml-loerrach', label: 'Müllheim → Lörrach', from: 'muellheim', to: 'loerrach', profile: 'bike' },
+  { id: 'fr-munster', label: 'Freiburg → Vogesen', from: 'freiburg-hbf', to: 'munster-vogesen', profile: 'bike' },
 ];
 
 const MODE_META: Record<string, { label: string; className: string }> = {
@@ -205,9 +207,24 @@ export default function App() {
   const activeRoute = routes[selectedRouteIndex] || routes[0] || null;
   const selectedNode = selectedNodeId ? nodeMap.get(selectedNodeId) || null : null;
   const bookingLinks = useMemo(
-    () => (activeRoute ? getBookingLinks(activeRoute, nodeMap) : []),
-    [activeRoute, nodeMap]
+    () =>
+      activeRoute
+        ? getBookingLinks(activeRoute, nodeMap, travelDate, departureTime, profile === 'bike')
+        : [],
+    [activeRoute, nodeMap, travelDate, departureTime, profile]
   );
+
+  const liveTransitPair = useMemo(() => {
+    if (!activeRoute) return null;
+    const transitLegs = activeRoute.legs.filter(
+      (l) => l.mode === 'rail' || l.mode === 'sbahn' || l.mode === 'bus'
+    );
+    if (transitLegs.length === 0) return null;
+    const fromNode = nodeMap.get(transitLegs[0].fromNodeId);
+    const toNode = nodeMap.get(transitLegs[transitLegs.length - 1].toNodeId);
+    if (!fromNode || !toNode) return null;
+    return { fromNode, toNode };
+  }, [activeRoute, nodeMap]);
 
   const handleSwap = () => {
     setFromId(toId);
@@ -542,7 +559,11 @@ export default function App() {
             <>
               <div className="section-heading">
                 <span>{routes.length} intermodale Verbindungen</span>
-                <span>{activeRoute?.crossBorder ? 'DE ↔ FR Grenzroute' : 'Regional'}</span>
+                <span>
+                  {activeRoute?.crossBorder
+                    ? `${activeRoute.countries.join(' ↔ ')} Grenzroute`
+                    : 'Regional'}
+                </span>
               </div>
 
               <div className="route-list">
@@ -744,6 +765,16 @@ export default function App() {
                   );
                 })}
               </div>
+
+              {liveTransitPair && (
+                <LiveTimetableCard
+                  fromNode={liveTransitPair.fromNode}
+                  toNode={liveTransitPair.toNode}
+                  travelDate={travelDate}
+                  departureTime={departureTime}
+                  onApplyDepartureTime={(hhmm) => setDepartureTime(hhmm)}
+                />
+              )}
 
               {/* Primary Journey Mode + OSM Refinement */}
               <button
