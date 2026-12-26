@@ -1,11 +1,23 @@
 {
-  "schema_version": "1.2.0",
+  "schema_version": "1.3.0",
   "pilot_region": {
     "id": "suedbaden-schwarzwald-vogesen-ch",
     "name": "Südbaden · Schwarzwald · Vogesen · Nordschweiz",
-    "center": [7.78, 47.92],
+    "center": [
+      7.78,
+      47.92
+    ],
     "default_zoom": 8.6,
-    "bounds": [[7.0, 47.30], [8.65, 48.55]]
+    "bounds": [
+      [
+        7,
+        47.3
+      ],
+      [
+        8.65,
+        48.55
+      ]
+    ]
   },
   "nodes": [
     {
@@ -16,18 +28,31 @@
       "short_name": "Freiburg Hbf",
       "region_label": "Breisgau",
       "country": "DE",
-      "coordinates": [7.8414, 47.9977],
+      "coordinates": [
+        7.8414,
+        47.9977
+      ],
       "elevation_m": 270,
       "db_ibnr": "8000107",
       "db_name": "Freiburg(Breisgau) Hbf",
       "sbb_id": "8014350",
-      "available_modes": ["rail", "sbahn", "tram", "bike", "walk"],
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "tram",
+        "bike",
+        "walk"
+      ],
       "platforms": 8,
       "accessibility_notes": "Alle Bahnsteige mit Aufzügen aus der Hauptunterführung erreichbar. Stufenfreier Übergang zur Stadtbahnbrücke und Radstation Nord.",
       "elevator_status": "operational",
       "elevator_notes": "Aufzüge sind bei Reiserädern mit Packtaschen oder Anhängern oft knapp; für Gleis 1–8 empfiehlt sich der Nordzugang über die Schnewlin-/Stühlingerbrücke (Rampen).",
       "bike_transfer_rating": 4.2,
-      "recommended_transfer_min": { "walk": 6, "bike": 11, "accessible": 12 },
+      "recommended_transfer_min": {
+        "walk": 6,
+        "bike": 11,
+        "accessible": 12
+      },
       "bike_infrastructure": [
         "Radstation mit 1.000 Stellplätzen (Nordausgang)",
         "Reparatur- & Pumpstation",
@@ -38,7 +63,11 @@
         "Am Wochenende Richtung Titisee 10 Min. vor Abfahrt am Mehrzweckabteil stehen."
       ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "offenburg",
@@ -48,18 +77,31 @@
       "short_name": "Offenburg",
       "region_label": "Ortenau",
       "country": "DE",
-      "coordinates": [7.9467, 48.4765],
+      "coordinates": [
+        7.9467,
+        48.4765
+      ],
       "elevation_m": 160,
       "db_ibnr": "8000290",
       "db_name": "Offenburg",
       "sbb_id": "8014309",
-      "available_modes": ["rail", "sbahn", "bus", "bike", "walk"],
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "bus",
+        "bike",
+        "walk"
+      ],
       "platforms": 7,
       "accessibility_notes": "Vollständig stufenfrei über Aufzüge an allen Bahnsteigen; breite Unterführung mit guten Schieberillen an den Treppen.",
       "elevator_status": "operational",
       "elevator_notes": "Aufzüge geräumig genug für normale Trekkingräder, bei langen Lastenrädern ggf. schräg einfahren.",
       "bike_transfer_rating": 4.4,
-      "recommended_transfer_min": { "walk": 5, "bike": 9, "accessible": 10 },
+      "recommended_transfer_min": {
+        "walk": 5,
+        "bike": 9,
+        "accessible": 10
+      },
       "bike_infrastructure": [
         "Überdachte Radabstellanlage West & Ost",
         "Anschluss Ortenau-S-Bahn Richtung Straßburg & Schwarzwaldbahn",
@@ -70,7 +112,11 @@
         "Auf Bahnsteig 5/6 guter Einstieg in die Mehrzweckabteile Richtung Freiburg."
       ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "titisee",
@@ -80,17 +126,29 @@
       "short_name": "Titisee",
       "region_label": "Hochschwarzwald",
       "country": "DE",
-      "coordinates": [8.1558, 47.9022],
+      "coordinates": [
+        8.1558,
+        47.9022
+      ],
       "elevation_m": 858,
       "db_ibnr": "8005876",
       "db_name": "Titisee",
-      "available_modes": ["sbahn", "bus", "bike", "walk"],
+      "available_modes": [
+        "sbahn",
+        "bus",
+        "bike",
+        "walk"
+      ],
       "platforms": 3,
       "accessibility_notes": "Ebenerdiger Zugang zu Gleis 1; Bahnsteig 2/3 über stufenfreie Rampe/Unterführung erreichbar. Sehr übersichtlicher Bahnhof.",
       "elevator_status": "ramp_only",
       "elevator_notes": "Keine anfälligen Aufzüge nötig – breite Rampen sind auch mit Bikepacking-Gepäck und Kinderanhänger gut befahrbar.",
       "bike_transfer_rating": 4.7,
-      "recommended_transfer_min": { "walk": 4, "bike": 7, "accessible": 8 },
+      "recommended_transfer_min": {
+        "walk": 4,
+        "bike": 7,
+        "accessible": 8
+      },
       "bike_infrastructure": [
         "E-Bike-Ladestation am Bahnhofsvorplatz",
         "Direkteinstieg Bähnleradweg & Feldberg-Auffahrt",
@@ -101,7 +159,15 @@
         "An sonnigen Sommersonntagen kann die S1 bergab Richtung Freiburg stark ausgelastet sein."
       ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-feldberg-nfh"], "linked_events": ["evt-schwarzwald-bike"] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [
+          "acc-feldberg-nfh"
+        ],
+        "linked_events": [
+          "evt-schwarzwald-bike"
+        ]
+      }
     },
     {
       "id": "loerrach",
@@ -111,18 +177,30 @@
       "short_name": "Lörrach",
       "region_label": "Wiesental / Dreiländereck",
       "country": "DE",
-      "coordinates": [7.6656, 47.6156],
+      "coordinates": [
+        7.6656,
+        47.6156
+      ],
       "elevation_m": 294,
       "db_ibnr": "8003729",
       "db_name": "Lörrach Hbf",
       "sbb_id": "8014441",
-      "available_modes": ["sbahn", "bus", "bike", "walk"],
+      "available_modes": [
+        "sbahn",
+        "bus",
+        "bike",
+        "walk"
+      ],
       "platforms": 3,
       "accessibility_notes": "Stufenfreier Zugang über Rampen und Aufzug zum Mittelbahnsteig; S6 fährt mit Niederflureinstieg direkt nach Basel SBB.",
       "elevator_status": "operational",
       "elevator_notes": "Kompakter Bahnhof mit kurzen Wegen; S6-Züge (SBB GmbH) haben großzügige Mehrzweckbereiche.",
       "bike_transfer_rating": 4.3,
-      "recommended_transfer_min": { "walk": 4, "bike": 7, "accessible": 8 },
+      "recommended_transfer_min": {
+        "walk": 4,
+        "bike": 7,
+        "accessible": 8
+      },
       "bike_infrastructure": [
         "Fahrradparkhaus direkt am Busbahnhof",
         "Wiesentalradweg & direkte Anbindung Basel (12,5 km flach)",
@@ -132,7 +210,11 @@
         "Grenzüberschreitende S6 Richtung Basel SBB: Ab Riehen/Basel gilt Schweizer Velotarif (Velo-Tagespass / TNW)."
       ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "muellheim",
@@ -142,18 +224,30 @@
       "short_name": "Müllheim",
       "region_label": "Markgräflerland",
       "country": "DE",
-      "coordinates": [7.6062, 47.8075],
+      "coordinates": [
+        7.6062,
+        47.8075
+      ],
       "elevation_m": 231,
       "db_ibnr": "8004124",
       "db_name": "Müllheim im Markgräflerland",
       "sbb_id": "8014413",
-      "available_modes": ["rail", "bus", "bike", "walk"],
+      "available_modes": [
+        "rail",
+        "bus",
+        "bike",
+        "walk"
+      ],
       "platforms": 4,
       "accessibility_notes": "Aufzüge an den Bahnsteigen vorhanden; bei Bauarbeiten an der Rheintalbahn gelegentlich provisorische Übergänge beachten.",
       "elevator_status": "caution",
       "elevator_notes": "Aufzug Gleis 2/3 vereinzelt störungsanfällig – Treppen haben Schieberillen, für schwere Räder/Anhänger Zeitpuffer einplanen.",
       "bike_transfer_rating": 3.6,
-      "recommended_transfer_min": { "walk": 5, "bike": 10, "accessible": 12 },
+      "recommended_transfer_min": {
+        "walk": 5,
+        "bike": 10,
+        "accessible": 12
+      },
       "bike_infrastructure": [
         "Bike+Ride-Boxen am Westeingang",
         "Direkter Anschluss an den Badischen Weinradweg",
@@ -163,7 +257,11 @@
         "Idealer Ausgangspunkt für hügelige Markgräflerland-Touren Richtung Kandern und Badenweiler."
       ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "breisach",
@@ -173,17 +271,29 @@
       "short_name": "Breisach",
       "region_label": "Rhein / Kaiserstuhl",
       "country": "DE",
-      "coordinates": [7.5844, 48.0294],
+      "coordinates": [
+        7.5844,
+        48.0294
+      ],
       "elevation_m": 191,
       "db_ibnr": "8001143",
       "db_name": "Breisach",
-      "available_modes": ["sbahn", "bus", "bike", "walk"],
+      "available_modes": [
+        "sbahn",
+        "bus",
+        "bike",
+        "walk"
+      ],
       "platforms": 2,
       "accessibility_notes": "Kopfbahnhof komplett ebenerdig ohne Treppen oder Aufzüge – einer der angenehmsten Fahrrad-Umstiege der Region.",
       "elevator_status": "step_free",
       "elevator_notes": "Komplett stufenlos vom S-Bahn-Zug direkt auf den Rheinradweg Richtung Frankreich.",
       "bike_transfer_rating": 4.9,
-      "recommended_transfer_min": { "walk": 3, "bike": 5, "accessible": 5 },
+      "recommended_transfer_min": {
+        "walk": 3,
+        "bike": 5,
+        "accessible": 5
+      },
       "bike_infrastructure": [
         "Ebenerdiger Ausstieg aus der S1 Breisgau-S-Bahn",
         "Nur 900 m bis zur Rheinbrücke nach Neuf-Brisach (FR)",
@@ -193,7 +303,11 @@
         "Mit Fahrrad nach Colmar unbedingt die flache Radstrecke über Neuf-Brisach wählen – der Bus 1076 nimmt Räder nur sehr eingeschränkt mit."
       ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "colmar",
@@ -203,18 +317,30 @@
       "short_name": "Colmar",
       "region_label": "Elsass / Vogesen",
       "country": "FR",
-      "coordinates": [7.3477, 48.0734],
+      "coordinates": [
+        7.3477,
+        48.0734
+      ],
       "elevation_m": 196,
       "db_ibnr": "8718201",
       "db_name": "Colmar",
       "sbb_id": "8718201",
-      "available_modes": ["rail", "bus", "bike", "walk"],
+      "available_modes": [
+        "rail",
+        "bus",
+        "bike",
+        "walk"
+      ],
       "platforms": 6,
       "accessibility_notes": "Historisches Bahnhofsgebäude mit moderner Unterführung, Aufzügen zu allen Bahnsteigen und klarer TER-Beschilderung.",
       "elevator_status": "operational",
       "elevator_notes": "Aufzüge gut nutzbar; für TER Fluo Richtung Munster meist Gleis A oder B direkt ebenerdig vom Empfangsgebäude.",
       "bike_transfer_rating": 4.5,
-      "recommended_transfer_min": { "walk": 6, "bike": 10, "accessible": 11 },
+      "recommended_transfer_min": {
+        "walk": 6,
+        "bike": 10,
+        "accessible": 11
+      },
       "bike_infrastructure": [
         "Gesicherte Vélostation direkt neben dem Bahnhof",
         "Direktanschluss Véloroute du Vignoble (Elsässer Weinstraße)",
@@ -224,7 +350,15 @@
         "In den Regionalzügen (TER Fluo Grand Est) ist die Fahrradmitnahme gratis; Richtung Basel/Straßburg im Sommer kostenlose Rad-Reservierung prüfen."
       ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-colmar-cyclo"], "linked_events": ["evt-fete-velo-alsace"] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [
+          "acc-colmar-cyclo"
+        ],
+        "linked_events": [
+          "evt-fete-velo-alsace"
+        ]
+      }
     },
     {
       "id": "basel-sbb",
@@ -234,18 +368,31 @@
       "short_name": "Basel SBB",
       "region_label": "Nordwestschweiz · Dreiländereck",
       "country": "CH",
-      "coordinates": [7.5896, 47.5474],
+      "coordinates": [
+        7.5896,
+        47.5474
+      ],
       "elevation_m": 277,
       "db_ibnr": "8500010",
       "db_name": "Basel SBB",
       "sbb_id": "8500010",
-      "available_modes": ["rail", "sbahn", "tram", "bike", "walk"],
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "tram",
+        "bike",
+        "walk"
+      ],
       "platforms": 18,
       "accessibility_notes": "Zentrales Schweizer Bahndrehkreuz mit breiten Rampen an der Passerelle, großen Aufzügen und stufenfreiem Zugang zu allen SBB- & SNCF-Gleisen.",
       "elevator_status": "ramp_only",
       "elevator_notes": "Über die Passerelle West/Ost gelangst du per breiter Rampe oder Großraumlift entspannt mit Reiserad & Anhänger auf jeden Bahnsteig.",
       "bike_transfer_rating": 4.7,
-      "recommended_transfer_min": { "walk": 7, "bike": 10, "accessible": 11 },
+      "recommended_transfer_min": {
+        "walk": 7,
+        "bike": 10,
+        "accessible": 11
+      },
       "bike_infrastructure": [
         "Große Velostation direkt am Centralbahnplatz & Gundeldingen",
         "Direktanschluss SchweizMobil Velorouten (Rhein-Route 2 & Jura-Route)",
@@ -256,7 +403,11 @@
         "Übergang zu Gleis 30–35 (SNCF Elsass/Colmar) liegt im Westflügel – 4 Min. extra mit Rad einplanen."
       ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "zuerich-hb",
@@ -266,18 +417,31 @@
       "short_name": "Zürich HB",
       "region_label": "Schweiz · Alpen-Tor",
       "country": "CH",
-      "coordinates": [8.5402, 47.3779],
+      "coordinates": [
+        8.5402,
+        47.3779
+      ],
       "elevation_m": 408,
       "db_ibnr": "8503000",
       "db_name": "Zürich HB",
       "sbb_id": "8503000",
-      "available_modes": ["rail", "sbahn", "tram", "bike", "walk"],
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "tram",
+        "bike",
+        "walk"
+      ],
       "platforms": 26,
       "accessibility_notes": "Kopfbahnhof (Gleise 3–18 komplett ebenerdig!) sowie unterirdische Durchgangsgleise (31–34 & 41–44) mit Großraumliften und breiten Rampen.",
       "elevator_status": "operational",
       "elevator_notes": "Zwischen den ebenerdigen Gleisen 3–18 genial schnell mit Fahrrad; bei Wechsel in die Tiefbahnhöfe (Gleis 31–44) 4 Min. Liftzeit einplanen.",
       "bike_transfer_rating": 4.5,
-      "recommended_transfer_min": { "walk": 8, "bike": 12, "accessible": 12 },
+      "recommended_transfer_min": {
+        "walk": 8,
+        "bike": 12,
+        "accessible": 12
+      },
       "bike_infrastructure": [
         "Mehrere kostenlose & bewachte Velostationen (Europaplatz, Süd, Nord)",
         "Direkte Weiterfahrt in alle Schweizer Alpen- & Bikepacking-Regionen",
@@ -287,7 +451,11 @@
         "Bei Anreise aus Freiburg/Basel in die Schweiz (z. B. Festivals oder Alpentouren) idealer SBB-Taktknoten im 15-/30-Minuten-Takt."
       ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "feldberg-pass",
@@ -297,14 +465,25 @@
       "short_name": "Feldberg",
       "region_label": "Hochschwarzwald",
       "country": "DE",
-      "coordinates": [8.0342, 47.8639],
+      "coordinates": [
+        8.0342,
+        47.8639
+      ],
       "elevation_m": 1277,
-      "available_modes": ["bike", "walk", "bus"],
+      "available_modes": [
+        "bike",
+        "walk",
+        "bus"
+      ],
       "accessibility_notes": "Bergregion mit befestigten Wirtschafts- und Forstwegen Richtung Gipfel und Feldsee.",
       "elevator_status": "step_free",
       "elevator_notes": "Naturziel – Anreise ab Bahnhof Titisee oder Bärental per Rad/Wanderweg.",
       "bike_transfer_rating": 4.1,
-      "recommended_transfer_min": { "walk": 3, "bike": 5, "accessible": 5 },
+      "recommended_transfer_min": {
+        "walk": 3,
+        "bike": 5,
+        "accessible": 5
+      },
       "bike_infrastructure": [
         "Schotter- & Forstwege (Gravel/MTB/Trekking geeignet)",
         "Trinkwasser & Einkehr am Feldberger Hof"
@@ -313,7 +492,15 @@
         "Ab Titisee landschaftlich großartige Auffahrt über den Bärental-Radweg statt der Bundesstraße."
       ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-feldberg-nfh"], "linked_events": ["evt-schwarzwald-bike"] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [
+          "acc-feldberg-nfh"
+        ],
+        "linked_events": [
+          "evt-schwarzwald-bike"
+        ]
+      }
     },
     {
       "id": "kaiserstuhl-ihringen",
@@ -323,16 +510,27 @@
       "short_name": "Kaiserstuhl",
       "region_label": "Kaiserstuhl",
       "country": "DE",
-      "coordinates": [7.6480, 48.0432],
+      "coordinates": [
+        7.648,
+        48.0432
+      ],
       "elevation_m": 202,
       "db_ibnr": "8003052",
       "db_name": "Ihringen",
-      "available_modes": ["sbahn", "bike", "walk"],
+      "available_modes": [
+        "sbahn",
+        "bike",
+        "walk"
+      ],
       "accessibility_notes": "Stufenfreier S-Bahn-Haltepunkt mitten im Weinort; direkter Einstieg in die Vulkan-Terrassen.",
       "elevator_status": "step_free",
       "elevator_notes": "Ebenerdiger Einstieg auf beiden Seiten ohne Treppe.",
       "bike_transfer_rating": 4.8,
-      "recommended_transfer_min": { "walk": 3, "bike": 4, "accessible": 5 },
+      "recommended_transfer_min": {
+        "walk": 3,
+        "bike": 4,
+        "accessible": 5
+      },
       "bike_infrastructure": [
         "Direkt an der S1 Freiburg–Breisach",
         "Asphaltierte Weinbergswege & Gravel-Abzweige Richtung Texaspass"
@@ -341,7 +539,11 @@
         "Frühjahr und Herbst sind hier wärmer als im Schwarzwald – perfekt für Feierabendrunden per S-Bahn."
       ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "neuf-brisach",
@@ -351,14 +553,25 @@
       "short_name": "Neuf-Brisach",
       "region_label": "Elsass (Grenzachse)",
       "country": "FR",
-      "coordinates": [7.5284, 48.0177],
+      "coordinates": [
+        7.5284,
+        48.0177
+      ],
       "elevation_m": 195,
-      "available_modes": ["bus", "bike", "walk"],
+      "available_modes": [
+        "bus",
+        "bike",
+        "walk"
+      ],
       "accessibility_notes": "Flacher, autofreier Radweg direkt von der Rheinbrücke Breisach in die achteckige Vauban-Festung.",
       "elevator_status": "step_free",
       "elevator_notes": "Keine Stufen; Kopfsteinpflaster nur punktuell am historischen Stadttor.",
       "bike_transfer_rating": 4.6,
-      "recommended_transfer_min": { "walk": 3, "bike": 5, "accessible": 5 },
+      "recommended_transfer_min": {
+        "walk": 3,
+        "bike": 5,
+        "accessible": 5
+      },
       "bike_infrastructure": [
         "Direkt an der Voie Verte nach Colmar",
         "Bäckereien & Trinkwasserbrunnen am Place d'Armes"
@@ -367,7 +580,11 @@
         "Perfekter Zwischenstopp für Croissants auf der Rad-Etappe Breisach–Colmar."
       ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "munster-vogesen",
@@ -377,14 +594,25 @@
       "short_name": "Munster",
       "region_label": "Vogesen",
       "country": "FR",
-      "coordinates": [7.1369, 48.0406],
+      "coordinates": [
+        7.1369,
+        48.0406
+      ],
       "elevation_m": 384,
-      "available_modes": ["rail", "bike", "walk"],
+      "available_modes": [
+        "rail",
+        "bike",
+        "walk"
+      ],
       "accessibility_notes": "Kleiner Regionalbahnhof ebenerdig; Ausgangspunkt für Touren zum Col de la Schlucht und auf die Route des Crêtes.",
       "elevator_status": "step_free",
       "elevator_notes": "Stufenloser Übergang vom Bahnsteig direkt auf den Talradweg.",
       "bike_transfer_rating": 4.6,
-      "recommended_transfer_min": { "walk": 3, "bike": 5, "accessible": 5 },
+      "recommended_transfer_min": {
+        "walk": 3,
+        "bike": 5,
+        "accessible": 5
+      },
       "bike_infrastructure": [
         "TER-Endpunkt mit gratis Fahrradmitnahme",
         "Einstieg Vogesen-Pässe & GR5-Wanderwege"
@@ -393,7 +621,15 @@
         "Mit dem TER ab Colmar entspannt ins Tal fahren und erst ab Munster die Höhenmeter sammeln."
       ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-colmar-cyclo"], "linked_events": ["evt-fete-velo-alsace"] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [
+          "acc-colmar-cyclo"
+        ],
+        "linked_events": [
+          "evt-fete-velo-alsace"
+        ]
+      }
     },
     {
       "id": "schluchsee-aha",
@@ -403,16 +639,27 @@
       "short_name": "Schluchsee",
       "region_label": "Hochschwarzwald",
       "country": "DE",
-      "coordinates": [8.1518, 47.8260],
+      "coordinates": [
+        8.1518,
+        47.826
+      ],
       "elevation_m": 935,
       "db_ibnr": "8000436",
       "db_name": "Aha",
-      "available_modes": ["sbahn", "bike", "walk"],
+      "available_modes": [
+        "sbahn",
+        "bike",
+        "walk"
+      ],
       "accessibility_notes": "Ebenerdiger Haltepunkt der Dreiseenbahn direkt am Seeufer-Rad- und Wanderweg.",
       "elevator_status": "step_free",
       "elevator_notes": "Komplett stufenlos direkt an den Seerundweg.",
       "bike_transfer_rating": 4.8,
-      "recommended_transfer_min": { "walk": 3, "bike": 4, "accessible": 5 },
+      "recommended_transfer_min": {
+        "walk": 3,
+        "bike": 4,
+        "accessible": 5
+      },
       "bike_infrastructure": [
         "18 km autofreier Seerundweg",
         "Direkte Verbindung zum Feldberg-Gebiet"
@@ -421,7 +668,13 @@
         "Ideal zum Übernachten/Bikepacking – ruhiger als der Titisee."
       ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-feldberg-nfh"], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [
+          "acc-feldberg-nfh"
+        ],
+        "linked_events": []
+      }
     },
     {
       "id": "acc-feldberg-nfh",
@@ -431,18 +684,38 @@
       "short_name": "NFH Feldberg",
       "region_label": "Kuratierte Unterkunft",
       "country": "DE",
-      "coordinates": [8.062, 47.878],
+      "coordinates": [
+        8.062,
+        47.878
+      ],
       "elevation_m": 1120,
-      "available_modes": ["bike", "walk"],
+      "available_modes": [
+        "bike",
+        "walk"
+      ],
       "accessibility_notes": "Fahrradfreundliche Berghütte mit abschließbarem Radraum und Trockenraum für Bikepacker & Wandernde.",
       "elevator_status": "step_free",
       "elevator_notes": "Unterkunfts-Knoten im Wissensgraphen (Ausbau in Sprint 2).",
       "bike_transfer_rating": 4.6,
-      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
-      "bike_infrastructure": ["Abschließbarer Radraum", "E-Bike-Steckdosen", "ÖPNV-Gästekarte KONUS"],
-      "community_notes": ["Anreise komplett autofrei über Titisee oder Bärental möglich."],
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "Abschließbarer Radraum",
+        "E-Bike-Steckdosen",
+        "ÖPNV-Gästekarte KONUS"
+      ],
+      "community_notes": [
+        "Anreise komplett autofrei über Titisee oder Bärental möglich."
+      ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "acc-colmar-cyclo",
@@ -452,18 +725,37 @@
       "short_name": "Gîte Colmar",
       "region_label": "Kuratierte Unterkunft",
       "country": "FR",
-      "coordinates": [7.358, 48.071],
+      "coordinates": [
+        7.358,
+        48.071
+      ],
       "elevation_m": 195,
-      "available_modes": ["bike", "walk"],
+      "available_modes": [
+        "bike",
+        "walk"
+      ],
       "accessibility_notes": "Accueil-Vélo-zertifizierte Unterkunft 600 m vom Bahnhof Colmar mit Innenhof für Räder.",
       "elevator_status": "step_free",
       "elevator_notes": "Unterkunfts-Knoten im Wissensgraphen (Ausbau in Sprint 2).",
       "bike_transfer_rating": 4.7,
-      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
-      "bike_infrastructure": ["Accueil Vélo zertifiziert", "Werkzeug-Set & Waschplatz"],
-      "community_notes": ["Perfekte Basis für ein autofreies Vogesen-Wochenende."],
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "Accueil Vélo zertifiziert",
+        "Werkzeug-Set & Waschplatz"
+      ],
+      "community_notes": [
+        "Perfekte Basis für ein autofreies Vogesen-Wochenende."
+      ],
       "last_verified_at": "2026-12-25",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "evt-gravel-rhine-2027",
@@ -473,22 +765,43 @@
       "short_name": "Gravel Rhine Valley",
       "region_label": "Freiburg · Kaiserstuhl · Elsass · Basel",
       "country": "DE",
-      "coordinates": [7.848, 47.994],
+      "coordinates": [
+        7.848,
+        47.994
+      ],
       "elevation_m": 270,
-      "available_modes": ["rail", "sbahn", "bike"],
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "bike"
+      ],
       "accessibility_notes": "Self-supported Bikepacking-Gravel-Event (145–555 km) ohne Zeitdruck mitten in unserer Pilotregion Freiburg–Colmar–Basel.",
       "elevator_status": "operational",
       "elevator_notes": "Start direkt ab Freiburg – optimale Bahnanreise über Freiburg Hbf (RE7 / S1 / ICE).",
       "bike_transfer_rating": 4.6,
-      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
-      "bike_infrastructure": ["145–555 km Bikepacking ohne Zeitdruck", "Direkter Start ab Hub Freiburg Hbf", "Route führt durch Kaiserstuhl, Elsass & Basel"],
-      "community_notes": ["Perfektes Frühjahrs-Event für gemeinsame autofreie Anreise aus Südbaden, Elsass & Schweiz."],
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "145–555 km Bikepacking ohne Zeitdruck",
+        "Direkter Start ab Hub Freiburg Hbf",
+        "Route führt durch Kaiserstuhl, Elsass & Basel"
+      ],
+      "community_notes": [
+        "Perfektes Frühjahrs-Event für gemeinsame autofreie Anreise aus Südbaden, Elsass & Schweiz."
+      ],
       "last_verified_at": "2026-12-25",
       "event_date": "2027-04-22",
       "event_date_label": "22.–25. April 2027",
       "event_url": "https://gravel-rallye.com/rhine-valley/",
       "event_category": "Gravel & Bikepacking",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "evt-zueri-escape-2027",
@@ -498,22 +811,42 @@
       "short_name": "Züri Escape",
       "region_label": "Zürich (CH)",
       "country": "CH",
-      "coordinates": [8.532, 47.376],
+      "coordinates": [
+        8.532,
+        47.376
+      ],
       "elevation_m": 408,
-      "available_modes": ["rail", "bike"],
+      "available_modes": [
+        "rail",
+        "bike"
+      ],
       "accessibility_notes": "400 km Self-supported Gravel-Bikepacking-Abenteuer rund um Zürich mit Fokus auf Gemeinschaft & Genuss.",
       "elevator_status": "operational",
       "elevator_notes": "Anreise ab Freiburg über Basel SBB nach Zürich HB per SBB IC/ICE in ca. 2 Std. 15 Min.",
       "bike_transfer_rating": 4.7,
-      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
-      "bike_infrastructure": ["400 km Self-supported Gravel", "Direkter SBB-Anschluss Zürich HB", "Velo-Reservation im IC ab Basel früh prüfen"],
-      "community_notes": ["Ideal für ein verlängertes autofreies Bikepacking-Wochenende in der Schweiz."],
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "400 km Self-supported Gravel",
+        "Direkter SBB-Anschluss Zürich HB",
+        "Velo-Reservation im IC ab Basel früh prüfen"
+      ],
+      "community_notes": [
+        "Ideal für ein verlängertes autofreies Bikepacking-Wochenende in der Schweiz."
+      ],
       "last_verified_at": "2026-12-25",
       "event_date": "2027-05-28",
       "event_date_label": "28.–30. Mai 2027",
       "event_url": "https://www.zuri-escape.com/",
       "event_category": "Gravel & Bikepacking",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "evt-trans-jura-2027",
@@ -523,22 +856,41 @@
       "short_name": "Gravel Trans Jura",
       "region_label": "Schweizer Jura (CH)",
       "country": "CH",
-      "coordinates": [8.308, 47.473],
+      "coordinates": [
+        8.308,
+        47.473
+      ],
       "elevation_m": 385,
-      "available_modes": ["rail", "bike"],
+      "available_modes": [
+        "rail",
+        "bike"
+      ],
       "accessibility_notes": "Mehrtägiges Gravel-Bikepacking-Abenteuer quer durch den Schweizer Jura – Start in der Nordschweiz (Baden), Ziel am Genfersee.",
       "elevator_status": "operational",
       "elevator_notes": "Startpunkt Baden (AG) in 45 Min. ab Basel SBB per SBB IR36 erreichbar; Rückfahrt ab Nyon/Genf komplett per SBB.",
       "bike_transfer_rating": 4.6,
-      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
-      "bike_infrastructure": ["Punkt-zu-Punkt-Strecke: Zug zwingend idealer als Auto!", "SBB-Anbindung an Start und Ziel"],
-      "community_notes": ["Klassisches Beispiel, wo die autofreie Bahnanreise dem Auto klar überlegen ist (Start ≠ Ziel)."],
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "Punkt-zu-Punkt-Strecke: Zug zwingend idealer als Auto!",
+        "SBB-Anbindung an Start und Ziel"
+      ],
+      "community_notes": [
+        "Klassisches Beispiel, wo die autofreie Bahnanreise dem Auto klar überlegen ist (Start ≠ Ziel)."
+      ],
       "last_verified_at": "2026-12-25",
       "event_date": "2027-06-02",
       "event_date_label": "2.–8. Juni 2027",
       "event_url": "https://battistrada.com/en/cycling-calendar/switzerland/bikepacking/?category=12",
       "event_category": "Gravel & Bikepacking",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "evt-alsacienne-2027",
@@ -548,22 +900,44 @@
       "short_name": "L'Alsacienne (Kruth)",
       "region_label": "Kruth · Vogesen (FR)",
       "country": "FR",
-      "coordinates": [6.964, 47.931],
+      "coordinates": [
+        6.964,
+        47.931
+      ],
       "elevation_m": 490,
-      "available_modes": ["rail", "bike"],
+      "available_modes": [
+        "rail",
+        "bike"
+      ],
       "accessibility_notes": "Vogesen-Radmarathon (56–195 km) in Kruth (Haut-Rhin), ausdrücklich auch für Radwanderer und E-Bikes geöffnet.",
       "elevator_status": "step_free",
       "elevator_notes": "Direkter Regionalbahnhof Kruth (TER Fluo ab Mulhouse / Thann) mit kostenloser Fahrradmitnahme.",
       "bike_transfer_rating": 4.5,
-      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
-      "bike_infrastructure": ["TER-Bahnhof direkt im Startort Kruth", "Distanzen 56 bis 195 km über Vogesen-Pässe", "Offen für Randonneure & E-Bikes"],
-      "community_notes": ["Super kombinierbar mit einer Übernachtung am Lac de Kruth-Wildenstein."],
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "TER-Bahnhof direkt im Startort Kruth",
+        "Distanzen 56 bis 195 km über Vogesen-Pässe",
+        "Offen für Randonneure & E-Bikes"
+      ],
+      "community_notes": [
+        "Super kombinierbar mit einer Übernachtung am Lac de Kruth-Wildenstein."
+      ],
       "last_verified_at": "2026-12-25",
       "event_date": "2027-06-27",
       "event_date_label": "27. Juni 2027",
       "event_url": "https://www.alsacienne-cyclo.org/de/",
       "event_category": "Radmarathon & Randonnée",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-colmar-cyclo"], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [
+          "acc-colmar-cyclo"
+        ],
+        "linked_events": []
+      }
     },
     {
       "id": "evt-gravel-blackforest-2027",
@@ -573,22 +947,44 @@
       "short_name": "Gravel Black Forest",
       "region_label": "Titisee · Hochschwarzwald",
       "country": "DE",
-      "coordinates": [8.152, 47.899],
+      "coordinates": [
+        8.152,
+        47.899
+      ],
       "elevation_m": 858,
-      "available_modes": ["sbahn", "bike"],
+      "available_modes": [
+        "sbahn",
+        "bike"
+      ],
       "accessibility_notes": "165–555 km Bikepacking-Erlebnis rund um Titisee, Highlands des Schwarzwalds, Rhein und Bodensee ohne Zeitdruck.",
       "elevator_status": "ramp_only",
       "elevator_notes": "Direkt am Hub Titisee (S1 Höllentalbahn ab Freiburg Hbf im 30-Min.-Takt, breite stufenlose Rampen).",
       "bike_transfer_rating": 4.8,
-      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
-      "bike_infrastructure": ["Direktstart am Bahnhof Titisee", "Spart 580 hm Anreise per S1-Zug", "165 bis 555 km Bikepacking"],
-      "community_notes": ["Eines der passendsten Events 2027 für die autofreie Anreise mit der Höllentalbahn."],
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "Direktstart am Bahnhof Titisee",
+        "Spart 580 hm Anreise per S1-Zug",
+        "165 bis 555 km Bikepacking"
+      ],
+      "community_notes": [
+        "Eines der passendsten Events 2027 für die autofreie Anreise mit der Höllentalbahn."
+      ],
       "last_verified_at": "2026-12-25",
       "event_date": "2027-07-15",
       "event_date_label": "15.–18. Juli 2027",
       "event_url": "https://gravel-rallye.com/black-forest/",
       "event_category": "Gravel & Bikepacking",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-feldberg-nfh"], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [
+          "acc-feldberg-nfh"
+        ],
+        "linked_events": []
+      }
     },
     {
       "id": "evt-schauinslandkoenig-2027",
@@ -598,22 +994,42 @@
       "short_name": "Schauinslandkönig",
       "region_label": "Freiburg-Horben · Schwarzwald",
       "country": "DE",
-      "coordinates": [7.855, 47.939],
+      "coordinates": [
+        7.855,
+        47.939
+      ],
       "elevation_m": 460,
-      "available_modes": ["tram", "rail", "bike"],
+      "available_modes": [
+        "tram",
+        "rail",
+        "bike"
+      ],
       "accessibility_notes": "Legendäres Bergzeitfahren (11,5 km / 770 hm) auf der Schauinslandstraße – direkt ab Freiburg per Rad einrollbar.",
       "elevator_status": "step_free",
       "elevator_notes": "Vom Bahnhof Freiburg Hbf sind es nur 7 km flaches Einrollen bis zur Talstation Horben.",
       "bike_transfer_rating": 4.7,
-      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
-      "bike_infrastructure": ["7 km Einrollstrecke ab Freiburg Hbf", "Auch für Gravel-, E-Bikes & Handbikes"],
-      "community_notes": ["Kein Auto nötig – perfekt ab Freiburg Hbf kombinierbar."],
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "7 km Einrollstrecke ab Freiburg Hbf",
+        "Auch für Gravel-, E-Bikes & Handbikes"
+      ],
+      "community_notes": [
+        "Kein Auto nötig – perfekt ab Freiburg Hbf kombinierbar."
+      ],
       "last_verified_at": "2026-12-25",
       "event_date": "2027-07-18",
       "event_date_label": "18. Juli 2027",
       "event_url": "https://www.schauinslandkoenig.de/",
       "event_category": "Bergzeitfahren",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "evt-ultra-gravel-2027",
@@ -623,22 +1039,44 @@
       "short_name": "ULTRA Bike & Gravel",
       "region_label": "Kirchzarten · Dreisamtal",
       "country": "DE",
-      "coordinates": [7.957, 47.969],
+      "coordinates": [
+        7.957,
+        47.969
+      ],
       "elevation_m": 392,
-      "available_modes": ["sbahn", "bike"],
+      "available_modes": [
+        "sbahn",
+        "bike"
+      ],
       "accessibility_notes": "Großes Schwarzwald-Bike-Wochenende inkl. ULTRA Gravel (24.07., „A Ride, not a Race“) und ULTRA Bike Marathon (25.07.).",
       "elevator_status": "step_free",
       "elevator_notes": "Bahnhof Kirchzarten liegt direkt an der S1 Höllentalbahn (15 Min. ab Freiburg Hbf, stufenfreier Einstieg).",
       "bike_transfer_rating": 4.9,
-      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
-      "bike_infrastructure": ["Direkter S1-Bahnhof Kirchzarten", "ULTRA Gravel am Samstag (80–135 km)", "Bequem auch per FR1 Dreisamradweg ab Freiburg"],
-      "community_notes": ["Am Rennwochenende früh in die S1 einsteigen oder die 12 km ab Freiburg gemütlich auf dem FR1 einrollen."],
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "Direkter S1-Bahnhof Kirchzarten",
+        "ULTRA Gravel am Samstag (80–135 km)",
+        "Bequem auch per FR1 Dreisamradweg ab Freiburg"
+      ],
+      "community_notes": [
+        "Am Rennwochenende früh in die S1 einsteigen oder die 12 km ab Freiburg gemütlich auf dem FR1 einrollen."
+      ],
       "last_verified_at": "2026-12-25",
       "event_date": "2027-07-23",
       "event_date_label": "23.–25. Juli 2027",
       "event_url": "https://www.ultra-gravel.de/",
       "event_category": "Gravel & MTB",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": ["acc-feldberg-nfh"], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [
+          "acc-feldberg-nfh"
+        ],
+        "linked_events": []
+      }
     },
     {
       "id": "evt-schwarzwald-super-2027",
@@ -648,22 +1086,43 @@
       "short_name": "Schwarzwald Super!",
       "region_label": "Münstertal · Südschwarzwald",
       "country": "DE",
-      "coordinates": [7.783, 47.855],
+      "coordinates": [
+        7.783,
+        47.855
+      ],
       "elevation_m": 410,
-      "available_modes": ["rail", "sbahn", "bike"],
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "bike"
+      ],
       "accessibility_notes": "Genuss-Rennradmarathon ohne Zeitnahme über die schönsten Schwarzwaldpässe – private Begleitfahrzeuge sind aus Umweltschutzgründen ausdrücklich verboten.",
       "elevator_status": "step_free",
       "elevator_notes": "Anreise per Münstertalbahn (S3 ab Bad Krozingen / Anschluss Freiburg & Müllheim) oder direkt per Rad durchs Münstertal.",
       "bike_transfer_rating": 4.6,
-      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
-      "bike_infrastructure": ["Kein Rennen, keine Zeitnahme, Fokus Genuss", "Private Begleitautos verboten", "S3 Münstertalbahn direkt bis Münstertal"],
-      "community_notes": ["100 % Werte-Match zu suffizienter, gemeinschaftlicher Mobilität."],
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "Kein Rennen, keine Zeitnahme, Fokus Genuss",
+        "Private Begleitautos verboten",
+        "S3 Münstertalbahn direkt bis Münstertal"
+      ],
+      "community_notes": [
+        "100 % Werte-Match zu suffizienter, gemeinschaftlicher Mobilität."
+      ],
       "last_verified_at": "2026-12-25",
       "event_date": "2027-08-08",
       "event_date_label": "8. August 2027",
       "event_url": "https://www.schwarzwald-super.de/",
       "event_category": "Genuss-Radmarathon",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "evt-tortour-2027",
@@ -673,22 +1132,41 @@
       "short_name": "TORTOUR Schaffhausen",
       "region_label": "Schaffhausen · Hochrhein (CH)",
       "country": "CH",
-      "coordinates": [8.634, 47.696],
+      "coordinates": [
+        8.634,
+        47.696
+      ],
       "elevation_m": 403,
-      "available_modes": ["rail", "bike"],
+      "available_modes": [
+        "rail",
+        "bike"
+      ],
       "accessibility_notes": "Mehrtägiges Ultracycling- & Gravel-Event mit Start & Ziel auf dem Herrenacker in Schaffhausen.",
       "elevator_status": "operational",
       "elevator_notes": "Direkte Bahnanbindung über Basel Bad Bf (IRE 3 Hochrheinbahn) oder über Zürich HB (SBB).",
       "bike_transfer_rating": 4.4,
-      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
-      "bike_infrastructure": ["Bahnhof Schaffhausen 400 m vom Start Herrenacker", "Direkt am Rheinradweg (EuroVelo 15)"],
-      "community_notes": ["Ideal ab Basel Bad Bf per IRE 3 entlang des Hochrheins."],
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "Bahnhof Schaffhausen 400 m vom Start Herrenacker",
+        "Direkt am Rheinradweg (EuroVelo 15)"
+      ],
+      "community_notes": [
+        "Ideal ab Basel Bad Bf per IRE 3 entlang des Hochrheins."
+      ],
       "last_verified_at": "2026-12-25",
       "event_date": "2027-08-19",
       "event_date_label": "19.–21. August 2027",
       "event_url": "https://tortour.com/",
       "event_category": "Ultracycling & Gravel",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     },
     {
       "id": "evt-silva-nigra-2027",
@@ -698,22 +1176,42 @@
       "short_name": "SILVA NIGRA 230",
       "region_label": "Bad Dürrheim · Baar",
       "country": "DE",
-      "coordinates": [8.536, 48.021],
+      "coordinates": [
+        8.536,
+        48.021
+      ],
       "elevation_m": 703,
-      "available_modes": ["rail", "bus", "bike"],
+      "available_modes": [
+        "rail",
+        "bus",
+        "bike"
+      ],
       "accessibility_notes": "3-Tage-Radsportwochenende auf gesperrten Schwarzwaldstraßen (65 / 95 / 230 km) inkl. Expo und Bike-Camp.",
       "elevator_status": "operational",
       "elevator_notes": "Anreise per Bahn bis Villingen (Schwarzwaldbahn ab Offenburg) oder Donaueschingen (S1/RE ab Freiburg), dann 8 km flach per Rad.",
       "bike_transfer_rating": 4.3,
-      "recommended_transfer_min": { "walk": 0, "bike": 0, "accessible": 0 },
-      "bike_infrastructure": ["8 km flache Rad-Anfahrt ab Bahnhof Villingen / Donaueschingen", "Bike-Camp & Expo vor Ort"],
-      "community_notes": ["Nachfolger des RiderMan mit neuem Namen ab 2027."],
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "8 km flache Rad-Anfahrt ab Bahnhof Villingen / Donaueschingen",
+        "Bike-Camp & Expo vor Ort"
+      ],
+      "community_notes": [
+        "Nachfolger des RiderMan mit neuem Namen ab 2027."
+      ],
       "last_verified_at": "2026-12-25",
       "event_date": "2027-09-03",
       "event_date_label": "3.–5. September 2027",
       "event_url": "https://www.silva-nigra-230.com/",
       "event_category": "Radsport-Wochenende",
-      "placeholders": { "community_feedback_count": 0, "linked_accommodations": [], "linked_events": [] }
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     }
   ],
   "edges": [
@@ -738,14 +1236,38 @@
       "accessibility": "Niederflureinstieg im Mehrzweckwagen; ggf. kleiner Spalt an älteren Bahnsteigen.",
       "booking_provider": "db",
       "geometry": [
-        [7.8414, 47.9977],
-        [7.861, 48.055],
-        [7.845, 48.121],
-        [7.826, 48.198],
-        [7.812, 48.275],
-        [7.846, 48.348],
-        [7.892, 48.412],
-        [7.9467, 48.4765]
+        [
+          7.8414,
+          47.9977
+        ],
+        [
+          7.861,
+          48.055
+        ],
+        [
+          7.845,
+          48.121
+        ],
+        [
+          7.826,
+          48.198
+        ],
+        [
+          7.812,
+          48.275
+        ],
+        [
+          7.846,
+          48.348
+        ],
+        [
+          7.892,
+          48.412
+        ],
+        [
+          7.9467,
+          48.4765
+        ]
       ]
     },
     {
@@ -769,13 +1291,34 @@
       "accessibility": "Durchgehend stufenfrei (Niederflur-S-Bahn).",
       "booking_provider": "db",
       "geometry": [
-        [7.8414, 47.9977],
-        [7.882, 47.989],
-        [7.957, 47.969],
-        [8.028, 47.947],
-        [8.081, 47.917],
-        [8.124, 47.905],
-        [8.1558, 47.9022]
+        [
+          7.8414,
+          47.9977
+        ],
+        [
+          7.882,
+          47.989
+        ],
+        [
+          7.957,
+          47.969
+        ],
+        [
+          8.028,
+          47.947
+        ],
+        [
+          8.081,
+          47.917
+        ],
+        [
+          8.124,
+          47.905
+        ],
+        [
+          8.1558,
+          47.9022
+        ]
       ]
     },
     {
@@ -799,11 +1342,26 @@
       "accessibility": "Komplett stufenfrei; auf Zugteilung in Titisee achten.",
       "booking_provider": "db",
       "geometry": [
-        [8.1558, 47.9022],
-        [8.118, 47.878],
-        [8.112, 47.856],
-        [8.132, 47.838],
-        [8.1518, 47.8260]
+        [
+          8.1558,
+          47.9022
+        ],
+        [
+          8.118,
+          47.878
+        ],
+        [
+          8.112,
+          47.856
+        ],
+        [
+          8.132,
+          47.838
+        ],
+        [
+          8.1518,
+          47.826
+        ]
       ]
     },
     {
@@ -827,11 +1385,26 @@
       "accessibility": "Komplett stufenfrei.",
       "booking_provider": "db",
       "geometry": [
-        [7.8414, 47.9977],
-        [7.798, 48.015],
-        [7.742, 48.034],
-        [7.694, 48.041],
-        [7.6480, 48.0432]
+        [
+          7.8414,
+          47.9977
+        ],
+        [
+          7.798,
+          48.015
+        ],
+        [
+          7.742,
+          48.034
+        ],
+        [
+          7.694,
+          48.041
+        ],
+        [
+          7.648,
+          48.0432
+        ]
       ]
     },
     {
@@ -855,9 +1428,18 @@
       "accessibility": "Komplett stufenfrei.",
       "booking_provider": "db",
       "geometry": [
-        [7.6480, 48.0432],
-        [7.618, 48.037],
-        [7.5844, 48.0294]
+        [
+          7.648,
+          48.0432
+        ],
+        [
+          7.618,
+          48.037
+        ],
+        [
+          7.5844,
+          48.0294
+        ]
       ]
     },
     {
@@ -881,12 +1463,30 @@
       "accessibility": "Niederflurbus; direkter Halt vor Bahnhof Breisach und Gare de Colmar.",
       "booking_provider": "sncf",
       "geometry": [
-        [7.5844, 48.0294],
-        [7.567, 48.025],
-        [7.5284, 48.0177],
-        [7.468, 48.036],
-        [7.412, 48.055],
-        [7.3477, 48.0734]
+        [
+          7.5844,
+          48.0294
+        ],
+        [
+          7.567,
+          48.025
+        ],
+        [
+          7.5284,
+          48.0177
+        ],
+        [
+          7.468,
+          48.036
+        ],
+        [
+          7.412,
+          48.055
+        ],
+        [
+          7.3477,
+          48.0734
+        ]
       ]
     },
     {
@@ -910,11 +1510,26 @@
       "accessibility": "Flach, asphaltiert, auch für Anhänger und Handbikes geeignet.",
       "booking_provider": "none",
       "geometry": [
-        [7.5844, 48.0294],
-        [7.571, 48.027],
-        [7.558, 48.024],
-        [7.542, 48.021],
-        [7.5284, 48.0177]
+        [
+          7.5844,
+          48.0294
+        ],
+        [
+          7.571,
+          48.027
+        ],
+        [
+          7.558,
+          48.024
+        ],
+        [
+          7.542,
+          48.021
+        ],
+        [
+          7.5284,
+          48.0177
+        ]
       ]
     },
     {
@@ -938,13 +1553,34 @@
       "accessibility": "Komplett asphaltiert, nahezu steigungsfrei, perfekt mit Gepäck oder Kindern.",
       "booking_provider": "none",
       "geometry": [
-        [7.5284, 48.0177],
-        [7.506, 48.042],
-        [7.468, 48.061],
-        [7.425, 48.075],
-        [7.386, 48.081],
-        [7.362, 48.077],
-        [7.3477, 48.0734]
+        [
+          7.5284,
+          48.0177
+        ],
+        [
+          7.506,
+          48.042
+        ],
+        [
+          7.468,
+          48.061
+        ],
+        [
+          7.425,
+          48.075
+        ],
+        [
+          7.386,
+          48.081
+        ],
+        [
+          7.362,
+          48.077
+        ],
+        [
+          7.3477,
+          48.0734
+        ]
       ]
     },
     {
@@ -968,12 +1604,30 @@
       "accessibility": "Niederflur-TER mit ebenerdigem Einstieg in Colmar und Munster.",
       "booking_provider": "sncf",
       "geometry": [
-        [7.3477, 48.0734],
-        [7.305, 48.081],
-        [7.262, 48.079],
-        [7.215, 48.062],
-        [7.176, 48.051],
-        [7.1369, 48.0406]
+        [
+          7.3477,
+          48.0734
+        ],
+        [
+          7.305,
+          48.081
+        ],
+        [
+          7.262,
+          48.079
+        ],
+        [
+          7.215,
+          48.062
+        ],
+        [
+          7.176,
+          48.051
+        ],
+        [
+          7.1369,
+          48.0406
+        ]
       ]
     },
     {
@@ -997,12 +1651,30 @@
       "accessibility": "Asphaltiert und gut ausgebaut, sanfte Steigung ins Tal.",
       "booking_provider": "none",
       "geometry": [
-        [7.3477, 48.0734],
-        [7.311, 48.074],
-        [7.278, 48.084],
-        [7.232, 48.072],
-        [7.184, 48.056],
-        [7.1369, 48.0406]
+        [
+          7.3477,
+          48.0734
+        ],
+        [
+          7.311,
+          48.074
+        ],
+        [
+          7.278,
+          48.084
+        ],
+        [
+          7.232,
+          48.072
+        ],
+        [
+          7.184,
+          48.056
+        ],
+        [
+          7.1369,
+          48.0406
+        ]
       ]
     },
     {
@@ -1015,7 +1687,7 @@
       "operator": "SNCF TER Fluo / SBB",
       "frequency_min": 30,
       "duration_min": 44,
-      "distance_km": 68.0,
+      "distance_km": 68,
       "elevation_gain_m": 80,
       "bike_carriage": {
         "allowed": true,
@@ -1026,12 +1698,30 @@
       "accessibility": "Einstieg mit 1–2 Stufen bei klassischen Corail-Wagen; moderne Régio2N sind stufenfrei.",
       "booking_provider": "sbb",
       "geometry": [
-        [7.3477, 48.0734],
-        [7.335, 47.952],
-        [7.344, 47.742],
-        [7.465, 47.624],
-        [7.556, 47.584],
-        [7.5896, 47.5474]
+        [
+          7.3477,
+          48.0734
+        ],
+        [
+          7.335,
+          47.952
+        ],
+        [
+          7.344,
+          47.742
+        ],
+        [
+          7.465,
+          47.624
+        ],
+        [
+          7.556,
+          47.584
+        ],
+        [
+          7.5896,
+          47.5474
+        ]
       ]
     },
     {
@@ -1055,12 +1745,30 @@
       "accessibility": "Niederflur-Einstieg; in Müllheim Aufzugshinweis beachten.",
       "booking_provider": "db",
       "geometry": [
-        [7.8414, 47.9977],
-        [7.795, 47.951],
-        [7.734, 47.908],
-        [7.674, 47.868],
-        [7.638, 47.835],
-        [7.6062, 47.8075]
+        [
+          7.8414,
+          47.9977
+        ],
+        [
+          7.795,
+          47.951
+        ],
+        [
+          7.734,
+          47.908
+        ],
+        [
+          7.674,
+          47.868
+        ],
+        [
+          7.638,
+          47.835
+        ],
+        [
+          7.6062,
+          47.8075
+        ]
       ]
     },
     {
@@ -1084,12 +1792,30 @@
       "accessibility": "Niederflur-Einstieg; in Basel Bad Bf und Basel SBB barrierefrei per Lift/Rampe.",
       "booking_provider": "sbb",
       "geometry": [
-        [7.6062, 47.8075],
-        [7.571, 47.748],
-        [7.558, 47.694],
-        [7.603, 47.616],
-        [7.607, 47.567],
-        [7.5896, 47.5474]
+        [
+          7.6062,
+          47.8075
+        ],
+        [
+          7.571,
+          47.748
+        ],
+        [
+          7.558,
+          47.694
+        ],
+        [
+          7.603,
+          47.616
+        ],
+        [
+          7.607,
+          47.567
+        ],
+        [
+          7.5896,
+          47.5474
+        ]
       ]
     },
     {
@@ -1113,10 +1839,22 @@
       "accessibility": "Komplett stufenfrei (Niederflur-S-Bahn).",
       "booking_provider": "sbb",
       "geometry": [
-        [7.6656, 47.6156],
-        [7.651, 47.586],
-        [7.607, 47.567],
-        [7.5896, 47.5474]
+        [
+          7.6656,
+          47.6156
+        ],
+        [
+          7.651,
+          47.586
+        ],
+        [
+          7.607,
+          47.567
+        ],
+        [
+          7.5896,
+          47.5474
+        ]
       ]
     },
     {
@@ -1140,11 +1878,26 @@
       "accessibility": "Durchgehend asphaltiert und flach.",
       "booking_provider": "none",
       "geometry": [
-        [7.6656, 47.6156],
-        [7.648, 47.590],
-        [7.621, 47.571],
-        [7.595, 47.558],
-        [7.5896, 47.5474]
+        [
+          7.6656,
+          47.6156
+        ],
+        [
+          7.648,
+          47.59
+        ],
+        [
+          7.621,
+          47.571
+        ],
+        [
+          7.595,
+          47.558
+        ],
+        [
+          7.5896,
+          47.5474
+        ]
       ]
     },
     {
@@ -1168,14 +1921,38 @@
       "accessibility": "Niederflur-Einstieg in Doppelstock-IC/IR und Giruno-Zügen.",
       "booking_provider": "sbb",
       "geometry": [
-        [7.5896, 47.5474],
-        [7.734, 47.484],
-        [7.906, 47.466],
-        [8.046, 47.454],
-        [8.208, 47.481],
-        [8.308, 47.476],
-        [8.419, 47.402],
-        [8.5402, 47.3779]
+        [
+          7.5896,
+          47.5474
+        ],
+        [
+          7.734,
+          47.484
+        ],
+        [
+          7.906,
+          47.466
+        ],
+        [
+          8.046,
+          47.454
+        ],
+        [
+          8.208,
+          47.481
+        ],
+        [
+          8.308,
+          47.476
+        ],
+        [
+          8.419,
+          47.402
+        ],
+        [
+          8.5402,
+          47.3779
+        ]
       ]
     },
     {
@@ -1188,7 +1965,7 @@
       "operator": "DB Regio / SBB GmbH",
       "frequency_min": 30,
       "duration_min": 42,
-      "distance_km": 35.0,
+      "distance_km": 35,
       "elevation_gain_m": 65,
       "bike_carriage": {
         "allowed": true,
@@ -1199,13 +1976,34 @@
       "accessibility": "Aufzüge in Basel Bad Bf vorhanden; für entspannten Radumstieg 8 Min. einplanen.",
       "booking_provider": "db",
       "geometry": [
-        [7.6062, 47.8075],
-        [7.571, 47.748],
-        [7.558, 47.694],
-        [7.603, 47.616],
-        [7.612, 47.568],
-        [7.648, 47.592],
-        [7.6656, 47.6156]
+        [
+          7.6062,
+          47.8075
+        ],
+        [
+          7.571,
+          47.748
+        ],
+        [
+          7.558,
+          47.694
+        ],
+        [
+          7.603,
+          47.616
+        ],
+        [
+          7.612,
+          47.568
+        ],
+        [
+          7.648,
+          47.592
+        ],
+        [
+          7.6656,
+          47.6156
+        ]
       ]
     },
     {
@@ -1229,12 +2027,30 @@
       "accessibility": "Welliges Profil mit ein paar Anstiegen; komplett befestigte Wege.",
       "booking_provider": "none",
       "geometry": [
-        [7.6062, 47.8075],
-        [7.624, 47.772],
-        [7.648, 47.736],
-        [7.6606, 47.7138],
-        [7.658, 47.668],
-        [7.6656, 47.6156]
+        [
+          7.6062,
+          47.8075
+        ],
+        [
+          7.624,
+          47.772
+        ],
+        [
+          7.648,
+          47.736
+        ],
+        [
+          7.6606,
+          47.7138
+        ],
+        [
+          7.658,
+          47.668
+        ],
+        [
+          7.6656,
+          47.6156
+        ]
       ]
     },
     {
@@ -1258,12 +2074,30 @@
       "accessibility": "Fester Schotter/Asphalt, deutliche Steigung (+425 hm).",
       "booking_provider": "none",
       "geometry": [
-        [8.1558, 47.9022],
-        [8.131, 47.891],
-        [8.105, 47.878],
-        [8.076, 47.871],
-        [8.051, 47.868],
-        [8.0342, 47.8639]
+        [
+          8.1558,
+          47.9022
+        ],
+        [
+          8.131,
+          47.891
+        ],
+        [
+          8.105,
+          47.878
+        ],
+        [
+          8.076,
+          47.871
+        ],
+        [
+          8.051,
+          47.868
+        ],
+        [
+          8.0342,
+          47.8639
+        ]
       ]
     },
     {
@@ -1287,11 +2121,26 @@
       "accessibility": "Naturpfade mit Wurzeln und Steigung – festes Schuhwerk empfohlen.",
       "booking_provider": "none",
       "geometry": [
-        [8.1558, 47.9022],
-        [8.124, 47.889],
-        [8.091, 47.875],
-        [8.055, 47.871],
-        [8.0342, 47.8639]
+        [
+          8.1558,
+          47.9022
+        ],
+        [
+          8.124,
+          47.889
+        ],
+        [
+          8.091,
+          47.875
+        ],
+        [
+          8.055,
+          47.871
+        ],
+        [
+          8.0342,
+          47.8639
+        ]
       ]
     },
     {
@@ -1315,11 +2164,26 @@
       "accessibility": "Fester Waldweg (Gravel/Trekking).",
       "booking_provider": "none",
       "geometry": [
-        [8.1518, 47.8260],
-        [8.116, 47.835],
-        [8.081, 47.848],
-        [8.054, 47.856],
-        [8.0342, 47.8639]
+        [
+          8.1518,
+          47.826
+        ],
+        [
+          8.116,
+          47.835
+        ],
+        [
+          8.081,
+          47.848
+        ],
+        [
+          8.054,
+          47.856
+        ],
+        [
+          8.0342,
+          47.8639
+        ]
       ]
     },
     {
@@ -1343,11 +2207,26 @@
       "accessibility": "Asphaltiert und familienfreundlich.",
       "booking_provider": "none",
       "geometry": [
-        [7.8414, 47.9977],
-        [7.795, 48.006],
-        [7.742, 48.019],
-        [7.691, 48.032],
-        [7.6480, 48.0432]
+        [
+          7.8414,
+          47.9977
+        ],
+        [
+          7.795,
+          48.006
+        ],
+        [
+          7.742,
+          48.019
+        ],
+        [
+          7.691,
+          48.032
+        ],
+        [
+          7.648,
+          48.0432
+        ]
       ]
     },
     {
@@ -1371,10 +2250,22 @@
       "accessibility": "Asphaltiert, kaum Steigung.",
       "booking_provider": "none",
       "geometry": [
-        [7.6480, 48.0432],
-        [7.621, 48.039],
-        [7.601, 48.034],
-        [7.5844, 48.0294]
+        [
+          7.648,
+          48.0432
+        ],
+        [
+          7.621,
+          48.039
+        ],
+        [
+          7.601,
+          48.034
+        ],
+        [
+          7.5844,
+          48.0294
+        ]
       ]
     },
     {
@@ -1398,12 +2289,30 @@
       "accessibility": "Flach, durchgehend befestigt.",
       "booking_provider": "none",
       "geometry": [
-        [7.5844, 48.0294],
-        [7.586, 47.968],
-        [7.582, 47.912],
-        [7.572, 47.858],
-        [7.575, 47.818],
-        [7.6062, 47.8075]
+        [
+          7.5844,
+          48.0294
+        ],
+        [
+          7.586,
+          47.968
+        ],
+        [
+          7.582,
+          47.912
+        ],
+        [
+          7.572,
+          47.858
+        ],
+        [
+          7.575,
+          47.818
+        ],
+        [
+          7.6062,
+          47.8075
+        ]
       ]
     },
     {
@@ -1427,11 +2336,26 @@
       "accessibility": "Durchgehend asphaltiert und stufenlos.",
       "booking_provider": "none",
       "geometry": [
-        [7.5844, 48.0294],
-        [7.571, 48.027],
-        [7.558, 48.024],
-        [7.542, 48.021],
-        [7.5284, 48.0177]
+        [
+          7.5844,
+          48.0294
+        ],
+        [
+          7.571,
+          48.027
+        ],
+        [
+          7.558,
+          48.024
+        ],
+        [
+          7.542,
+          48.021
+        ],
+        [
+          7.5284,
+          48.0177
+        ]
       ]
     }
   ],
@@ -1440,7 +2364,10 @@
       "id": "wknd-jura-doubs",
       "title": "Schweizer Jura & Doubs-Canyon",
       "region": "Franches-Montagnes & Drei-Seen-Land",
-      "countries": ["DE", "CH"],
+      "countries": [
+        "DE",
+        "CH"
+      ],
       "bike_type": "Gravel / Bikepacking",
       "difficulty": "Mittel",
       "summary": "Freitag entspannt per SBB ins mittelalterliche St-Ursanne, zwei Tage über einsame Jura-Hochweiden & Seen, Sonntag per SBB direkt heim.",
@@ -1449,13 +2376,19 @@
         "name": "St-Ursanne (Gare SBB)",
         "short_name": "St-Ursanne",
         "country": "CH",
-        "coordinates": [7.1526, 47.3672]
+        "coordinates": [
+          7.1526,
+          47.3672
+        ]
       },
       "end_station": {
         "name": "Biel/Bienne Bahnhof (SBB)",
         "short_name": "Biel/Bienne",
         "country": "CH",
-        "coordinates": [7.2429, 47.1331]
+        "coordinates": [
+          7.2429,
+          47.1331
+        ]
       },
       "days": [
         {
@@ -1470,7 +2403,10 @@
             "type": "Camping",
             "notes": "Naturcamping direkt am Doubs oder oben auf den Freibergen bei einer Jura-Métairie."
           },
-          "waypoint": [7.0018, 47.2557]
+          "waypoint": [
+            7.0018,
+            47.2557
+          ]
         },
         {
           "day_label": "Samstag",
@@ -1483,7 +2419,10 @@
             "type": "Camping",
             "notes": "Badesee-Abend mit Blick auf die St. Petersinsel und die Alpen."
           },
-          "waypoint": [7.0947, 47.0445]
+          "waypoint": [
+            7.0947,
+            47.0445
+          ]
         },
         {
           "day_label": "Sonntag",
@@ -1497,26 +2436,277 @@
             "type": "Heimreise",
             "notes": "Direkter Anschluss im Stundentakt über Basel SBB."
           },
-          "waypoint": [7.2429, 47.1331]
+          "waypoint": [
+            7.2429,
+            47.1331
+          ]
         }
       ],
       "geometry": [
-        [7.1526, 47.3672],
-        [7.118, 47.345],
-        [7.056, 47.302],
-        [7.0018, 47.2557],
-        [6.995, 47.186],
-        [7.055, 47.132],
-        [7.0947, 47.0445],
-        [7.175, 47.088],
-        [7.2429, 47.1331]
+        [
+          7.1526,
+          47.3672
+        ],
+        [
+          7.118,
+          47.345
+        ],
+        [
+          7.056,
+          47.302
+        ],
+        [
+          7.0018,
+          47.2557
+        ],
+        [
+          6.995,
+          47.186
+        ],
+        [
+          7.055,
+          47.132
+        ],
+        [
+          7.0947,
+          47.0445
+        ],
+        [
+          7.175,
+          47.088
+        ],
+        [
+          7.2429,
+          47.1331
+        ]
+      ],
+      "sequences": [
+        {
+          "id": "jura-seq-1",
+          "order": 1,
+          "day_label": "Freitag",
+          "kind": "transit",
+          "title": "Bahnanreise Freiburg → St-Ursanne",
+          "status": "planned",
+          "summary": "RE7/ICE bis Basel SBB, danach SBB IR/Regio durchs Laufental & Delémont bis St-Ursanne.",
+          "notes": "SBB-Velotagespass (CHF 15) in der SBB Mobile App lösen; ab Basel SBB im Regio ohne Reservation.",
+          "from_name": "Freiburg (Breisgau) Hbf",
+          "from_coordinates": [
+            7.8414,
+            47.9977
+          ],
+          "from_node_id": "freiburg-hbf",
+          "to_name": "St-Ursanne (Gare SBB)",
+          "to_coordinates": [
+            7.1526,
+            47.3672
+          ],
+          "train_duration_h": 2.5,
+          "departure_time": "13:10",
+          "bike_carriage_note": "DE: bwegt/DB Radkarte bis Basel SBB; CH: SBB Velo-Tagespass CHF 15.",
+          "transfer_buffer_min": 15
+        },
+        {
+          "id": "jura-seq-2",
+          "order": 2,
+          "day_label": "Freitag",
+          "kind": "bike_stage",
+          "title": "Einrollen am Doubs & Aufstieg aufs Jura-Plateau",
+          "status": "planned",
+          "summary": "Vom Bahnhof St-Ursanne hinunter ins mittelalterliche Städtchen und entlang der Doubs-Schleifen Richtung Tariche / Saignelégier.",
+          "notes": "Vor dem Anstieg in St-Ursanne Proviant & Wasser für den Abend auffüllen.",
+          "from_name": "St-Ursanne (Gare SBB)",
+          "from_coordinates": [
+            7.1526,
+            47.3672
+          ],
+          "to_name": "Tariche / Saignelégier",
+          "to_coordinates": [
+            7.0018,
+            47.2557
+          ],
+          "bike_duration_h": 2,
+          "distance_km": 24,
+          "elevation_gain_m": 520,
+          "bike_profile": "gravel",
+          "surface_note": "Mix aus schmalem Teer, Fluss-Schotterweg am Doubs und Jura-Forstwegen.",
+          "bailout_station": "Bahnhof Glovelier / Saignelégier (CJ-Schmalspurbahn mit Velomitnahme)",
+          "geometry": [
+            [
+              7.1526,
+              47.3672
+            ],
+            [
+              7.118,
+              47.345
+            ],
+            [
+              7.056,
+              47.302
+            ],
+            [
+              7.0018,
+              47.2557
+            ]
+          ]
+        },
+        {
+          "id": "jura-seq-3",
+          "order": 3,
+          "day_label": "Freitag",
+          "kind": "overnight",
+          "title": "Übernachtung 1: Camping de Tariche / Jura-Métairie",
+          "status": "planned",
+          "summary": "Ruhiger Naturcamping direkt am Doubs-Ufer oder rustikale Berggaststätte auf den Freibergen.",
+          "notes": "Frühzeitig anfragen, ob Zeltwiese bzw. Massenlager offen ist; warme Schicht für die Jura-Nacht einpacken.",
+          "location_name": "Camping de Tariche / Saignelégier",
+          "location_coordinates": [
+            7.0018,
+            47.2557
+          ],
+          "overnight_type": "Camping",
+          "checkin_note": "Check-in meist bis 19:30 Uhr",
+          "bike_storage_note": "Direkt am Zelt oder unter Vordach der Métairie.",
+          "booking_url": "https://www.j3l.ch/"
+        },
+        {
+          "id": "jura-seq-4",
+          "order": 4,
+          "day_label": "Samstag",
+          "kind": "bike_stage",
+          "title": "Königsetappe: Franches-Montagnes · Chasseral · Bielersee",
+          "status": "planned",
+          "summary": "Über die typischen Jura-Wytweiden mit freilaufenden Pferden, am Chasseral-Kamm vorbei und lange Panoramaabfahrt hinunter an den Bielersee.",
+          "notes": "Einkehr-Tipp unterwegs: Métairie auf den Freibergen oder Käserei in Saint-Imier.",
+          "from_name": "Tariche / Saignelégier",
+          "from_coordinates": [
+            7.0018,
+            47.2557
+          ],
+          "to_name": "Erlach am Bielersee",
+          "to_coordinates": [
+            7.0947,
+            47.0445
+          ],
+          "bike_duration_h": 5,
+          "distance_km": 70,
+          "elevation_gain_m": 1050,
+          "bike_profile": "gravel",
+          "surface_note": "Rollt schnell auf Kalkschotter & ruhigen Bergsträßchen; Abfahrt zum See komplett Asphalt.",
+          "bailout_station": "Bahnhof Saint-Imier oder Sonceboz-Sombeval (SBB direkt nach Biel/Bienne)",
+          "geometry": [
+            [
+              7.0018,
+              47.2557
+            ],
+            [
+              6.995,
+              47.186
+            ],
+            [
+              7.055,
+              47.132
+            ],
+            [
+              7.0947,
+              47.0445
+            ]
+          ]
+        },
+        {
+          "id": "jura-seq-5",
+          "order": 5,
+          "day_label": "Samstag",
+          "kind": "overnight",
+          "title": "Übernachtung 2: Camping Erlach am Bielersee",
+          "status": "planned",
+          "summary": "Badesee-Abend mit direktem Blick auf die St. Petersinsel und die Berner Alpen.",
+          "notes": "Badesachen mitnehmen! Im Städtchen Erlach gibt es Bäcker & Supermarkt fürs Sonntagsfrühstück.",
+          "location_name": "Camping Erlach (Bielersee)",
+          "location_coordinates": [
+            7.0947,
+            47.0445
+          ],
+          "overnight_type": "Camping",
+          "checkin_note": "Rezeption bis 20:00 Uhr",
+          "bike_storage_note": "Fahrrad-Stellplatz & E-Bike-Ladepunkte vorhanden.",
+          "booking_url": "https://www.erlach.ch/"
+        },
+        {
+          "id": "jura-seq-6",
+          "order": 6,
+          "day_label": "Sonntag",
+          "kind": "bike_stage",
+          "title": "Ausrollen: Bielersee-Ufer & Weinberge bis Biel/Bienne",
+          "status": "planned",
+          "summary": "Entspannte Abschlussetappe entlang der Reben von Ligerz & Twann mit optionalem Abstecher auf die St. Petersinsel bis direkt vor den Bahnhof Biel.",
+          "notes": "Genug Puffer (ca. 25 Min.) für Kaffee in Twann und entspanntes Einsteigen in Biel einplanen.",
+          "from_name": "Erlach am Bielersee",
+          "from_coordinates": [
+            7.0947,
+            47.0445
+          ],
+          "to_name": "Biel/Bienne Bahnhof (SBB)",
+          "to_coordinates": [
+            7.2429,
+            47.1331
+          ],
+          "bike_duration_h": 4,
+          "distance_km": 52,
+          "elevation_gain_m": 280,
+          "bike_profile": "trekking",
+          "surface_note": "Nationaler Veloweg Nr. 5 (Mittelland-Route), flach bis leicht wellig.",
+          "bailout_station": "Bahnhof Twann oder Ligerz (SBB direkt alle 30 Min. nach Biel)",
+          "geometry": [
+            [
+              7.0947,
+              47.0445
+            ],
+            [
+              7.175,
+              47.088
+            ],
+            [
+              7.2429,
+              47.1331
+            ]
+          ]
+        },
+        {
+          "id": "jura-seq-7",
+          "order": 7,
+          "day_label": "Sonntag",
+          "kind": "transit",
+          "title": "Bahnrückreise Biel/Bienne → Freiburg Hbf",
+          "status": "planned",
+          "summary": "SBB IC51 direkt nach Basel SBB, Umstieg in RE7/ICE nach Freiburg Hbf.",
+          "notes": "Sonntagnachmittag zwischen 15:00 und 18:00 Uhr im IC51 bei gutem Wetter frühzeitig am Veloabteil stehen.",
+          "from_name": "Biel/Bienne Bahnhof (SBB)",
+          "from_coordinates": [
+            7.2429,
+            47.1331
+          ],
+          "to_name": "Freiburg (Breisgau) Hbf",
+          "to_coordinates": [
+            7.8414,
+            47.9977
+          ],
+          "to_node_id": "freiburg-hbf",
+          "train_duration_h": 2.5,
+          "departure_time": "15:45",
+          "bike_carriage_note": "CH: SBB Velo-Tagespass; DE: bwegt kostenlos im RE7 ab Basel Bad Bf.",
+          "transfer_buffer_min": 18
+        }
       ]
     },
     {
       "id": "wknd-vogesen-cretes",
       "title": "Vogesen-Kamm & Route des Crêtes",
       "region": "Elsass & Hochvogesen",
-      "countries": ["DE", "FR"],
+      "countries": [
+        "DE",
+        "FR"
+      ],
       "bike_type": "Gravel / Rennrad / Bikepacking",
       "difficulty": "Sportlich",
       "summary": "Mit S1 & TER entspannt ins Münstertal, abends auf die Berghütte am Kamm, samstags Panoramaroute über Hohneck & Grand Ballon, sonntags durch die Weinberge zurück.",
@@ -1525,14 +2715,20 @@
         "name": "Munster (Vogesen-Tal)",
         "short_name": "Munster",
         "country": "FR",
-        "coordinates": [7.1369, 48.0406],
+        "coordinates": [
+          7.1369,
+          48.0406
+        ],
         "node_id": "munster-vogesen"
       },
       "end_station": {
         "name": "Gare de Mulhouse-Ville",
         "short_name": "Mulhouse",
         "country": "FR",
-        "coordinates": [7.3428, 47.7422]
+        "coordinates": [
+          7.3428,
+          47.7422
+        ]
       },
       "days": [
         {
@@ -1547,7 +2743,10 @@
             "type": "Hütte / Refuge",
             "notes": "Authentische Berghütte am Col de la Schlucht bzw. Accueil-Vélo-Berggasthof mit Käse-Abendessen."
           },
-          "waypoint": [7.0185, 48.0555]
+          "waypoint": [
+            7.0185,
+            48.0555
+          ]
         },
         {
           "day_label": "Samstag",
@@ -1560,7 +2759,10 @@
             "type": "Gîte / Gasthof",
             "notes": "Abfahrt vom Grand Ballon ins Thur-Tal; mehrere fahrradfreundliche Gîtes & Camping am Lac de Kruth."
           },
-          "waypoint": [7.1012, 47.8089]
+          "waypoint": [
+            7.1012,
+            47.8089
+          ]
         },
         {
           "day_label": "Sonntag",
@@ -1574,26 +2776,278 @@
             "type": "Heimreise",
             "notes": "Kostenlose Radmitnahme im TER200 bis Basel SBB."
           },
-          "waypoint": [7.3428, 47.7422]
+          "waypoint": [
+            7.3428,
+            47.7422
+          ]
         }
       ],
       "geometry": [
-        [7.1369, 48.0406],
-        [7.075, 48.052],
-        [7.0185, 48.0555],
-        [7.016, 48.012],
-        [7.032, 47.926],
-        [7.098, 47.901],
-        [7.1012, 47.8089],
-        [7.214, 47.775],
-        [7.3428, 47.7422]
+        [
+          7.1369,
+          48.0406
+        ],
+        [
+          7.075,
+          48.052
+        ],
+        [
+          7.0185,
+          48.0555
+        ],
+        [
+          7.016,
+          48.012
+        ],
+        [
+          7.032,
+          47.926
+        ],
+        [
+          7.098,
+          47.901
+        ],
+        [
+          7.1012,
+          47.8089
+        ],
+        [
+          7.214,
+          47.775
+        ],
+        [
+          7.3428,
+          47.7422
+        ]
+      ],
+      "sequences": [
+        {
+          "id": "vog-seq-1",
+          "order": 1,
+          "day_label": "Freitag",
+          "kind": "transit",
+          "title": "Anreise Freiburg → Breisach / Colmar → TER Munster",
+          "status": "planned",
+          "summary": "S1 bis Breisach, flaches Einrollen über den Rhein nach Colmar (22 km) oder via Basel/Mulhouse, dann TER direkt ins Münstertal.",
+          "notes": "TER Grand Est zwischen Colmar und Munster nimmt Räder kostenlos ohne Reservation mit.",
+          "from_name": "Freiburg (Breisgau) Hbf",
+          "from_coordinates": [
+            7.8414,
+            47.9977
+          ],
+          "from_node_id": "freiburg-hbf",
+          "to_name": "Munster (Vogesen-Tal)",
+          "to_coordinates": [
+            7.1369,
+            48.0406
+          ],
+          "to_node_id": "munster-vogesen",
+          "train_duration_h": 2,
+          "departure_time": "13:05",
+          "bike_carriage_note": "S1 kostenlos (bwegt ab 9 Uhr); TER Grand Est kostenlose Radmitnahme.",
+          "transfer_buffer_min": 15
+        },
+        {
+          "id": "vog-seq-2",
+          "order": 2,
+          "day_label": "Freitag",
+          "kind": "bike_stage",
+          "title": "Auffahrt Münstertal → Col de la Schlucht / Trois Fours",
+          "status": "planned",
+          "summary": "Stetiger, landschaftlich großartiger Anstieg ab Munster über Stosswihr hinauf auf den Vogesen-Hauptkamm.",
+          "notes": "Spätestens in Munster Bäckerei/Käse einpacken; ab 1.100 m Höhe am Abend deutlich frischer.",
+          "from_name": "Munster (Vogesen-Tal)",
+          "from_coordinates": [
+            7.1369,
+            48.0406
+          ],
+          "from_node_id": "munster-vogesen",
+          "to_name": "Refuge des Trois Fours",
+          "to_coordinates": [
+            7.0185,
+            48.0555
+          ],
+          "bike_duration_h": 2,
+          "distance_km": 21,
+          "elevation_gain_m": 760,
+          "bike_profile": "gravel",
+          "surface_note": "Gute Nebenstraße & geschotterte Forststraße im oberen Abschnitt.",
+          "bailout_station": "Bahnhof Metzeral (TER zurück nach Colmar)",
+          "geometry": [
+            [
+              7.1369,
+              48.0406
+            ],
+            [
+              7.075,
+              48.052
+            ],
+            [
+              7.0185,
+              48.0555
+            ]
+          ]
+        },
+        {
+          "id": "vog-seq-3",
+          "order": 3,
+          "day_label": "Freitag",
+          "kind": "overnight",
+          "title": "Übernachtung 1: Chalet Refuge des Trois Fours",
+          "status": "planned",
+          "summary": "Authentische CAF-Berghütte am Kamm nahe Col de la Schlucht mit Halbpension und Blick auf den Schwarzwald.",
+          "notes": "Hüttenschlafsack einpacken! Alternativ Ferme-Auberge mit Accueil-Vélo-Label im Umkreis von 4 km.",
+          "location_name": "Refuge des Trois Fours (1.230 m)",
+          "location_coordinates": [
+            7.0185,
+            48.0555
+          ],
+          "overnight_type": "Hütte / Refuge",
+          "checkin_note": "Abendessen meist um 19:00 Uhr",
+          "bike_storage_note": "Abschließbarer Ski-/Radraum direkt an der Hütte.",
+          "booking_url": "https://refugedestroisfours.ffcam.fr/"
+        },
+        {
+          "id": "vog-seq-4",
+          "order": 4,
+          "day_label": "Samstag",
+          "kind": "bike_stage",
+          "title": "Panoramakamm: Hohneck · Markstein · Grand Ballon → Kruth",
+          "status": "planned",
+          "summary": "Höhenmeter-Klassiker auf der Route des Crêtes mit Alpenblick bis zum Mont Blanc, danach lange Genussabfahrt ins Thur-Tal.",
+          "notes": "Mittagseinkehr in einer Ferme-Auberge (Marcaire-Menü) am Markstein oder Grand Ballon.",
+          "from_name": "Refuge des Trois Fours",
+          "from_coordinates": [
+            7.0185,
+            48.0555
+          ],
+          "to_name": "Kruth / Thann (Thur-Tal)",
+          "to_coordinates": [
+            7.1012,
+            47.8089
+          ],
+          "bike_duration_h": 5,
+          "distance_km": 68,
+          "elevation_gain_m": 1150,
+          "bike_profile": "fastbike",
+          "surface_note": "Überwiegend sehr guter Asphalt auf der Route des Crêtes, optional Gravel-Abzweige.",
+          "bailout_station": "Bahnhof Kruth oder Saint-Amarin (Tram-Train direkt nach Mulhouse)",
+          "geometry": [
+            [
+              7.0185,
+              48.0555
+            ],
+            [
+              7.016,
+              48.012
+            ],
+            [
+              7.032,
+              47.926
+            ],
+            [
+              7.098,
+              47.901
+            ],
+            [
+              7.1012,
+              47.8089
+            ]
+          ]
+        },
+        {
+          "id": "vog-seq-5",
+          "order": 5,
+          "day_label": "Samstag",
+          "kind": "overnight",
+          "title": "Übernachtung 2: Gîte Accueil Vélo / Camping Thur-Tal",
+          "status": "planned",
+          "summary": "Fahrradfreundliches Gîte oder Camping am Lac de Kruth / bei Thann.",
+          "notes": "Ideal zum Trocknen von Kleidung und Akku-Laden nach der langen Kamm-Etappe.",
+          "location_name": "Kruth / Thann (Accueil Vélo)",
+          "location_coordinates": [
+            7.1012,
+            47.8089
+          ],
+          "overnight_type": "Gîte / Gasthof",
+          "checkin_note": "Anreise flexibel ab 16:00 Uhr",
+          "bike_storage_note": "Gesicherter Fahrradraum + Waschplatz (Accueil Vélo Standard).",
+          "booking_url": "https://www.francevelotourisme.com/"
+        },
+        {
+          "id": "vog-seq-6",
+          "order": 6,
+          "day_label": "Sonntag",
+          "kind": "bike_stage",
+          "title": "Ausrollen: Elsässer Weinstraße & Kanal → Mulhouse",
+          "status": "planned",
+          "summary": "Von Thann durch die südlichen Weinberge und auf dem ebenen Rhein-Rhône-Kanal-Radweg entspannt zum Bahnhof Mulhouse.",
+          "notes": "Optional bei Zeitmangel bereits in Thann in den Tram-Train nach Mulhouse steigen.",
+          "from_name": "Kruth / Thann (Thur-Tal)",
+          "from_coordinates": [
+            7.1012,
+            47.8089
+          ],
+          "to_name": "Gare de Mulhouse-Ville",
+          "to_coordinates": [
+            7.3428,
+            47.7422
+          ],
+          "bike_duration_h": 4,
+          "distance_km": 54,
+          "elevation_gain_m": 240,
+          "bike_profile": "trekking",
+          "surface_note": "Asphaltierte Radwege (EuroVelo 6 / Weinstraßen-Nebenwege).",
+          "bailout_station": "Bahnhof Thann-Saint-Jacques (Tram-Train alle 30–60 Min. nach Mulhouse)",
+          "geometry": [
+            [
+              7.1012,
+              47.8089
+            ],
+            [
+              7.214,
+              47.775
+            ],
+            [
+              7.3428,
+              47.7422
+            ]
+          ]
+        },
+        {
+          "id": "vog-seq-7",
+          "order": 7,
+          "day_label": "Sonntag",
+          "kind": "transit",
+          "title": "Bahnrückreise Mulhouse-Ville → Freiburg Hbf",
+          "status": "planned",
+          "summary": "TER200 nach Basel SBB oder direkt mit dem deutsch-französischen Regionalzug über Müllheim nach Freiburg.",
+          "notes": "Direktverbindung Mulhouse → Müllheim → Freiburg spart den Umstieg in Basel.",
+          "from_name": "Gare de Mulhouse-Ville",
+          "from_coordinates": [
+            7.3428,
+            47.7422
+          ],
+          "to_name": "Freiburg (Breisgau) Hbf",
+          "to_coordinates": [
+            7.8414,
+            47.9977
+          ],
+          "to_node_id": "freiburg-hbf",
+          "train_duration_h": 1.5,
+          "departure_time": "16:15",
+          "bike_carriage_note": "TER Grand Est & RE7 kostenlose Radmitnahme.",
+          "transfer_buffer_min": 14
+        }
       ]
     },
     {
       "id": "wknd-oberes-donautal",
       "title": "Oberes Donautal & Schwäbische Alb",
       "region": "Naturpark Obere Donau · Donaubergland",
-      "countries": ["DE"],
+      "countries": [
+        "DE"
+      ],
       "bike_type": "Trekking / Gravel / E-Bike",
       "difficulty": "Einsteigerfreundlich",
       "summary": "Kalkfelsen, DAV-Berghütte über der Donau, einsame Alb-Schotterwege durchs Schmeietal und entspanntes Ausrollen auf dem Donauradweg.",
@@ -1602,13 +3056,19 @@
         "name": "Bahnhof Hausen im Tal",
         "short_name": "Hausen im Tal",
         "country": "DE",
-        "coordinates": [9.0267, 48.0819]
+        "coordinates": [
+          9.0267,
+          48.0819
+        ]
       },
       "end_station": {
         "name": "Donaueschingen Bahnhof",
         "short_name": "Donaueschingen",
         "country": "DE",
-        "coordinates": [8.5042, 47.9519]
+        "coordinates": [
+          8.5042,
+          47.9519
+        ]
       },
       "days": [
         {
@@ -1623,7 +3083,10 @@
             "type": "Hütte / Refuge",
             "notes": "Panoramablick auf die Donautal-Felsen; nur 20 Min. vom Bahnhof Hausen im Tal entfernt."
           },
-          "waypoint": [9.0124, 48.0748]
+          "waypoint": [
+            9.0124,
+            48.0748
+          ]
         },
         {
           "day_label": "Samstag",
@@ -1636,7 +3099,10 @@
             "type": "Camping",
             "notes": "Direkt an der Donau unterhalb von Schloss Sigmaringen."
           },
-          "waypoint": [9.2165, 48.0868]
+          "waypoint": [
+            9.2165,
+            48.0868
+          ]
         },
         {
           "day_label": "Sonntag",
@@ -1650,26 +3116,277 @@
             "type": "Heimreise",
             "notes": "Direkte S-Bahn durchs Höllental ohne Umstieg bis Freiburg Hbf."
           },
-          "waypoint": [8.5042, 47.9519]
+          "waypoint": [
+            8.5042,
+            47.9519
+          ]
         }
       ],
       "geometry": [
-        [9.0267, 48.0819],
-        [9.0124, 48.0748],
-        [9.075, 48.148],
-        [9.165, 48.132],
-        [9.2165, 48.0868],
-        [8.972, 48.053],
-        [8.818, 47.985],
-        [8.665, 47.955],
-        [8.5042, 47.9519]
+        [
+          9.0267,
+          48.0819
+        ],
+        [
+          9.0124,
+          48.0748
+        ],
+        [
+          9.075,
+          48.148
+        ],
+        [
+          9.165,
+          48.132
+        ],
+        [
+          9.2165,
+          48.0868
+        ],
+        [
+          8.972,
+          48.053
+        ],
+        [
+          8.818,
+          47.985
+        ],
+        [
+          8.665,
+          47.955
+        ],
+        [
+          8.5042,
+          47.9519
+        ]
+      ],
+      "sequences": [
+        {
+          "id": "donau-seq-1",
+          "order": 1,
+          "day_label": "Freitag",
+          "kind": "transit",
+          "title": "Bahnanreise Freiburg → Donaueschingen → Hausen im Tal",
+          "status": "planned",
+          "summary": "S10 durchs Höllental nach Donaueschingen, danach Naturpark-Express / RE direkt ins Felsen-Tal der Oberen Donau.",
+          "notes": "Komplett im bwegt-Landestarif: ab 9 Uhr & am Wochenende kostenlose Fahrradmitnahme.",
+          "from_name": "Freiburg (Breisgau) Hbf",
+          "from_coordinates": [
+            7.8414,
+            47.9977
+          ],
+          "from_node_id": "freiburg-hbf",
+          "to_name": "Bahnhof Hausen im Tal",
+          "to_coordinates": [
+            9.0267,
+            48.0819
+          ],
+          "train_duration_h": 2.5,
+          "departure_time": "13:10",
+          "bike_carriage_note": "Kostenlose Radmitnahme in S10 und RE (bwegt).",
+          "transfer_buffer_min": 12
+        },
+        {
+          "id": "donau-seq-2",
+          "order": 2,
+          "day_label": "Freitag",
+          "kind": "bike_stage",
+          "title": "Einrollen zwischen Kalkfelsen zur DAV Donautalhütte",
+          "status": "planned",
+          "summary": "Kurze, wunderschöne Einstiegsetappe durch das Durchbruchstal mit Aussichtspunkten bis oberhalb von Hausen im Tal.",
+          "notes": "Perfekt nach einem Arbeitstag: nur ca. 1,5 Std. im Sattel.",
+          "from_name": "Bahnhof Hausen im Tal",
+          "from_coordinates": [
+            9.0267,
+            48.0819
+          ],
+          "to_name": "DAV Donautalhütte / Hausen im Tal",
+          "to_coordinates": [
+            9.0124,
+            48.0748
+          ],
+          "bike_duration_h": 1.5,
+          "distance_km": 20,
+          "elevation_gain_m": 260,
+          "bike_profile": "trekking",
+          "surface_note": "Fester Donauradweg-Schotter + kurze Rampe zur Hütte.",
+          "bailout_station": "Bahnhof Beuron oder Hausen im Tal direkt im Tal",
+          "geometry": [
+            [
+              9.0267,
+              48.0819
+            ],
+            [
+              9.0124,
+              48.0748
+            ]
+          ]
+        },
+        {
+          "id": "donau-seq-3",
+          "order": 3,
+          "day_label": "Freitag",
+          "kind": "overnight",
+          "title": "Übernachtung 1: DAV Donautalhütte / Camping Hausen",
+          "status": "planned",
+          "summary": "Kletter- und Radhütte mit Blick auf die Donautal-Felsen, alternativ Campingplatz direkt am Fluss.",
+          "notes": "DAV-Ausweis gibt Ermäßigung; Selbstversorger-Küche bzw. Gasthof im Ort.",
+          "location_name": "DAV Donautalhütte (Hausen im Tal)",
+          "location_coordinates": [
+            9.0124,
+            48.0748
+          ],
+          "overnight_type": "Hütte / Refuge",
+          "checkin_note": "Schlüsselübergabe/Check-in vorab klären",
+          "bike_storage_note": "Überdachte Fahrradständer an der Hütte.",
+          "booking_url": "https://www.alpenverein.de/"
+        },
+        {
+          "id": "donau-seq-4",
+          "order": 4,
+          "day_label": "Samstag",
+          "kind": "bike_stage",
+          "title": "Alb-Schleife: Heuberg · Schmeietal · Sigmaringen",
+          "status": "planned",
+          "summary": "Hoch auf den Großen Heuberg, über einsame Alb-Schotterwege durchs Schmeietal und zurück an die Donau nach Sigmaringen.",
+          "notes": "Unterwegs Einkehr in Storzingen oder Straßberg; Schlossblick in Sigmaringen als Finale.",
+          "from_name": "DAV Donautalhütte / Hausen im Tal",
+          "from_coordinates": [
+            9.0124,
+            48.0748
+          ],
+          "to_name": "Sigmaringen (Donau)",
+          "to_coordinates": [
+            9.2165,
+            48.0868
+          ],
+          "bike_duration_h": 5,
+          "distance_km": 72,
+          "elevation_gain_m": 680,
+          "bike_profile": "gravel",
+          "surface_note": "Feiner Alb-Kalkschotter und verkehrsarme Wirtschaftswege.",
+          "bailout_station": "Bahnhof Storzingen oder Inzigkofen (Direktzug nach Sigmaringen/Donaueschingen)",
+          "geometry": [
+            [
+              9.0124,
+              48.0748
+            ],
+            [
+              9.075,
+              48.148
+            ],
+            [
+              9.165,
+              48.132
+            ],
+            [
+              9.2165,
+              48.0868
+            ]
+          ]
+        },
+        {
+          "id": "donau-seq-5",
+          "order": 5,
+          "day_label": "Samstag",
+          "kind": "overnight",
+          "title": "Übernachtung 2: Campingplatz / Rad-Gasthof Sigmaringen",
+          "status": "planned",
+          "summary": "Direkt an der Donau unterhalb des Hohenzollernschlosses gelegen.",
+          "notes": "Innenstadt in 10 Min. zu Fuß erreichbar für Abendessen & Proviant.",
+          "location_name": "Campingplatz Sigmaringen",
+          "location_coordinates": [
+            9.2165,
+            48.0868
+          ],
+          "overnight_type": "Camping",
+          "checkin_note": "Check-in bis 20:00 Uhr",
+          "bike_storage_note": "Zeltwiese speziell für Radreisende vorhanden.",
+          "booking_url": "https://www.sigmaringen.de/"
+        },
+        {
+          "id": "donau-seq-6",
+          "order": 6,
+          "day_label": "Sonntag",
+          "kind": "bike_stage",
+          "title": "Donauradweg flussaufwärts → Tuttlingen → Donaueschingen",
+          "status": "planned",
+          "summary": "Klassischer Genuss-Abschluss durch das Kloster Beuron, Fridingen und die Donauversickerung bis zum Bahnhof Donaueschingen.",
+          "notes": "Bei Gegenwind lässt sich die Strecke flexibel in Fridingen oder Tuttlingen per Zug abkürzen.",
+          "from_name": "Sigmaringen (Donau)",
+          "from_coordinates": [
+            9.2165,
+            48.0868
+          ],
+          "to_name": "Donaueschingen Bahnhof",
+          "to_coordinates": [
+            8.5042,
+            47.9519
+          ],
+          "bike_duration_h": 4,
+          "distance_km": 58,
+          "elevation_gain_m": 310,
+          "bike_profile": "trekking",
+          "surface_note": "Durchgehend ausgeschilderter Donauradweg (EuroVelo 6).",
+          "bailout_station": "Bahnhof Beuron, Fridingen oder Tuttlingen (stündlich Richtung Donaueschingen)",
+          "geometry": [
+            [
+              9.2165,
+              48.0868
+            ],
+            [
+              8.972,
+              48.053
+            ],
+            [
+              8.818,
+              47.985
+            ],
+            [
+              8.665,
+              47.955
+            ],
+            [
+              8.5042,
+              47.9519
+            ]
+          ]
+        },
+        {
+          "id": "donau-seq-7",
+          "order": 7,
+          "day_label": "Sonntag",
+          "kind": "transit",
+          "title": "Bahnrückreise Donaueschingen → Freiburg Hbf (S10)",
+          "status": "planned",
+          "summary": "Direkte S-Bahn S10 durch den Schwarzwald und das Höllental ohne Umstieg bis Freiburg Hbf.",
+          "notes": "Stundentakt mit großem Mehrzweckabteil für Fahrräder.",
+          "from_name": "Donaueschingen Bahnhof",
+          "from_coordinates": [
+            8.5042,
+            47.9519
+          ],
+          "to_name": "Freiburg (Breisgau) Hbf",
+          "to_coordinates": [
+            7.8414,
+            47.9977
+          ],
+          "to_node_id": "freiburg-hbf",
+          "train_duration_h": 1.8,
+          "departure_time": "16:05",
+          "bike_carriage_note": "S10 kostenlose Radmitnahme am Wochenende (bwegt).",
+          "transfer_buffer_min": 10
+        }
       ]
     },
     {
       "id": "wknd-entlebuch-brienzersee",
       "title": "UNESCO Entlebuch · Glaubenbielen & Brienzersee",
       "region": "Zentralschweiz & Berner Oberland",
-      "countries": ["DE", "CH"],
+      "countries": [
+        "DE",
+        "CH"
+      ],
       "bike_type": "Gravel / Rennrad / Bikepacking",
       "difficulty": "Sportlich",
       "summary": "Echtes Alpen-Wochenende komplett ohne Auto: 3h Zug ab Freiburg ins Entlebuch, über den Panoramapass an den Brienzersee und ab Thun/Bern direkt per ICE heim.",
@@ -1678,13 +3395,19 @@
         "name": "Schüpfheim Bahnhof (SBB)",
         "short_name": "Schüpfheim",
         "country": "CH",
-        "coordinates": [8.0176, 46.9519]
+        "coordinates": [
+          8.0176,
+          46.9519
+        ]
       },
       "end_station": {
         "name": "Thun Bahnhof (SBB)",
         "short_name": "Thun",
         "country": "CH",
-        "coordinates": [7.6296, 46.7549]
+        "coordinates": [
+          7.6296,
+          46.7549
+        ]
       },
       "days": [
         {
@@ -1699,7 +3422,10 @@
             "type": "Gîte / Gasthof",
             "notes": "Mitten in der UNESCO Biosphäre Entlebuch unterhalb des Brienzer Rothorns."
           },
-          "waypoint": [8.0345, 46.8211]
+          "waypoint": [
+            8.0345,
+            46.8211
+          ]
         },
         {
           "day_label": "Samstag",
@@ -1712,7 +3438,10 @@
             "type": "Camping",
             "notes": "Türkisfarbener Bergsee nach der spektakulären Panoramastraße."
           },
-          "waypoint": [8.0369, 46.7545]
+          "waypoint": [
+            8.0369,
+            46.7545
+          ]
         },
         {
           "day_label": "Sonntag",
@@ -1726,21 +3455,283 @@
             "type": "Heimreise",
             "notes": "Halbstundentakt nach Bern & Basel SBB."
           },
-          "waypoint": [7.6296, 46.7549]
+          "waypoint": [
+            7.6296,
+            46.7549
+          ]
         }
       ],
       "geometry": [
-        [8.0176, 46.9519],
-        [8.021, 46.885],
-        [8.0345, 46.8211],
-        [8.105, 46.821],
-        [8.183, 46.834],
-        [8.158, 46.786],
-        [8.138, 46.757],
-        [8.0369, 46.7545],
-        [7.863, 46.686],
-        [7.734, 46.706],
-        [7.6296, 46.7549]
+        [
+          8.0176,
+          46.9519
+        ],
+        [
+          8.021,
+          46.885
+        ],
+        [
+          8.0345,
+          46.8211
+        ],
+        [
+          8.105,
+          46.821
+        ],
+        [
+          8.183,
+          46.834
+        ],
+        [
+          8.158,
+          46.786
+        ],
+        [
+          8.138,
+          46.757
+        ],
+        [
+          8.0369,
+          46.7545
+        ],
+        [
+          7.863,
+          46.686
+        ],
+        [
+          7.734,
+          46.706
+        ],
+        [
+          7.6296,
+          46.7549
+        ]
+      ],
+      "sequences": [
+        {
+          "id": "ent-seq-1",
+          "order": 1,
+          "day_label": "Freitag",
+          "kind": "transit",
+          "title": "Bahnanreise Freiburg → Basel SBB → Luzern → Schüpfheim",
+          "status": "planned",
+          "summary": "ICE/RE7 bis Basel SBB, SBB IR nach Luzern und S6/RE ins UNESCO Biosphärenreservat Entlebuch.",
+          "notes": "In der Schweiz im IR27 Basel–Luzern außerhalb der Hauptverkehrszeit sehr entspannte Velomitnahme.",
+          "from_name": "Freiburg (Breisgau) Hbf",
+          "from_coordinates": [
+            7.8414,
+            47.9977
+          ],
+          "from_node_id": "freiburg-hbf",
+          "to_name": "Schüpfheim Bahnhof (SBB)",
+          "to_coordinates": [
+            8.0176,
+            46.9519
+          ],
+          "train_duration_h": 3,
+          "departure_time": "12:15",
+          "bike_carriage_note": "CH: SBB Velo-Tagespass (CHF 15); im ICE DE→Basel Veloplatz vorab reservieren!",
+          "transfer_buffer_min": 15
+        },
+        {
+          "id": "ent-seq-2",
+          "order": 2,
+          "day_label": "Freitag",
+          "kind": "bike_stage",
+          "title": "Auffahrt ins Hochtal nach Sörenberg (1.165 m)",
+          "status": "planned",
+          "summary": "Gleichmäßiger Anstieg entlang der Waldemme durch Moorlandschaften bis unterhalb des Brienzer Rothorns.",
+          "notes": "Gute Einkaufsmöglichkeit direkt am Bahnhof Schüpfheim vor dem Anstieg.",
+          "from_name": "Schüpfheim Bahnhof (SBB)",
+          "from_coordinates": [
+            8.0176,
+            46.9519
+          ],
+          "to_name": "Sörenberg (Berggasthof)",
+          "to_coordinates": [
+            8.0345,
+            46.8211
+          ],
+          "bike_duration_h": 2,
+          "distance_km": 22,
+          "elevation_gain_m": 540,
+          "bike_profile": "trekking",
+          "surface_note": "Asphaltierte Bergstraße & parallele Alp-Nebenwege.",
+          "bailout_station": "PostAuto-Linie Sörenberg ↔ Schüpfheim (Velo-Heckträger im Sommer reservierbar)",
+          "geometry": [
+            [
+              8.0176,
+              46.9519
+            ],
+            [
+              8.021,
+              46.885
+            ],
+            [
+              8.0345,
+              46.8211
+            ]
+          ]
+        },
+        {
+          "id": "ent-seq-3",
+          "order": 3,
+          "day_label": "Freitag",
+          "kind": "overnight",
+          "title": "Übernachtung 1: Berggasthof / Gruppenunterkunft Sörenberg",
+          "status": "planned",
+          "summary": "Gemütlicher Startpunkt auf 1.165 m Höhe direkt am Fuß des Glaubenbielenpasses.",
+          "notes": "Gute Höhenlage reduziert die Samstags-Anfahrt zum Pass auf nur ~450 hm.",
+          "location_name": "Sörenberg (Entlebuch)",
+          "location_coordinates": [
+            8.0345,
+            46.8211
+          ],
+          "overnight_type": "Gîte / Gasthof",
+          "checkin_note": "Check-in bis 20:00 Uhr",
+          "bike_storage_note": "Abschließbarer Velokeller mit Stromanschluss.",
+          "booking_url": "https://www.soerenberg.ch/"
+        },
+        {
+          "id": "ent-seq-4",
+          "order": 4,
+          "day_label": "Samstag",
+          "kind": "bike_stage",
+          "title": "Alpenpass: Glaubenbielen (1.611 m) · Sarnersee · Brünig · Brienz",
+          "status": "planned",
+          "summary": "Über die berühmte Panoramastraße nach Giswil, weiter über den Brünigpass und mit Blick auf die türkisfarbenen Wasser hinab an den Brienzersee.",
+          "notes": "Wintersperre am Glaubenbielen beachten (meist Ende Mai bis Oktober offen!).",
+          "from_name": "Sörenberg (Berggasthof)",
+          "from_coordinates": [
+            8.0345,
+            46.8211
+          ],
+          "to_name": "Brienz / Brienzersee",
+          "to_coordinates": [
+            8.0369,
+            46.7545
+          ],
+          "bike_duration_h": 5,
+          "distance_km": 68,
+          "elevation_gain_m": 1220,
+          "bike_profile": "fastbike",
+          "surface_note": "Perfekter Alpenpass-Asphalt; ab Giswil auch schöne Ufer-Schotterwege.",
+          "bailout_station": "Bahnhof Giswil oder Lungern (Zentralbahn direkt über Brünig nach Brienz/Interlaken)",
+          "geometry": [
+            [
+              8.0345,
+              46.8211
+            ],
+            [
+              8.105,
+              46.821
+            ],
+            [
+              8.183,
+              46.834
+            ],
+            [
+              8.158,
+              46.786
+            ],
+            [
+              8.138,
+              46.757
+            ],
+            [
+              8.0369,
+              46.7545
+            ]
+          ]
+        },
+        {
+          "id": "ent-seq-5",
+          "order": 5,
+          "day_label": "Samstag",
+          "kind": "overnight",
+          "title": "Übernachtung 2: Campingplatz am Brienzersee",
+          "status": "planned",
+          "summary": "Direkt am türkisfarbenen Bergsee mit Bergkulisse und Badesteg.",
+          "notes": "Abendstimmung am See genießen; Bäckerei & Coop in Brienz.",
+          "location_name": "Campingplatz Brienz (Brienzersee)",
+          "location_coordinates": [
+            8.0369,
+            46.7545
+          ],
+          "overnight_type": "Camping",
+          "checkin_note": "Rezeption bis 19:30 Uhr",
+          "bike_storage_note": "Radstellplatz direkt auf der Zeltwiese.",
+          "booking_url": "https://www.brienz-tourismus.ch/"
+        },
+        {
+          "id": "ent-seq-6",
+          "order": 6,
+          "day_label": "Sonntag",
+          "kind": "bike_stage",
+          "title": "Seen-Finale: Brienzersee · Interlaken · Thunersee → Thun",
+          "status": "planned",
+          "summary": "Traumhafte Seen-Route über Iseltwald, Interlaken und das Südufer des Thunersees bis zum Bahnhof Thun.",
+          "notes": "Sehr beliebte Uferstrecke – sonntags früh starten lohnt sich!",
+          "from_name": "Brienz / Brienzersee",
+          "from_coordinates": [
+            8.0369,
+            46.7545
+          ],
+          "to_name": "Thun Bahnhof (SBB)",
+          "to_coordinates": [
+            7.6296,
+            46.7549
+          ],
+          "bike_duration_h": 4,
+          "distance_km": 56,
+          "elevation_gain_m": 320,
+          "bike_profile": "trekking",
+          "surface_note": "Veloland-Route Nr. 9 (Seen-Route), top ausgebaut.",
+          "bailout_station": "Bahnhof Interlaken Ost oder Spiez (stündliche Direkt-ICs Richtung Bern/Basel)",
+          "geometry": [
+            [
+              8.0369,
+              46.7545
+            ],
+            [
+              7.863,
+              46.686
+            ],
+            [
+              7.734,
+              46.706
+            ],
+            [
+              7.6296,
+              46.7549
+            ]
+          ]
+        },
+        {
+          "id": "ent-seq-7",
+          "order": 7,
+          "day_label": "Sonntag",
+          "kind": "transit",
+          "title": "Bahnrückreise Thun → Bern → Basel SBB → Freiburg",
+          "status": "planned",
+          "summary": "Direkter IC/ICE ab Thun über Bern und Basel SBB bequem zurück nach Freiburg.",
+          "notes": "Wichtig: Im IC6/IC61 und ICE am Wochenende Veloplatz rechtzeitig reservieren (oder per Regio/IR fahren).",
+          "from_name": "Thun Bahnhof (SBB)",
+          "from_coordinates": [
+            7.6296,
+            46.7549
+          ],
+          "to_name": "Freiburg (Breisgau) Hbf",
+          "to_coordinates": [
+            7.8414,
+            47.9977
+          ],
+          "to_node_id": "freiburg-hbf",
+          "train_duration_h": 2.8,
+          "departure_time": "15:25",
+          "bike_carriage_note": "SBB IC61: Veloreservation Mar–Okt obligatorisch; ab Basel SBB im RE7 ohne Reservation.",
+          "transfer_buffer_min": 18
+        }
       ]
     }
   ]

@@ -28,13 +28,17 @@ import type {
   NodeComment,
   RouteEndpoint,
   RoutePreference,
+  TourSequence,
   TravelProfile,
   WeekendTour,
 } from './types/graph';
 import {
   downloadRouteGpx,
   downloadRouteIcs,
+  downloadSequenceGpx,
   downloadWeekendTourGpx,
+  downloadWeekendTourIcs,
+  downloadWeekendTourJson,
   getBookingLinks,
 } from './lib/exporters';
 import {
@@ -45,7 +49,15 @@ import {
   type NewCommentInput,
 } from './lib/commentStore';
 import {
+  deleteCustomWeekendTour,
+  ensureTourSequences,
+  loadMergedWeekendTours,
+  resetCuratedWeekendTour,
+  saveWeekendTour,
+} from './lib/weekendTourStore';
+import {
   computeFreeIntermodalRoutes,
+  inferCountryFromCoords,
   isWithinPilotRegion,
   nodeToEndpoint,
   reverseGeocodeRegionalPoint,
@@ -57,6 +69,7 @@ import GraphDataDrawer from './components/GraphDataDrawer';
 import LiveTimetableCard from './components/LiveTimetableCard';
 import PlaceSearchInput from './components/PlaceSearchInput';
 import WeekendToursPanel from './components/WeekendToursPanel';
+import type { SequenceMapPickField } from './components/SequenceDetailEditor';
 import Events2027Panel from './components/Events2027Panel';
 
 interface PresetTrip {
@@ -146,7 +159,13 @@ export default function App() {
   const [mapNotice, setMapNotice] = useState<string | null>(null);
 
   const [sidebarTab, setSidebarTab] = useState<'planner' | 'weekends' | 'events'>('planner');
-  const [activeWeekendTour, setActiveWeekendTour] = useState<WeekendTour | null>(null);
+  const [weekendStoreVersion, setWeekendStoreVersion] = useState(0);
+  const [activeWeekendTourId, setActiveWeekendTourId] = useState<string | null>(null);
+  const [selectedSequenceId, setSelectedSequenceId] = useState<string | null>(null);
+  const [sequencePickTarget, setSequencePickTarget] = useState<{
+    sequenceId: string;
+    field: SequenceMapPickField;
+  } | null>(null);
   const [showKnowledgeOverlay, setShowKnowledgeOverlay] = useState(false);
   const [showJourneyMode, setShowJourneyMode] = useState(false);
   const [showGraphDrawer, setShowGraphDrawer] = useState(false);
@@ -394,7 +413,24 @@ export default function App() {
     return { fromNode, toNode };
   }, [activeRoute, nodeMap]);
 
-  const weekendTours = useMemo(() => graph?.weekend_tours || [], [graph]);
+  const { tours: weekendTours, editedCuratedIds } = useMemo(
+    () => loadMergedWeekendTours(graph?.weekend_tours || []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [graph, weekendStoreVersion]
+  );
+
+  const activeWeekendTour = useMemo(
+    () =>
+      activeWeekendTourId
+        ? weekendTours.find((t) => t.id === activeWeekendTourId) || null
+        : null,
+    [weekendTours, activeWeekendTourId]
+  );
+
+  const hubNodes = useMemo(
+    () => (graph ? graph.nodes.filter((n) => n.type === 'hub') : []),
+    [graph]
+  );
 
   const eventNodes2027 = useMemo(
     () => (graph ? graph.nodes.filter((n) => n.type === 'event') : []),
@@ -404,40 +440,92 @@ export default function App() {
   const handleSelectSidebarTab = (tab: 'planner' | 'weekends' | 'events') => {
     setSidebarTab(tab);
     setMapPickMode(null);
+    setSequencePickTarget(null);
     if (tab === 'planner') {
-      setActiveWeekendTour(null);
+      setActiveWeekendTourId(null);
+      setSelectedSequenceId(null);
     } else if (tab === 'weekends') {
-      setActiveWeekendTour((prev) => prev || weekendTours[0] || null);
+      setActiveWeekendTourId((prev) => prev || weekendTours[0]?.id || null);
     } else if (tab === 'events') {
-      setActiveWeekendTour(null);
+      setActiveWeekendTourId(null);
+      setSelectedSequenceId(null);
       setShowKnowledgeOverlay(true);
     }
   };
 
-  const handlePlanWeekendArrival = (tour: WeekendTour) => {
-    const startStationNode = tour.start_station.node_id
-      ? nodeMap.get(tour.start_station.node_id)
-      : undefined;
+  const handleUpdateWeekendTour = useCallback((updatedTour: WeekendTour) => {
+    saveWeekendTour(updatedTour);
+    setWeekendStoreVersion((v) => v + 1);
+  }, []);
 
-    const targetEndpoint: RouteEndpoint = startStationNode
-      ? nodeToEndpoint(startStationNode)
-      : {
-          kind: 'custom',
-          id: `wknd-start:${tour.id}`,
-          name: tour.start_station.name,
-          shortName: tour.start_station.short_name,
-          subtitle: `Startbahnhof · ${tour.region}`,
-          country: tour.start_station.country,
-          coordinates: tour.start_station.coordinates,
-        };
+  const handleCreateWeekendTour = useCallback((newTour: WeekendTour) => {
+    saveWeekendTour(newTour);
+    setWeekendStoreVersion((v) => v + 1);
+    setActiveWeekendTourId(newTour.id);
+    setSelectedSequenceId(newTour.sequences?.[0]?.id || null);
+  }, []);
 
-    const freiburg = nodeMap.get('freiburg-hbf');
-    if (freiburg && (!fromEndpoint || fromEndpoint.id === targetEndpoint.id)) {
-      setFromEndpoint(nodeToEndpoint(freiburg));
-    }
-    setToEndpoint(targetEndpoint);
+  const handleResetCuratedTour = useCallback((tourId: string) => {
+    resetCuratedWeekendTour(tourId);
+    setWeekendStoreVersion((v) => v + 1);
+    setSelectedSequenceId(null);
+  }, []);
+
+  const handleDeleteCustomTour = useCallback(
+    (tourId: string) => {
+      deleteCustomWeekendTour(tourId);
+      setWeekendStoreVersion((v) => v + 1);
+      setSelectedSequenceId(null);
+      const remaining = weekendTours.filter((t) => t.id !== tourId);
+      setActiveWeekendTourId(remaining[0]?.id || null);
+    },
+    [weekendTours]
+  );
+
+  const handleOpenTransitSequenceInPlanner = (seq: TourSequence, dateIso: string) => {
+    const resolveEndpoint = (
+      nodeId: string | undefined,
+      name: string | undefined,
+      coords: [number, number] | undefined,
+      fallbackId: string
+    ): RouteEndpoint | null => {
+      if (nodeId && nodeMap.has(nodeId)) {
+        return nodeToEndpoint(nodeMap.get(nodeId)!);
+      }
+      if (!coords) return null;
+      const cleanName = name || 'Bahnhof';
+      return {
+        kind: 'custom',
+        id: `${fallbackId}:${coords[0].toFixed(4)},${coords[1].toFixed(4)}`,
+        name: cleanName,
+        shortName: cleanName.split('(')[0].trim() || cleanName,
+        subtitle: 'Wochenend-Sequenz',
+        country: inferCountryFromCoords(coords[0], coords[1]),
+        coordinates: coords,
+      };
+    };
+
+    const nextFrom = resolveEndpoint(
+      seq.from_node_id,
+      seq.from_name,
+      seq.from_coordinates,
+      `seq-from-${seq.id}`
+    );
+    const nextTo = resolveEndpoint(
+      seq.to_node_id,
+      seq.to_name,
+      seq.to_coordinates,
+      `seq-to-${seq.id}`
+    );
+
+    if (nextFrom) setFromEndpoint(nextFrom);
+    if (nextTo) setToEndpoint(nextTo);
+    if (dateIso) setTravelDate(dateIso);
+    if (seq.departure_time) setDepartureTime(seq.departure_time);
     setProfile('bike');
-    setActiveWeekendTour(null);
+    setActiveWeekendTourId(null);
+    setSelectedSequenceId(null);
+    setSequencePickTarget(null);
     setSidebarTab('planner');
     setMobileView('planner');
   };
@@ -454,7 +542,9 @@ export default function App() {
     }
     setProfile('bike');
     setShowKnowledgeOverlay(true);
-    setActiveWeekendTour(null);
+    setActiveWeekendTourId(null);
+    setSelectedSequenceId(null);
+    setSequencePickTarget(null);
     setInspectedNode(null);
     setSidebarTab('planner');
     setMobileView('planner');
@@ -487,6 +577,50 @@ export default function App() {
       setMapNotice(null);
       const endpoint = await reverseGeocodeRegionalPoint(lng, lat);
 
+      if (sequencePickTarget && activeWeekendTour) {
+        const seqs = ensureTourSequences(activeWeekendTour);
+        const nextSeqs = seqs.map((seq) => {
+          if (seq.id !== sequencePickTarget.sequenceId) return seq;
+          if (sequencePickTarget.field === 'from') {
+            const nextFromCoords: [number, number] = [lng, lat];
+            return {
+              ...seq,
+              from_name: endpoint.name,
+              from_coordinates: nextFromCoords,
+              from_node_id: endpoint.nodeId,
+              osm_enriched: false,
+              geometry:
+                seq.kind === 'bike_stage' && seq.to_coordinates
+                  ? [nextFromCoords, seq.to_coordinates]
+                  : seq.geometry,
+            };
+          }
+          if (sequencePickTarget.field === 'to') {
+            const nextToCoords: [number, number] = [lng, lat];
+            return {
+              ...seq,
+              to_name: endpoint.name,
+              to_coordinates: nextToCoords,
+              to_node_id: endpoint.nodeId,
+              osm_enriched: false,
+              geometry:
+                seq.kind === 'bike_stage' && seq.from_coordinates
+                  ? [seq.from_coordinates, nextToCoords]
+                  : seq.geometry,
+            };
+          }
+          return {
+            ...seq,
+            location_name: endpoint.name,
+            location_coordinates: [lng, lat] as [number, number],
+          };
+        });
+        handleUpdateWeekendTour({ ...activeWeekendTour, sequences: nextSeqs });
+        setSequencePickTarget(null);
+        setMobileView('planner');
+        return;
+      }
+
       if (mapPickMode === 'start') {
         setFromEndpoint(endpoint);
         setMapPickMode(null);
@@ -504,7 +638,7 @@ export default function App() {
       const existing = nodeMap.get(endpoint.id);
       setInspectedNode(existing || endpointToInspectableNode(endpoint));
     },
-    [mapPickMode, nodeMap]
+    [mapPickMode, sequencePickTarget, activeWeekendTour, handleUpdateWeekendTour, nodeMap]
   );
 
   const handleEnrichBikeLegsWithOsm = async () => {
@@ -700,13 +834,39 @@ export default function App() {
           {sidebarTab === 'weekends' ? (
             <WeekendToursPanel
               tours={weekendTours}
-              activeTourId={activeWeekendTour?.id || null}
+              editedCuratedIds={editedCuratedIds}
+              activeTour={activeWeekendTour}
+              selectedSequenceId={selectedSequenceId}
+              activePickTarget={sequencePickTarget}
+              hubNodes={hubNodes}
+              nodeMap={nodeMap}
               onSelectTour={(tour) => {
-                setActiveWeekendTour(tour);
+                setActiveWeekendTourId(tour.id);
+                setSelectedSequenceId(null);
+                setSequencePickTarget(null);
+              }}
+              onSelectSequence={(seqId) => {
+                setSelectedSequenceId(seqId);
+                setSequencePickTarget(null);
+              }}
+              onUpdateTour={handleUpdateWeekendTour}
+              onCreateTour={handleCreateWeekendTour}
+              onResetCuratedTour={handleResetCuratedTour}
+              onDeleteCustomTour={handleDeleteCustomTour}
+              onRequestSequenceMapPick={(sequenceId, field) => {
+                setSequencePickTarget((curr) =>
+                  curr && curr.sequenceId === sequenceId && curr.field === field
+                    ? null
+                    : { sequenceId, field }
+                );
+                setMapPickMode(null);
                 setMobileView('map');
               }}
-              onPlanArrival={handlePlanWeekendArrival}
-              onDownloadGpx={downloadWeekendTourGpx}
+              onOpenTransitInPlanner={handleOpenTransitSequenceInPlanner}
+              onDownloadTourGpx={downloadWeekendTourGpx}
+              onDownloadSequenceGpx={downloadSequenceGpx}
+              onDownloadTourIcs={downloadWeekendTourIcs}
+              onDownloadTourJson={downloadWeekendTourJson}
             />
           ) : sidebarTab === 'events' ? (
             <Events2027Panel
@@ -1254,18 +1414,78 @@ export default function App() {
         commentCountsByTarget={commentCountsByTarget}
         activeRoute={activeRoute}
         activeWeekendTour={activeWeekendTour}
+        selectedSequenceId={selectedSequenceId}
         fromEndpoint={fromEndpoint}
         toEndpoint={toEndpoint}
         selectedNodeId={inspectedNode?.id || null}
         showKnowledgeOverlay={showKnowledgeOverlay}
         mapPickMode={mapPickMode}
-        onCancelMapPick={() => setMapPickMode(null)}
+        sequencePickLabel={
+          sequencePickTarget
+            ? sequencePickTarget.field === 'from'
+              ? 'Etappenstart / Abfahrt'
+              : sequencePickTarget.field === 'to'
+                ? 'Etappenziel / Ankunft'
+                : 'Unterkunft-Standort'
+            : null
+        }
+        onCancelMapPick={() => {
+          setMapPickMode(null);
+          setSequencePickTarget(null);
+        }}
         onToggleKnowledgeOverlay={() => setShowKnowledgeOverlay((v) => !v)}
+        onSelectSequence={(seqId) => {
+          setSelectedSequenceId(seqId);
+          setSequencePickTarget(null);
+          if (seqId) setMobileView('planner');
+        }}
         onSelectNode={(node) => {
+          if (sequencePickTarget && activeWeekendTour) {
+            const seqs = ensureTourSequences(activeWeekendTour);
+            const nextSeqs = seqs.map((seq) => {
+              if (seq.id !== sequencePickTarget.sequenceId) return seq;
+              if (sequencePickTarget.field === 'from') {
+                return {
+                  ...seq,
+                  from_name: node.name,
+                  from_coordinates: node.coordinates,
+                  from_node_id: node.id,
+                  osm_enriched: false,
+                  geometry:
+                    seq.kind === 'bike_stage' && seq.to_coordinates
+                      ? [node.coordinates, seq.to_coordinates]
+                      : seq.geometry,
+                };
+              }
+              if (sequencePickTarget.field === 'to') {
+                return {
+                  ...seq,
+                  to_name: node.name,
+                  to_coordinates: node.coordinates,
+                  to_node_id: node.id,
+                  osm_enriched: false,
+                  geometry:
+                    seq.kind === 'bike_stage' && seq.from_coordinates
+                      ? [seq.from_coordinates, node.coordinates]
+                      : seq.geometry,
+                };
+              }
+              return {
+                ...seq,
+                location_name: node.name,
+                location_coordinates: node.coordinates,
+              };
+            });
+            handleUpdateWeekendTour({ ...activeWeekendTour, sequences: nextSeqs });
+            setSequencePickTarget(null);
+            setMobileView('planner');
+            return;
+          }
           if (mapPickMode === 'start') {
             setFromEndpoint(nodeToEndpoint(node));
             setMapPickMode(null);
-            setActiveWeekendTour(null);
+            setActiveWeekendTourId(null);
+            setSelectedSequenceId(null);
             setSidebarTab('planner');
             setMobileView('planner');
             return;
@@ -1273,7 +1493,8 @@ export default function App() {
           if (mapPickMode === 'end') {
             setToEndpoint(nodeToEndpoint(node));
             setMapPickMode(null);
-            setActiveWeekendTour(null);
+            setActiveWeekendTourId(null);
+            setSelectedSequenceId(null);
             setSidebarTab('planner');
             setMobileView('planner');
             return;
@@ -1291,7 +1512,8 @@ export default function App() {
           onSetStart={(node) => {
             setFromEndpoint(nodeToEndpoint(node));
             setInspectedNode(null);
-            setActiveWeekendTour(null);
+            setActiveWeekendTourId(null);
+            setSelectedSequenceId(null);
             setSidebarTab('planner');
             setMobileView('planner');
           }}
@@ -1302,7 +1524,8 @@ export default function App() {
             }
             setToEndpoint(nodeToEndpoint(node));
             setInspectedNode(null);
-            setActiveWeekendTour(null);
+            setActiveWeekendTourId(null);
+            setSelectedSequenceId(null);
             setSidebarTab('planner');
             setMobileView('planner');
           }}

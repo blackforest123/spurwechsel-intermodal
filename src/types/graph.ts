@@ -59,6 +59,51 @@ export interface WeekendTourDay {
   waypoint: [number, number]; // [lng, lat]
 }
 
+export type SequenceKind = 'transit' | 'bike_stage' | 'overnight';
+export type SequenceStatus = 'planned' | 'requested' | 'booked' | 'verified';
+export type BikeSurfaceProfile = 'trekking' | 'gravel' | 'fastbike';
+
+export interface TourSequence {
+  id: string;
+  order: number;
+  day_label: 'Freitag' | 'Samstag' | 'Sonntag';
+  kind: SequenceKind;
+  title: string;
+  status: SequenceStatus;
+  summary: string;
+  notes: string;
+  checklist?: string[];
+  // Transit or bike endpoints
+  from_name?: string;
+  from_coordinates?: [number, number];
+  from_node_id?: string;
+  to_name?: string;
+  to_coordinates?: [number, number];
+  to_node_id?: string;
+  // Overnight point
+  location_name?: string;
+  location_coordinates?: [number, number];
+  // Transit details
+  train_duration_h?: number;
+  departure_time?: string;
+  bike_carriage_note?: string;
+  transfer_buffer_min?: number;
+  // Bike stage details
+  bike_duration_h?: number;
+  distance_km?: number;
+  elevation_gain_m?: number;
+  bike_profile?: BikeSurfaceProfile;
+  surface_note?: string;
+  bailout_station?: string;
+  geometry?: [number, number][];
+  osm_enriched?: boolean;
+  // Overnight details
+  overnight_type?: 'Hütte / Refuge' | 'Camping' | 'Gîte / Gasthof' | 'Hotel / Pension';
+  checkin_note?: string;
+  bike_storage_note?: string;
+  booking_url?: string;
+}
+
 export interface WeekendTour {
   id: string;
   title: string;
@@ -68,6 +113,9 @@ export interface WeekendTour {
   difficulty: 'Mittel' | 'Sportlich' | 'Einsteigerfreundlich';
   summary: string;
   rail_tip: string;
+  start_date?: string; // optional Friday YYYY-MM-DD
+  is_custom?: boolean;
+  updated_at?: string;
   start_station: {
     name: string;
     short_name: string;
@@ -83,6 +131,7 @@ export interface WeekendTour {
     node_id?: string;
   };
   days: WeekendTourDay[];
+  sequences?: TourSequence[];
   geometry: [number, number][];
 }
 

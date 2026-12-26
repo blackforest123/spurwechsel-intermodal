@@ -15,14 +15,17 @@ interface MapViewProps {
   commentCountsByTarget: Record<string, number>;
   activeRoute: ComputedRoute | null;
   activeWeekendTour: WeekendTour | null;
+  selectedSequenceId: string | null;
   fromEndpoint: RouteEndpoint;
   toEndpoint: RouteEndpoint;
   selectedNodeId: string | null;
   showKnowledgeOverlay: boolean;
   mapPickMode: 'start' | 'end' | null;
+  sequencePickLabel: string | null;
   onCancelMapPick: () => void;
   onToggleKnowledgeOverlay: () => void;
   onSelectNode: (node: KnowledgeNode) => void;
+  onSelectSequence: (sequenceId: string | null) => void;
   onMapClickLocation: (lng: number, lat: number) => void;
 }
 
@@ -75,9 +78,57 @@ function buildBaseNetworkGeoJson(graph: KnowledgeGraph): GeoJSON.FeatureCollecti
 
 function buildActiveRouteGeoJson(
   route: ComputedRoute | null,
-  weekendTour: WeekendTour | null
+  weekendTour: WeekendTour | null,
+  selectedSequenceId: string | null
 ): GeoJSON.FeatureCollection {
   if (weekendTour) {
+    const sequences =
+      weekendTour.sequences && weekendTour.sequences.length > 0
+        ? [...weekendTour.sequences].sort((a, b) => a.order - b.order)
+        : null;
+
+    if (sequences) {
+      const features: GeoJSON.Feature[] = [];
+      // Render non-selected sequences first, then selected sequence on top
+      const ordered = selectedSequenceId
+        ? [
+            ...sequences.filter((s) => s.id !== selectedSequenceId),
+            ...sequences.filter((s) => s.id === selectedSequenceId),
+          ]
+        : sequences;
+
+      for (const seq of ordered) {
+        if (seq.kind === 'overnight') continue;
+        const coords =
+          seq.geometry && seq.geometry.length >= 2
+            ? seq.geometry
+            : seq.from_coordinates && seq.to_coordinates
+              ? [seq.from_coordinates, seq.to_coordinates]
+              : null;
+        if (!coords) continue;
+
+        const isSelected = !selectedSequenceId || seq.id === selectedSequenceId;
+        const activeColor = seq.kind === 'transit' ? '#1d4e78' : '#c05a2b';
+        features.push({
+          type: 'Feature',
+          properties: {
+            edgeId: seq.id,
+            mode: seq.kind === 'transit' ? 'rail' : 'bike',
+            color: isSelected ? activeColor : '#94a3b8',
+            legIndex: seq.order,
+          },
+          geometry: {
+            type: 'LineString',
+            coordinates: coords,
+          },
+        });
+      }
+
+      if (features.length > 0) {
+        return { type: 'FeatureCollection', features };
+      }
+    }
+
     return {
       type: 'FeatureCollection',
       features: [
@@ -124,14 +175,17 @@ export default function MapView({
   commentCountsByTarget,
   activeRoute,
   activeWeekendTour,
+  selectedSequenceId,
   fromEndpoint,
   toEndpoint,
   selectedNodeId,
   showKnowledgeOverlay,
   mapPickMode,
+  sequencePickLabel,
   onCancelMapPick,
   onToggleKnowledgeOverlay,
   onSelectNode,
+  onSelectSequence,
   onMapClickLocation,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -200,7 +254,7 @@ export default function MapView({
       if (!map.getSource('active-route')) {
         map.addSource('active-route', {
           type: 'geojson',
-          data: buildActiveRouteGeoJson(activeRoute, activeWeekendTour),
+          data: buildActiveRouteGeoJson(activeRoute, activeWeekendTour, selectedSequenceId),
         });
       }
 
@@ -262,12 +316,12 @@ export default function MapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graph]);
 
-  // Cursor hint when picking Start/End on map
+  // Cursor hint when picking Start/End or Sequence point on map
   useEffect(() => {
     const canvas = mapRef.current?.getCanvas();
     if (!canvas) return;
-    canvas.style.cursor = mapPickMode ? 'crosshair' : '';
-  }, [mapPickMode]);
+    canvas.style.cursor = mapPickMode || sequencePickLabel ? 'crosshair' : '';
+  }, [mapPickMode, sequencePickLabel]);
 
   // Update active route / weekend tour geometry and frame bounds
   useEffect(() => {
@@ -276,18 +330,68 @@ export default function MapView({
 
     const source = map.getSource('active-route') as maplibregl.GeoJSONSource | undefined;
     if (source) {
-      source.setData(buildActiveRouteGeoJson(activeRoute, activeWeekendTour));
+      source.setData(buildActiveRouteGeoJson(activeRoute, activeWeekendTour, selectedSequenceId));
     }
 
-    if (activeWeekendTour && activeWeekendTour.geometry.length > 0) {
-      const bounds = new maplibregl.LngLatBounds();
-      for (const coord of activeWeekendTour.geometry) {
-        bounds.extend([coord[0], coord[1]]);
+    if (activeWeekendTour) {
+      const sequences =
+        activeWeekendTour.sequences && activeWeekendTour.sequences.length > 0
+          ? activeWeekendTour.sequences
+          : null;
+      const focusedSeq =
+        sequences && selectedSequenceId
+          ? sequences.find((s) => s.id === selectedSequenceId) || null
+          : null;
+
+      if (focusedSeq) {
+        if (focusedSeq.kind === 'overnight' && focusedSeq.location_coordinates) {
+          map.flyTo({
+            center: focusedSeq.location_coordinates,
+            zoom: 12.6,
+            duration: 650,
+          });
+          return;
+        }
+        const seqBounds = new maplibregl.LngLatBounds();
+        if (focusedSeq.geometry) {
+          for (const pt of focusedSeq.geometry) seqBounds.extend(pt);
+        }
+        if (focusedSeq.from_coordinates) seqBounds.extend(focusedSeq.from_coordinates);
+        if (focusedSeq.to_coordinates) seqBounds.extend(focusedSeq.to_coordinates);
+        if (!seqBounds.isEmpty()) {
+          map.fitBounds(seqBounds, {
+            padding: { top: 85, bottom: 95, left: 70, right: 70 },
+            maxZoom: 12.2,
+            duration: 650,
+          });
+          return;
+        }
       }
-      bounds.extend(activeWeekendTour.start_station.coordinates);
-      bounds.extend(activeWeekendTour.end_station.coordinates);
-      for (const day of activeWeekendTour.days) {
-        bounds.extend(day.waypoint);
+
+      const bounds = new maplibregl.LngLatBounds();
+      if (sequences) {
+        for (const seq of sequences) {
+          if (seq.kind === 'bike_stage' && seq.geometry) {
+            for (const pt of seq.geometry) bounds.extend(pt);
+          }
+          if (seq.kind === 'overnight' && seq.location_coordinates) {
+            bounds.extend(seq.location_coordinates);
+          }
+          if (seq.kind === 'bike_stage') {
+            if (seq.from_coordinates) bounds.extend(seq.from_coordinates);
+            if (seq.to_coordinates) bounds.extend(seq.to_coordinates);
+          }
+        }
+      }
+      if (bounds.isEmpty()) {
+        for (const coord of activeWeekendTour.geometry) {
+          bounds.extend([coord[0], coord[1]]);
+        }
+        bounds.extend(activeWeekendTour.start_station.coordinates);
+        bounds.extend(activeWeekendTour.end_station.coordinates);
+        for (const day of activeWeekendTour.days) {
+          bounds.extend(day.waypoint);
+        }
       }
       if (!bounds.isEmpty()) {
         map.fitBounds(bounds, {
@@ -314,9 +418,9 @@ export default function MapView({
         });
       }
     }
-  }, [activeRoute, activeWeekendTour, mapReady]);
+  }, [activeRoute, activeWeekendTour, selectedSequenceId, mapReady]);
 
-  // Render interactive markers for hubs, regions, custom community destinations, weekend waypoints, and free start/end pins
+  // Render interactive markers for hubs, regions, custom community destinations, weekend sequences, and free start/end pins
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -381,26 +485,65 @@ export default function MapView({
       markersRef.current.push(marker);
     }
 
-    // Weekend tour day-by-day markers when a weekend package is previewed
+    // Weekend tour interactive sequence markers
     if (activeWeekendTour) {
-      const startEl = document.createElement('div');
-      startEl.className = 'map-marker map-marker--weekend-day';
-      startEl.textContent = `Start · ${activeWeekendTour.start_station.short_name}`;
-      markersRef.current.push(
-        new maplibregl.Marker({ element: startEl, anchor: 'center' })
-          .setLngLat(activeWeekendTour.start_station.coordinates)
-          .addTo(map)
-      );
+      const sequences =
+        activeWeekendTour.sequences && activeWeekendTour.sequences.length > 0
+          ? [...activeWeekendTour.sequences].sort((a, b) => a.order - b.order)
+          : null;
 
-      for (const day of activeWeekendTour.days) {
-        const shortDay = day.day_label.slice(0, 2);
-        const labelTarget = day.overnight?.name || day.stage_title;
-        const dayEl = document.createElement('div');
-        dayEl.className = 'map-marker map-marker--weekend-day';
-        dayEl.textContent = `${shortDay} · ${labelTarget}`;
+      if (sequences) {
+        for (const seq of sequences) {
+          let coords: [number, number] | undefined;
+          let label = '';
+          if (seq.kind === 'overnight') {
+            coords = seq.location_coordinates;
+            label = `${seq.order} · ⌂ ${(seq.location_name || seq.title).slice(0, 26)}`;
+          } else if (seq.kind === 'transit') {
+            coords = seq.order === 1 ? seq.to_coordinates : seq.from_coordinates || seq.to_coordinates;
+            const stName =
+              seq.order === 1 ? seq.to_name || 'Start-Bf' : seq.from_name || 'Rück-Bf';
+            label = `${seq.order} · 🚆 ${stName.split('(')[0].trim().slice(0, 22)}`;
+          } else if (seq.kind === 'bike_stage') {
+            const geom = seq.geometry;
+            if (geom && geom.length >= 2) {
+              coords = geom[Math.floor(geom.length / 2)];
+            } else if (seq.from_coordinates && seq.to_coordinates) {
+              coords = [
+                (seq.from_coordinates[0] + seq.to_coordinates[0]) / 2,
+                (seq.from_coordinates[1] + seq.to_coordinates[1]) / 2,
+              ];
+            }
+            label = `${seq.order} · 🚲 ${seq.day_label.slice(0, 2)} (${seq.distance_km ?? '?'} km)`;
+          }
+
+          if (!coords) continue;
+
+          const isSeqSelected = selectedSequenceId === seq.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `map-marker map-marker--weekend-day${
+            isSeqSelected ? ' map-marker--weekend-active' : ''
+          }`;
+          btn.textContent = label;
+          btn.addEventListener('click', (evt) => {
+            evt.stopPropagation();
+            onSelectSequence(isSeqSelected ? null : seq.id);
+          });
+
+          markersRef.current.push(
+            new maplibregl.Marker({ element: btn, anchor: 'center' })
+              .setLngLat(coords)
+              .addTo(map)
+          );
+        }
+      } else {
+        const startEl = document.createElement('div');
+        startEl.className = 'map-marker map-marker--weekend-day';
+        startEl.textContent = `Start · ${activeWeekendTour.start_station.short_name}`;
         markersRef.current.push(
-          new maplibregl.Marker({ element: dayEl, anchor: 'center' })
-            .setLngLat(day.waypoint)
+          new maplibregl.Marker({ element: startEl, anchor: 'center' })
+            .setLngLat(activeWeekendTour.start_station.coordinates)
             .addTo(map)
         );
       }
@@ -436,11 +579,13 @@ export default function MapView({
     customDestinationNodes,
     commentCountsByTarget,
     activeWeekendTour,
+    selectedSequenceId,
     fromEndpoint,
     toEndpoint,
     selectedNodeId,
     showKnowledgeOverlay,
     onSelectNode,
+    onSelectSequence,
     onMapClickLocation,
   ]);
 
@@ -451,6 +596,9 @@ export default function MapView({
       duration: 600,
     });
   };
+
+  const activePickText =
+    sequencePickLabel || (mapPickMode === 'start' ? 'Start' : mapPickMode === 'end' ? 'Ziel' : null);
 
   return (
     <section
@@ -482,11 +630,11 @@ export default function MapView({
           <span>Region zentrieren</span>
         </button>
 
-        {mapPickMode && (
+        {activePickText && (
           <div className="map-pill map-pill--picking" role="status">
             <Crosshair size={14} />
             <span>
-              Auf Karte tippen für <strong>{mapPickMode === 'start' ? 'Start' : 'Ziel'}</strong>
+              Auf Karte tippen für <strong>{activePickText}</strong>
             </span>
             <button
               type="button"

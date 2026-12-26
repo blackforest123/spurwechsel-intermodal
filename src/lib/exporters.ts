@@ -109,23 +109,76 @@ export function downloadRouteGpx(route: ComputedRoute, nodeMap: Map<string, Know
 }
 
 export function downloadWeekendTourGpx(tour: import('../types/graph').WeekendTour) {
-  const waypoints = [
-    `  <wpt lat="${tour.start_station.coordinates[1].toFixed(6)}" lon="${tour.start_station.coordinates[0].toFixed(6)}">\n` +
-      `    <name>${escapeXml(`Start-Bahnhof: ${tour.start_station.name}`)}</name>\n` +
-      `    <desc>${escapeXml(tour.rail_tip)}</desc>\n` +
-      `  </wpt>`,
-    ...tour.days.map(
-      (day) =>
-        `  <wpt lat="${day.waypoint[1].toFixed(6)}" lon="${day.waypoint[0].toFixed(6)}">\n` +
-        `    <name>${escapeXml(`${day.day_label}: ${day.overnight?.name || day.stage_title}`)}</name>\n` +
-        `    <desc>${escapeXml(`${day.stage_title} (~${day.bike_duration_h} Std., ${day.distance_km} km, +${day.elevation_gain_m} hm)`)}</desc>\n` +
-        `  </wpt>`
-    ),
-  ];
+  const sequences =
+    tour.sequences && tour.sequences.length > 0
+      ? [...tour.sequences].sort((a, b) => a.order - b.order)
+      : null;
 
-  const points = tour.geometry
-    .map((pt) => `      <trkpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}"></trkpt>`)
-    .join('\n');
+  const waypoints: string[] = [];
+  const tracks: string[] = [];
+
+  if (sequences) {
+    for (const seq of sequences) {
+      if (seq.kind === 'overnight' && seq.location_coordinates) {
+        waypoints.push(
+          `  <wpt lat="${seq.location_coordinates[1].toFixed(6)}" lon="${seq.location_coordinates[0].toFixed(6)}">\n` +
+            `    <name>${escapeXml(`${seq.order}. ${seq.day_label}: ${seq.location_name || seq.title}`)}</name>\n` +
+            `    <desc>${escapeXml(`${seq.overnight_type || 'Übernachtung'} | ${seq.summary}${seq.notes ? ` | ${seq.notes}` : ''}`)}</desc>\n` +
+            `  </wpt>`
+        );
+      } else if (seq.kind === 'transit' && seq.to_coordinates) {
+        const pt = seq.order === 1 ? seq.to_coordinates : seq.from_coordinates || seq.to_coordinates;
+        waypoints.push(
+          `  <wpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}">\n` +
+            `    <name>${escapeXml(`${seq.order}. ${seq.title}`)}</name>\n` +
+            `    <desc>${escapeXml(`${seq.summary}${seq.bike_carriage_note ? ` | Rad: ${seq.bike_carriage_note}` : ''}`)}</desc>\n` +
+            `  </wpt>`
+        );
+      } else if (seq.kind === 'bike_stage') {
+        const pts =
+          seq.geometry && seq.geometry.length >= 2
+            ? seq.geometry
+            : seq.from_coordinates && seq.to_coordinates
+              ? [seq.from_coordinates, seq.to_coordinates]
+              : [];
+        if (pts.length >= 2) {
+          const segXml = pts
+            .map((pt) => `      <trkpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}"></trkpt>`)
+            .join('\n');
+          tracks.push(
+            `  <trk>\n` +
+              `    <name>${escapeXml(`${seq.order}. ${seq.day_label}: ${seq.title}`)}</name>\n` +
+              `    <desc>${escapeXml(`${seq.distance_km ?? '?'} km, +${seq.elevation_gain_m ?? 0} hm | ${seq.summary}`)}</desc>\n` +
+              `    <trkseg>\n${segXml}\n    </trkseg>\n` +
+              `  </trk>`
+          );
+        }
+      }
+    }
+  }
+
+  if (tracks.length === 0) {
+    waypoints.push(
+      `  <wpt lat="${tour.start_station.coordinates[1].toFixed(6)}" lon="${tour.start_station.coordinates[0].toFixed(6)}">\n` +
+        `    <name>${escapeXml(`Start-Bahnhof: ${tour.start_station.name}`)}</name>\n` +
+        `    <desc>${escapeXml(tour.rail_tip)}</desc>\n` +
+        `  </wpt>`
+    );
+    for (const day of tour.days) {
+      waypoints.push(
+        `  <wpt lat="${day.waypoint[1].toFixed(6)}" lon="${day.waypoint[0].toFixed(6)}">\n` +
+          `    <name>${escapeXml(`${day.day_label}: ${day.overnight?.name || day.stage_title}`)}</name>\n` +
+          `    <desc>${escapeXml(`${day.stage_title} (~${day.bike_duration_h} Std., ${day.distance_km} km, +${day.elevation_gain_m} hm)`)}</desc>\n` +
+          `  </wpt>`
+      );
+    }
+    const points = tour.geometry
+      .map((pt) => `      <trkpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}"></trkpt>`)
+      .join('\n');
+    tracks.push(
+      `  <trk>\n    <name>${escapeXml(tour.title)}</name>\n    <trkseg>\n${points}\n    </trkseg>\n  </trk>`
+    );
+  }
 
   const xml =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
@@ -136,13 +189,176 @@ export function downloadWeekendTourGpx(tour: import('../types/graph').WeekendTou
     `    <time>${new Date().toISOString()}</time>\n` +
     `  </metadata>\n` +
     `${waypoints.join('\n')}\n` +
-    `  <trk>\n` +
-    `    <name>${escapeXml(tour.title)}</name>\n` +
-    `    <trkseg>\n${points}\n    </trkseg>\n` +
-    `  </trk>\n` +
+    `${tracks.join('\n')}\n` +
     `</gpx>\n`;
 
-  triggerDownload(`spurwechsel-wochenende-${slugify(tour.id)}.gpx`, xml, 'application/gpx+xml;charset=utf-8');
+  triggerDownload(
+    `spurwechsel-wochenende-${slugify(tour.id)}.gpx`,
+    xml,
+    'application/gpx+xml;charset=utf-8'
+  );
+}
+
+export function downloadSequenceGpx(
+  tour: import('../types/graph').WeekendTour,
+  seq: import('../types/graph').TourSequence
+) {
+  const pts =
+    seq.geometry && seq.geometry.length >= 2
+      ? seq.geometry
+      : seq.from_coordinates && seq.to_coordinates
+        ? [seq.from_coordinates, seq.to_coordinates]
+        : seq.location_coordinates
+          ? [seq.location_coordinates]
+          : [];
+
+  const waypoints: string[] = [];
+  if (seq.from_coordinates) {
+    waypoints.push(
+      `  <wpt lat="${seq.from_coordinates[1].toFixed(6)}" lon="${seq.from_coordinates[0].toFixed(6)}">\n` +
+        `    <name>${escapeXml(`Start: ${seq.from_name || 'Etappenstart'}`)}</name>\n` +
+        `  </wpt>`
+    );
+  }
+  if (seq.to_coordinates) {
+    waypoints.push(
+      `  <wpt lat="${seq.to_coordinates[1].toFixed(6)}" lon="${seq.to_coordinates[0].toFixed(6)}">\n` +
+        `    <name>${escapeXml(`Ziel: ${seq.to_name || 'Etappenziel'}`)}</name>\n` +
+        `  </wpt>`
+    );
+  }
+  if (seq.location_coordinates) {
+    waypoints.push(
+      `  <wpt lat="${seq.location_coordinates[1].toFixed(6)}" lon="${seq.location_coordinates[0].toFixed(6)}">\n` +
+        `    <name>${escapeXml(seq.location_name || seq.title)}</name>\n` +
+        `    <desc>${escapeXml(`${seq.summary}${seq.notes ? ` | ${seq.notes}` : ''}`)}</desc>\n` +
+        `  </wpt>`
+    );
+  }
+
+  const trkXml =
+    pts.length >= 2
+      ? `  <trk>\n` +
+        `    <name>${escapeXml(`${tour.title} – Sequenz ${seq.order}: ${seq.title}`)}</name>\n` +
+        `    <trkseg>\n` +
+        pts.map((pt) => `      <trkpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}"></trkpt>`).join('\n') +
+        `\n    </trkseg>\n` +
+        `  </trk>\n`
+      : '';
+
+  const xml =
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<gpx version="1.1" creator="Spurwechsel Sequence Export" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+    `  <metadata>\n` +
+    `    <name>${escapeXml(`${seq.day_label} · ${seq.title}`)}</name>\n` +
+    `    <desc>${escapeXml(`${seq.summary}${seq.bailout_station ? ` | Ausstieg: ${seq.bailout_station}` : ''}`)}</desc>\n` +
+    `    <time>${new Date().toISOString()}</time>\n` +
+    `  </metadata>\n` +
+    `${waypoints.join('\n')}\n` +
+    trkXml +
+    `</gpx>\n`;
+
+  triggerDownload(
+    `spurwechsel-${slugify(tour.id)}-seq-${seq.order}-${slugify(seq.day_label)}.gpx`,
+    xml,
+    'application/gpx+xml;charset=utf-8'
+  );
+}
+
+export function downloadWeekendTourJson(tour: import('../types/graph').WeekendTour) {
+  const payload = {
+    schema_version: '1.3.0',
+    exported_at: new Date().toISOString(),
+    firestore_collection_hint: 'weekend_tours',
+    tour,
+  };
+  triggerDownload(
+    `spurwechsel-tour-${slugify(tour.id)}.json`,
+    JSON.stringify(payload, null, 2),
+    'application/json;charset=utf-8'
+  );
+}
+
+export function downloadWeekendTourIcs(
+  tour: import('../types/graph').WeekendTour,
+  startFridayIso: string
+) {
+  const sequences =
+    tour.sequences && tour.sequences.length > 0
+      ? [...tour.sequences].sort((a, b) => a.order - b.order)
+      : [];
+
+  const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const addDays = (iso: string, d: number) => {
+    const [y, m, day] = iso.split('-').map(Number);
+    if (!y || !m || !day) return iso;
+    return new Date(Date.UTC(y, m - 1, day + d)).toISOString().slice(0, 10);
+  };
+
+  const events: string[] = [];
+  for (const seq of sequences) {
+    const dayOffset = seq.day_label === 'Samstag' ? 1 : seq.day_label === 'Sonntag' ? 2 : 0;
+    const dateIso = addDays(startFridayIso, dayOffset);
+    const startHhmm =
+      seq.departure_time ||
+      (seq.kind === 'overnight'
+        ? '18:30'
+        : seq.day_label === 'Freitag' && seq.kind === 'bike_stage'
+          ? '16:00'
+          : '09:30');
+    const durHours =
+      seq.kind === 'transit'
+        ? seq.train_duration_h || 2.5
+        : seq.kind === 'bike_stage'
+          ? seq.bike_duration_h || 4
+          : 12;
+    const [sh, sm] = startHhmm.split(':').map(Number);
+    const totalStartMin = (sh || 9) * 60 + (sm || 0);
+    const totalEndMin = Math.min(23 * 60 + 45, totalStartMin + Math.round(durHours * 60));
+    const endHhmm = `${String(Math.floor(totalEndMin / 60)).padStart(2, '0')}:${String(totalEndMin % 60).padStart(2, '0')}`;
+
+    const descParts = [
+      `Tour: ${tour.title}`,
+      `Sequenz ${seq.order} (${seq.day_label}) | Status: ${seq.status}`,
+      seq.summary,
+    ];
+    if (seq.distance_km) descParts.push(`Distanz: ${seq.distance_km} km | Höhenmeter: +${seq.elevation_gain_m || 0} hm`);
+    if (seq.bike_carriage_note) descParts.push(`Radmitnahme: ${seq.bike_carriage_note}`);
+    if (seq.bailout_station) descParts.push(`Schlechtwetter-Ausstieg: ${seq.bailout_station}`);
+    if (seq.bike_storage_note) descParts.push(`Radstellplatz: ${seq.bike_storage_note}`);
+    if (seq.notes) descParts.push(`Notizen: ${seq.notes}`);
+
+    const location = seq.location_name || seq.from_name || tour.region;
+    events.push(
+      [
+        'BEGIN:VEVENT',
+        `UID:${slugify(tour.id)}-${slugify(seq.id)}-${dateIso}@spurwechsel.local`,
+        `DTSTAMP:${dtStamp}`,
+        `DTSTART:${toIcsTimestamp(dateIso, startHhmm)}`,
+        `DTEND:${toIcsTimestamp(dateIso, endHhmm)}`,
+        `SUMMARY:${escapeIcsText(`[${seq.order}] ${seq.title}`)}`,
+        `LOCATION:${escapeIcsText(location)}`,
+        `DESCRIPTION:${escapeIcsText(descParts.join('\n'))}`,
+        'END:VEVENT',
+      ].join('\r\n')
+    );
+  }
+
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Spurwechsel//Weekend Sequence Planner//DE',
+    'CALSCALE:GREGORIAN',
+    ...events,
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n');
+
+  triggerDownload(
+    `spurwechsel-wochenende-${slugify(tour.id)}.ics`,
+    ics,
+    'text/calendar;charset=utf-8'
+  );
 }
 
 function toIcsTimestamp(dateIso: string, hhmm: string): string {
