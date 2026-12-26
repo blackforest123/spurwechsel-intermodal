@@ -554,6 +554,54 @@ select {
   font-weight: 800;
 }
 
+.route-feedback-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.route-feedback-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-elevated);
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.route-feedback-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+}
+
+.route-feedback-btn--up {
+  border-color: var(--pine-600);
+  background: var(--pine-100);
+  color: var(--pine-800);
+}
+
+.route-feedback-btn--down {
+  border-color: var(--amber-600);
+  background: var(--amber-100);
+  color: var(--amber-800);
+}
+
+.route-feedback-btn--fav {
+  border-color: var(--rail-500);
+  background: var(--rail-100);
+  color: var(--rail-700);
+}
+
 .timeline {
   display: flex;
   flex-direction: column;

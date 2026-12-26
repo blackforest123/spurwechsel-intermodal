@@ -1215,103 +1215,80 @@ async function computeSinglePairRoutes(
 ): Promise<ComputedRoute[]> {
   if (from.id === to.id) return [];
 
-  // Fast synchronous path when both endpoints are curated Knowledge Graph nodes with edges
-  if (from.kind === 'node' && to.kind === 'node' && from.nodeId && to.nodeId) {
-    const curated = findIntermodalRoutes(graph, {
+  const results: ComputedRoute[] = [];
+  const activeMode: 'bike' | 'walk' = profile === 'walk' ? 'walk' : 'bike';
+  const directCrowKm = haversineKm(from.coordinates, to.coordinates);
+  const startMin = parseMinutes(departureTime);
+
+  // Live-First: Always query live European transit (Transitous) + direct OSM Bike/Walk first!
+  // Curated knowledge-graph routes are only used as a fallback if live returns no transit route.
+  const [directBikeSeg, liveIntermodalRoute, liveTransitWalkRoute] = await Promise.all([
+    directCrowKm <= 160
+      ? fetchBikeOrWalkSegment(from.coordinates, to.coordinates, activeMode, bikeSurfaceProfile)
+      : Promise.resolve(null),
+    profile !== 'walk'
+      ? fetchDirectTransitousRoute(
+          from,
+          to,
+          travelDate,
+          departureTime,
+          profile,
+          'bike_and_walk',
+          bikeSurfaceProfile
+        )
+      : Promise.resolve(null),
+    fetchDirectTransitousRoute(
+      from,
+      to,
+      travelDate,
+      departureTime,
+      profile,
+      'walk_only',
+      bikeSurfaceProfile
+    ),
+  ]);
+
+  // If walk-only live transit had a trailing bus (and native intermodal didn't already give us Rail+Bike), build Rail+Bike last mile
+  const liveTransitBase = liveTransitWalkRoute || liveIntermodalRoute;
+  const hasLiveTransit = Boolean(
+    liveTransitBase &&
+      liveTransitBase.legs.some((l) => l.mode === 'rail' || l.mode === 'sbahn' || l.mode === 'bus')
+  );
+  const liveRailBikeRoute =
+    liveIntermodalRoute && liveIntermodalRoute.bikeDistanceKm > 0
+      ? liveIntermodalRoute
+      : await buildLiveRailPlusBikeLastMile(liveTransitBase, to, profile, bikeSurfaceProfile);
+
+  // Fallback only: if live returned no transit route (e.g. offline/API outage), check curated backbone / hub bridge
+  let curatedDirectFallback: ComputedRoute[] = [];
+  if (!hasLiveTransit && from.kind === 'node' && to.kind === 'node' && from.nodeId && to.nodeId) {
+    curatedDirectFallback = findIntermodalRoutes(graph, {
       fromId: from.nodeId,
       toId: to.nodeId,
       departureTime,
       profile,
       preference,
     });
-    if (curated.length > 0) {
-      // The curated backbone only knows a handful of edges (e.g. Freiburg → Konstanz would go via
-      // Basel/Zürich). Let the live timetable compete and prefer it when clearly faster.
-      if (profile === 'walk') return curated;
-      const live = await fetchDirectTransitousRoute(
-        from,
-        to,
-        travelDate,
-        departureTime,
-        profile,
-        'walk_only',
-        bikeSurfaceProfile
-      );
-      const best = curated[0];
-      if (live && live.legs.some((l) => l.mode === 'rail' || l.mode === 'sbahn')) {
-        const clearlyFaster =
-          live.totalDurationMin + 10 < best.totalDurationMin ||
-          live.totalDurationMin < best.totalDurationMin * 0.85;
-        const cleanForBike = profile !== 'bike' || live.busDistanceKm === 0;
-        const sensibleCurated = curated.filter(
-          (r) =>
-            !(
-              r.totalDurationMin > live.totalDurationMin * 1.6 &&
-              r.totalDurationMin - live.totalDurationMin > 60
-            )
-        );
-        if (clearlyFaster && cleanForBike) return [live, ...sensibleCurated];
-        if (clearlyFaster) return [best, live, ...sensibleCurated.slice(1)];
-      }
-      return curated;
-    }
   }
 
-  const results: ComputedRoute[] = [];
-  const activeMode: 'bike' | 'walk' = profile === 'walk' ? 'walk' : 'bike';
-  const directCrowKm = haversineKm(from.coordinates, to.coordinates);
-  const startMin = parseMinutes(departureTime);
-
-  // 1. Intermodal Knowledge-Graph Route: Optimal Hub Pair (First-Mile + Rail Backbone + Last-Mile)
   const hubPair =
-    directCrowKm > 6
+    !hasLiveTransit && curatedDirectFallback.length === 0 && directCrowKm > 6
       ? findBestHubPair(from, to, graph, departureTime, profile, preference)
       : null;
   const entry = hubPair ? { node: hubPair.entry } : null;
   const exit = hubPair ? { node: hubPair.exit } : null;
-
   const shouldBuildHubBridge = Boolean(entry && exit);
 
-  // Run resilient OSM segments + Direct Bike + Live Intermodal (Rail+Bike+Walk) + Live ÖV (Walk-only) in parallel!
-  const [firstMileSeg, lastMileSeg, directBikeSeg, liveIntermodalRoute, liveTransitWalkRoute] =
-    await Promise.all([
-      shouldBuildHubBridge && entry && entry.node.id !== from.id
-        ? fetchBikeOrWalkSegment(from.coordinates, entry.node.coordinates, activeMode, bikeSurfaceProfile)
-        : Promise.resolve(null),
-      shouldBuildHubBridge && exit && exit.node.id !== to.id
-        ? fetchBikeOrWalkSegment(exit.node.coordinates, to.coordinates, activeMode, bikeSurfaceProfile)
-        : Promise.resolve(null),
-      directCrowKm <= 160
-        ? fetchBikeOrWalkSegment(from.coordinates, to.coordinates, activeMode, bikeSurfaceProfile)
-        : Promise.resolve(null),
-      profile !== 'walk'
-        ? fetchDirectTransitousRoute(
-            from,
-            to,
-            travelDate,
-            departureTime,
-            profile,
-            'bike_and_walk',
-            bikeSurfaceProfile
-          )
-        : Promise.resolve(null),
-      fetchDirectTransitousRoute(
-        from,
-        to,
-        travelDate,
-        departureTime,
-        profile,
-        'walk_only',
-        bikeSurfaceProfile
-      ),
-    ]);
-
-  // If walk-only live transit had a trailing bus (and native intermodal didn't already give us Rail+Bike), build Rail+Bike last mile
-  const liveTransitBase = liveTransitWalkRoute || liveIntermodalRoute;
-  const liveRailBikeRoute =
-    liveIntermodalRoute && liveIntermodalRoute.bikeDistanceKm > 0
-      ? liveIntermodalRoute
-      : await buildLiveRailPlusBikeLastMile(liveTransitBase, to, profile, bikeSurfaceProfile);
+  const [firstMileSeg, lastMileSeg] = shouldBuildHubBridge
+    ? await Promise.all([
+        entry && entry.node.id !== from.id
+          ? fetchBikeOrWalkSegment(from.coordinates, entry.node.coordinates, activeMode, bikeSurfaceProfile)
+          : Promise.resolve(null),
+        exit && exit.node.id !== to.id
+          ? fetchBikeOrWalkSegment(exit.node.coordinates, to.coordinates, activeMode, bikeSurfaceProfile)
+          : Promise.resolve(null),
+      ])
+    : [null, null];
 
   // Mountain-barrier & extreme detour guard for static hubBridgeRoute:
   // Prevents straight-line hub matches across mountain walls (e.g. Brig -> Grimselpass -> Grindelwald = 115 km vs 34 km crow-flies!)
@@ -1606,6 +1583,10 @@ async function computeSinglePairRoutes(
       warnings: [],
       isFreeRoute: true,
     });
+  }
+
+  if (curatedDirectFallback.length > 0) {
+    results.push(...curatedDirectFallback);
   }
 
   return results;

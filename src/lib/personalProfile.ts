@@ -698,7 +698,8 @@ export function applyProfileToRoute(
  */
 export function rankRoutesByBikeShare(
   routes: ComputedRoute[],
-  pref: BikeSharePreference = 'balanced'
+  pref: BikeSharePreference = 'balanced',
+  extraScoreOffset?: (route: ComputedRoute) => number
 ): ComputedRoute[] {
   if (routes.length <= 1) return routes;
 
@@ -810,7 +811,11 @@ export function rankRoutesByBikeShare(
     return 140 + r.totalDurationMin * 0.3 + transferPenalty + extremeDetourPenalty;
   };
 
-  return [...routes].sort((a, b) => scoreRoute(a) - scoreRoute(b));
+  return [...routes].sort((a, b) => {
+    const sa = scoreRoute(a) + (extraScoreOffset ? extraScoreOffset(a) : 0);
+    const sb = scoreRoute(b) + (extraScoreOffset ? extraScoreOffset(b) : 0);
+    return sa - sb;
+  });
 }
 
 export interface RouteProfileAssessment {

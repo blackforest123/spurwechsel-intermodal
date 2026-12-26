@@ -30,7 +30,10 @@ import {
   Search,
   Share2,
   SlidersHorizontal,
+  Star,
   Tent,
+  ThumbsDown,
+  ThumbsUp,
   TrainFront,
   X,
   Zap,
@@ -147,6 +150,13 @@ import {
   saveQuickTrips,
   type QuickTrip,
 } from './lib/quickTripsStore';
+import {
+  getRouteRating,
+  getRouteRatingScoreOffset,
+  loadRouteRatings,
+  toggleRouteRating,
+  type RouteRatingValue,
+} from './lib/routeRatingsStore';
 
 const MODE_META: Record<string, { label: string; className: string }> = {
   rail: { label: 'Bahn', className: 'badge--rail' },
@@ -371,6 +381,9 @@ export default function App() {
   const [showPlannerOptions, setShowPlannerOptions] = useState(false);
   const [expandedTransfers, setExpandedTransfers] = useState<Record<string, boolean>>({});
   const [quickTripsVersion, setQuickTripsVersion] = useState(0);
+  const [routeRatings, setRouteRatings] = useState<Record<string, RouteRatingValue>>(() =>
+    loadRouteRatings()
+  );
   const [legalModalTab, setLegalModalTab] = useState<LegalTab | null>(null);
   const [legalAck, setLegalAck] = useState<boolean>(() => {
     try {
@@ -598,8 +611,12 @@ export default function App() {
       return applyProfileToRoute(enrichedRoute, personalProfile);
     });
 
-    return rankRoutesByBikeShare(adjusted, personalProfile.bikeSharePreference || 'balanced');
-  }, [baseRoutes, osmOverrides, personalProfile]);
+    return rankRoutesByBikeShare(
+      adjusted,
+      personalProfile.bikeSharePreference || 'balanced',
+      (r) => getRouteRatingScoreOffset(routeRatings, r)
+    );
+  }, [baseRoutes, osmOverrides, personalProfile, routeRatings]);
 
   const activeRoute = routes[selectedRouteIndex] || routes[0] || null;
 
@@ -1947,6 +1964,69 @@ export default function App() {
                   {activeRoute.co2TripKg.toFixed(1)} vs. {activeRoute.co2CarKg.toFixed(1)} kg
                 </span>
               </div>
+
+              {/* 1-Tap Route Rating (boosts/demotes corridor locally) & Favorite Shortcut */}
+              {(() => {
+                const currentRating = getRouteRating(routeRatings, activeRoute);
+                const existingFav = quickTrips.find(
+                  (t) => t.from.id === fromEndpoint.id && t.to.id === toEndpoint.id
+                );
+                const isFav = Boolean(existingFav);
+                return (
+                  <div className="route-feedback-bar" role="group" aria-label="Route bewerten oder als Favorit speichern">
+                    <button
+                      id="btn-rate-route-up"
+                      type="button"
+                      className={`route-feedback-btn${currentRating === 'up' ? ' route-feedback-btn--up' : ''}`}
+                      aria-pressed={currentRating === 'up'}
+                      onClick={() =>
+                        setRouteRatings((prev) => toggleRouteRating(prev, activeRoute, 'up'))
+                      }
+                      title="Route künftig höher gewichten"
+                    >
+                      <ThumbsUp size={14} />
+                      <span>{currentRating === 'up' ? 'Hochgewichtet' : 'Gut'}</span>
+                    </button>
+                    <button
+                      id="btn-rate-route-down"
+                      type="button"
+                      className={`route-feedback-btn${currentRating === 'down' ? ' route-feedback-btn--down' : ''}`}
+                      aria-pressed={currentRating === 'down'}
+                      onClick={() =>
+                        setRouteRatings((prev) => toggleRouteRating(prev, activeRoute, 'down'))
+                      }
+                      title="Route künftig weiter unten anzeigen"
+                    >
+                      <ThumbsDown size={14} />
+                      <span>{currentRating === 'down' ? 'Abgewertet' : 'Meiden'}</span>
+                    </button>
+                    <button
+                      id="btn-toggle-favorite-route"
+                      type="button"
+                      className={`route-feedback-btn${isFav ? ' route-feedback-btn--fav' : ''}`}
+                      aria-pressed={isFav}
+                      onClick={() => {
+                        if (existingFav) {
+                          handleSaveQuickTrips(quickTrips.filter((t) => t.id !== existingFav.id));
+                        } else {
+                          const newFav: QuickTrip = {
+                            id: `fav-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                            label: `${fromEndpoint.shortName} → ${toEndpoint.shortName}`,
+                            from: fromEndpoint,
+                            to: toEndpoint,
+                            profile,
+                          };
+                          handleSaveQuickTrips([newFav, ...quickTrips]);
+                        }
+                      }}
+                      title="Verbindung unter Touren / Favoriten speichern"
+                    >
+                      <Star size={14} fill={isFav ? 'currentColor' : 'none'} />
+                      <span>{isFav ? 'Favorit' : 'Speichern'}</span>
+                    </button>
+                  </div>
+                );
+              })()}
 
               {routeProfileAssessment && (
                 <div
