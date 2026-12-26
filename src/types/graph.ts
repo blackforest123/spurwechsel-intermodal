@@ -148,6 +148,15 @@ export interface RouteEndpoint {
   nodeId?: string;
 }
 
+export type ViaSegmentMode = 'auto' | 'transit' | 'bike';
+
+export interface ViaStop {
+  id: string;
+  endpoint: RouteEndpoint;
+  /** Preferred transport mode to reach this via stop from the preceding waypoint */
+  incomingMode: ViaSegmentMode;
+}
+
 export interface NodeComment {
   id: string;
   targetId: string;

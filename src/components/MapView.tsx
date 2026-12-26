@@ -19,6 +19,7 @@ import type {
   KnowledgeNode,
   RouteEndpoint,
   TourSequence,
+  ViaStop,
   WeekendTour,
 } from '../types/graph';
 
@@ -31,10 +32,11 @@ interface MapViewProps {
   selectedSequenceId: string | null;
   fromEndpoint: RouteEndpoint;
   toEndpoint: RouteEndpoint;
+  viaStops?: ViaStop[];
   selectedNodeId: string | null;
   showKnowledgeOverlay: boolean;
   isModalOpen?: boolean;
-  mapPickMode: 'start' | 'end' | null;
+  mapPickMode: 'start' | 'end' | 'via' | null;
   sequencePickLabel: string | null;
   onCancelMapPick: () => void;
   onToggleKnowledgeOverlay: () => void;
@@ -282,6 +284,7 @@ export default function MapView({
   selectedSequenceId,
   fromEndpoint,
   toEndpoint,
+  viaStops = [],
   selectedNodeId,
   showKnowledgeOverlay,
   isModalOpen = false,
@@ -942,6 +945,39 @@ export default function MapView({
       }
     }
 
+    // Render optional Via stops (V1, V2, ...) so user-chosen hubs stand out clearly
+    if (!activeWeekendTour && viaStops.length > 0) {
+      viaStops.forEach((via, viaIdx) => {
+        const ep = via.endpoint;
+        const resolvedNode = nodeById.get(ep.id) || endpointAsVirtualNode(ep);
+        const cCount = commentCountsByTarget[ep.id] || 0;
+        const isSelected = selectedNodeId === ep.id;
+        const el = buildPinButton({
+          text: `V${viaIdx + 1}`,
+          className: `map-pin--via${isSelected ? ' map-pin--selected' : ''}`,
+          ariaLabel: `Zwischenstation ${viaIdx + 1}: ${ep.name}`,
+          commentCount: cCount,
+          onClick: () => onSelectNode(resolvedNode),
+          hoverPin: {
+            id: `via:${via.id}`,
+            badge: `Via ${viaIdx + 1}`,
+            badgeTone: 'accommodation',
+            title: ep.name,
+            subtitle: ep.subtitle,
+            infoLine: nodeInfoLine(resolvedNode),
+            commentCount: cCount,
+            coordinates: ep.coordinates,
+            node: resolvedNode,
+          },
+        });
+        markersRef.current.push(
+          new maplibregl.Marker({ element: el, anchor: 'center' })
+            .setLngLat(ep.coordinates)
+            .addTo(map)
+        );
+      });
+    }
+
     // Always render Start (A) and End (B) on top as crisp color-coded circles
     const endpoints: Array<{ ep: RouteEndpoint; badge: 'A' | 'B'; role: 'start' | 'end' }> = [
       { ep: fromEndpoint, badge: 'A', role: 'start' },
@@ -990,6 +1026,7 @@ export default function MapView({
     selectedSequenceId,
     fromEndpoint,
     toEndpoint,
+    viaStops,
     selectedNodeId,
     showKnowledgeOverlay,
     onSelectNode,
@@ -999,15 +1036,25 @@ export default function MapView({
   ]);
 
   const handleResetView = () => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     mapRef.current?.flyTo({
       center: graph.pilot_region.center,
       zoom: graph.pilot_region.default_zoom,
-      duration: 600,
+      duration: prefersReducedMotion ? 0 : 350,
     });
   };
 
   const activePickText =
-    sequencePickLabel || (mapPickMode === 'start' ? 'Start' : mapPickMode === 'end' ? 'Ziel' : null);
+    sequencePickLabel ||
+    (mapPickMode === 'start'
+      ? 'Start'
+      : mapPickMode === 'end'
+        ? 'Ziel'
+        : mapPickMode === 'via'
+          ? 'Zwischenstation'
+          : null);
 
   return (
     <section

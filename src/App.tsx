@@ -22,6 +22,7 @@ import {
   MoreHorizontal,
   MessageSquarePlus,
   Navigation,
+  Plus,
   RefreshCw,
   Route,
   Search,
@@ -29,6 +30,7 @@ import {
   SlidersHorizontal,
   Tent,
   TrainFront,
+  X,
   Zap,
 } from 'lucide-react';
 import type {
@@ -43,6 +45,8 @@ import type {
   RoutePreference,
   TourSequence,
   TravelProfile,
+  ViaSegmentMode,
+  ViaStop,
   WeekendTour,
 } from './types/graph';
 import {
@@ -114,6 +118,7 @@ import PersonalProfileModal from './components/PersonalProfileModal';
 import LegalModal, { type LegalTab } from './components/LegalModal';
 import IntermodalTimelineBar from './components/IntermodalTimelineBar';
 import QuickTripsModal from './components/QuickTripsModal';
+import ViaStopsModal from './components/ViaStopsModal';
 import ContextFeedbackCard from './components/ContextFeedbackCard';
 import {
   evaluateFeedbackContext,
@@ -309,8 +314,11 @@ export default function App() {
 
   const [comments, setComments] = useState<NodeComment[]>(() => loadComments());
   const [inspectedNode, setInspectedNode] = useState<KnowledgeNode | null>(null);
-  const [mapPickMode, setMapPickMode] = useState<'start' | 'end' | null>(null);
+  const [mapPickMode, setMapPickMode] = useState<'start' | 'end' | 'via' | null>(null);
   const [mapNotice, setMapNotice] = useState<string | null>(null);
+  const [viaStops, setViaStops] = useState<ViaStop[]>([]);
+  const [viaFinalMode, setViaFinalMode] = useState<ViaSegmentMode>('auto');
+  const [showViaModal, setShowViaModal] = useState(false);
 
   const [sidebarTab, setSidebarTab] = useState<'discover' | 'planner' | 'weekends' | 'events'>('planner');
   const [weekendStoreVersion, setWeekendStoreVersion] = useState(0);
@@ -450,7 +458,7 @@ export default function App() {
     setQuickTripsVersion((v) => v + 1);
   }, []);
 
-  // Compute routes (both curated graph & free custom endpoints!)
+  // Compute routes (curated graph, free endpoints, and optional via-stops!)
   useEffect(() => {
     if (!graph || !fromEndpoint || !toEndpoint) return;
     if (fromEndpoint.id === toEndpoint.id) {
@@ -459,7 +467,8 @@ export default function App() {
     }
 
     let cancelled = false;
-    const isFree = fromEndpoint.kind === 'custom' || toEndpoint.kind === 'custom';
+    const isFree =
+      fromEndpoint.kind === 'custom' || toEndpoint.kind === 'custom' || viaStops.length > 0;
     if (isFree) setRoutingLoading(true);
 
     computeFreeIntermodalRoutes(
@@ -470,7 +479,9 @@ export default function App() {
       travelDate,
       profile,
       preference,
-      bikeRoutingProfile
+      bikeRoutingProfile,
+      viaStops,
+      viaFinalMode
     ).then((computed) => {
       if (!cancelled) {
         setBaseRoutes(computed);
@@ -483,7 +494,18 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [graph, fromEndpoint, toEndpoint, departureTime, travelDate, profile, preference, bikeRoutingProfile]);
+  }, [
+    graph,
+    fromEndpoint,
+    toEndpoint,
+    departureTime,
+    travelDate,
+    profile,
+    preference,
+    bikeRoutingProfile,
+    viaStops,
+    viaFinalMode,
+  ]);
 
   // Apply optional manual OSM refinements, personal profile speeds/buffers, AND bike-share ranking
   const routes: ComputedRoute[] = useMemo(() => {
@@ -817,6 +839,7 @@ export default function App() {
     if (!fromEndpoint || !toEndpoint) return;
     setFromEndpoint(toEndpoint);
     setToEndpoint(fromEndpoint);
+    setViaStops((prev) => (prev.length > 1 ? [...prev].reverse() : prev));
   };
 
   const handleAddComment = useCallback((input: NewCommentInput) => {
@@ -925,6 +948,24 @@ export default function App() {
         setToEndpoint(endpoint);
         setMapPickMode(null);
         setMobileView('planner');
+        return;
+      }
+      if (mapPickMode === 'via') {
+        setViaStops((prev) =>
+          prev.some((v) => v.endpoint.id === endpoint.id)
+            ? prev
+            : [
+                ...prev,
+                {
+                  id: `via-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                  endpoint,
+                  incomingMode: 'auto',
+                },
+              ]
+        );
+        setMapPickMode(null);
+        setMobileView('planner');
+        setShowViaModal(true);
         return;
       }
 
@@ -1488,16 +1529,57 @@ export default function App() {
               </button>
 
               <button
+                id="btn-open-via-modal"
+                type="button"
+                className={`planner-pill-btn planner-pill-btn--via${viaStops.length > 0 ? ' planner-pill-btn--active' : ''}`}
+                onClick={() => setShowViaModal(true)}
+                aria-haspopup="dialog"
+                title="Optionale Zwischenstation (Via) hinzufügen oder bearbeiten"
+              >
+                <Plus size={13} />
+                <span>{viaStops.length > 0 ? `Via (${viaStops.length})` : 'Via'}</span>
+              </button>
+
+              <button
                 id="btn-open-quick-trips"
                 type="button"
                 className="planner-pill-btn planner-pill-btn--accent"
                 onClick={() => setShowQuickTripsModal(true)}
                 aria-haspopup="dialog"
+                aria-label={`Schnelltouren öffnen (${quickTrips.length})`}
+                title="Schnelltouren öffnen & bearbeiten"
               >
                 <Bookmark size={13} />
-                <span>Schnelltouren ({quickTrips.length})</span>
+                <span>Touren ({quickTrips.length})</span>
               </button>
             </div>
+
+            {viaStops.length > 0 && (
+              <div className="via-active-strip" role="region" aria-label="Aktive Zwischenstationen">
+                <button
+                  type="button"
+                  className="via-active-main"
+                  onClick={() => setShowViaModal(true)}
+                >
+                  <span className="badge badge--bus">Via</span>
+                  <span className="via-active-names">
+                    {viaStops.map((v) => v.endpoint.shortName || v.endpoint.name).join(' → ')}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="via-active-clear"
+                  onClick={() => {
+                    setViaStops([]);
+                    setViaFinalMode('auto');
+                  }}
+                  aria-label="Alle Zwischenstationen entfernen"
+                  title="Zwischenstationen entfernen"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            )}
 
             {showPlannerOptions && (
               <div className="planner-options-drawer">
@@ -2303,9 +2385,16 @@ export default function App() {
         selectedSequenceId={selectedSequenceId}
         fromEndpoint={fromEndpoint}
         toEndpoint={toEndpoint}
+        viaStops={viaStops}
         selectedNodeId={inspectedNode?.id || null}
         showKnowledgeOverlay={showKnowledgeOverlay}
-        isModalOpen={showProfileModal || showQuickTripsModal || showJourneyMode || legalModalTab !== null}
+        isModalOpen={
+          showProfileModal ||
+          showQuickTripsModal ||
+          showViaModal ||
+          showJourneyMode ||
+          legalModalTab !== null
+        }
         mapPickMode={mapPickMode}
         sequencePickLabel={
           sequencePickTarget
@@ -2413,6 +2502,28 @@ export default function App() {
             setMobileView('planner');
             return;
           }
+          if (mapPickMode === 'via') {
+            const viaEp = nodeToEndpoint(node);
+            setViaStops((prev) =>
+              prev.some((v) => v.endpoint.id === viaEp.id)
+                ? prev
+                : [
+                    ...prev,
+                    {
+                      id: `via-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                      endpoint: viaEp,
+                      incomingMode: 'auto',
+                    },
+                  ]
+            );
+            setMapPickMode(null);
+            setActiveWeekendTourId(null);
+            setSelectedSequenceId(null);
+            setSidebarTab('planner');
+            setMobileView('planner');
+            setShowViaModal(true);
+            return;
+          }
           setInspectedNode(node);
         }}
         onMapClickLocation={handleMapClickLocation}
@@ -2483,12 +2594,38 @@ export default function App() {
               setFromEndpoint(trip.from);
               setToEndpoint(trip.to);
               setProfile(trip.profile);
+              setViaStops([]);
+              setViaFinalMode('auto');
               setActiveWeekendTourId(null);
               setSelectedSequenceId(null);
             }}
             onSaveTrips={handleSaveQuickTrips}
             onResetDefaults={handleResetQuickTrips}
             onClose={() => setShowQuickTripsModal(false)}
+          />
+        </ModalPortal>
+      )}
+
+      {showViaModal && (
+        <ModalPortal onClose={() => setShowViaModal(false)}>
+          <ViaStopsModal
+            fromEndpoint={fromEndpoint}
+            toEndpoint={toEndpoint}
+            viaStops={viaStops}
+            finalMode={viaFinalMode}
+            graphNodes={graph.nodes}
+            customNodes={customDestinationNodes}
+            onApply={(nextVias, nextFinalMode) => {
+              setViaStops(nextVias);
+              setViaFinalMode(nextFinalMode);
+              setActiveWeekendTourId(null);
+              setSelectedSequenceId(null);
+            }}
+            onStartMapPickVia={() => {
+              setMapPickMode('via');
+              setMobileView('map');
+            }}
+            onClose={() => setShowViaModal(false)}
           />
         </ModalPortal>
       )}

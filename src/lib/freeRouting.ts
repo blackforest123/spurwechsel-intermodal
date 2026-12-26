@@ -8,6 +8,8 @@ import type {
   RouteLeg,
   RoutePreference,
   TravelProfile,
+  ViaSegmentMode,
+  ViaStop,
 } from '../types/graph';
 import { findIntermodalRoutes, formatMinutes } from './router';
 
@@ -950,7 +952,7 @@ async function buildLiveRailPlusBikeLastMile(
   };
 }
 
-export async function computeFreeIntermodalRoutes(
+async function computeSinglePairRoutes(
   graph: KnowledgeGraph,
   from: RouteEndpoint,
   to: RouteEndpoint,
@@ -1267,4 +1269,428 @@ export async function computeFreeIntermodalRoutes(
   }
 
   return results;
+}
+
+function isPureActiveRoute(route: ComputedRoute): boolean {
+  return route.legs.every((l) => l.mode === 'bike' || l.mode === 'walk');
+}
+
+function isTransitHeavyRoute(route: ComputedRoute): boolean {
+  return route.railDistanceKm > 0 || route.busDistanceKm > 0;
+}
+
+function pickSegmentCandidate(
+  candidates: ComputedRoute[],
+  desiredMode: ViaSegmentMode,
+  isLastSegment: boolean,
+  prevUsedTransit: boolean,
+  profile: TravelProfile,
+  crowKm: number
+): ComputedRoute | null {
+  if (candidates.length === 0) return null;
+
+  const bikeRoute = candidates.find(isPureActiveRoute) || null;
+  const railPreferred =
+    candidates.find((r) => r.railDistanceKm > 0 && r.busDistanceKm === 0) ||
+    candidates.find((r) => r.railDistanceKm > 0) ||
+    candidates.find(isTransitHeavyRoute) ||
+    null;
+
+  if (desiredMode === 'bike') {
+    return bikeRoute || candidates[0];
+  }
+
+  if (desiredMode === 'transit') {
+    return railPreferred || candidates[0];
+  }
+
+  // Auto mode: intelligent intermodal split!
+  // Example: Freiburg → Achern (rail) → Tonbach (bike)
+  if (!isLastSegment) {
+    if (railPreferred && (crowKm >= 12 || !bikeRoute || railPreferred.totalDurationMin <= bikeRoute.totalDurationMin)) {
+      return railPreferred;
+    }
+    return candidates[0];
+  }
+
+  // Last segment from final via stop to destination:
+  // If user is cycling and arrived at the via hub by train, and destination has no direct bus-free train
+  // (e.g. Achern → Tonbach), prefer the direct OSM bike leg!
+  if (profile === 'bike' && prevUsedTransit && bikeRoute && crowKm <= 65) {
+    const directBusFreeRail = candidates.find(
+      (r) => r.railDistanceKm > 0 && r.busDistanceKm === 0 && r.bikeDistanceKm === 0
+    );
+    if (!directBusFreeRail) {
+      return bikeRoute;
+    }
+  }
+
+  return candidates[0];
+}
+
+function stitchSegmentRoutes(
+  segments: ComputedRoute[],
+  viaEndpoints: RouteEndpoint[],
+  graph: KnowledgeGraph,
+  profile: TravelProfile,
+  idSuffix: string,
+  label: string,
+  subtitle: string
+): ComputedRoute | null {
+  if (segments.length === 0) return null;
+
+  const legs: RouteLeg[] = [];
+  const countries = new Set<CountryCode>();
+  const warnings = new Set<string>();
+  let totalTransferBufferMin = 0;
+
+  segments.forEach((seg, segIdx) => {
+    seg.countries.forEach((c) => countries.add(c));
+    seg.warnings.forEach((w) => warnings.add(w));
+
+    const viaBefore = segIdx > 0 ? viaEndpoints[segIdx - 1] : null;
+    const prevSeg = segIdx > 0 ? segments[segIdx - 1] : null;
+    const prevLastLeg = prevSeg ? prevSeg.legs[prevSeg.legs.length - 1] : null;
+    const firstCurrLeg = seg.legs[0];
+
+    const viaNode = viaBefore?.nodeId
+      ? graph.nodes.find((n) => n.id === viaBefore.nodeId)
+      : viaBefore
+        ? graph.nodes.find((n) => haversineKm(n.coordinates, viaBefore.coordinates) < 0.6)
+        : undefined;
+
+    const needsTransfer =
+      Boolean(viaBefore) &&
+      !(prevLastLeg?.mode === 'bike' && firstCurrLeg?.mode === 'bike') &&
+      !(prevLastLeg?.mode === 'walk' && firstCurrLeg?.mode === 'walk');
+
+    const bufferMin = needsTransfer
+      ? viaNode?.recommended_transfer_min[profile] ?? 8
+      : 0;
+    totalTransferBufferMin += bufferMin;
+
+    seg.legs.forEach((leg, legIdx) => {
+      if (legIdx === 0 && viaBefore && needsTransfer) {
+        legs.push({
+          ...leg,
+          edgeId: `via-${segIdx}-${leg.edgeId}`,
+          transferBefore: {
+            hubId: viaNode?.id || viaBefore.id,
+            hubName: viaNode?.name || viaBefore.name,
+            bufferMin,
+            elevatorStatus: viaNode?.elevator_status || 'operational',
+            elevatorNotes:
+              viaNode?.elevator_notes ||
+              `Gewählte Zwischenstation ${viaBefore.name} – lokale Bahnsteig- und Aufzughinweise beachten.`,
+            bikeRating: viaNode?.bike_transfer_rating ?? 4.0,
+          },
+        });
+      } else {
+        legs.push({
+          ...leg,
+          edgeId: `via-${segIdx}-${leg.edgeId}`,
+        });
+      }
+    });
+  });
+
+  if (legs.length === 0) return null;
+
+  const totalDistanceKm = Number(legs.reduce((s, l) => s + l.distanceKm, 0).toFixed(1));
+  const bikeDistanceKm = Number(
+    legs.filter((l) => l.mode === 'bike').reduce((s, l) => s + l.distanceKm, 0).toFixed(1)
+  );
+  const railDistanceKm = Number(
+    legs
+      .filter((l) => l.mode === 'rail' || l.mode === 'sbahn')
+      .reduce((s, l) => s + l.distanceKm, 0)
+      .toFixed(1)
+  );
+  const busDistanceKm = Number(
+    legs.filter((l) => l.mode === 'bus').reduce((s, l) => s + l.distanceKm, 0).toFixed(1)
+  );
+  const walkDistanceKm = Number(
+    legs.filter((l) => l.mode === 'walk').reduce((s, l) => s + l.distanceKm, 0).toFixed(1)
+  );
+  const totalElevationGainM = legs.reduce((s, l) => s + l.elevationGainM, 0);
+  const totalDurationMin = Math.max(
+    5,
+    segments.reduce((s, seg) => s + seg.totalDurationMin, 0) + totalTransferBufferMin
+  );
+  const transferCount = legs.filter((l) => Boolean(l.transferBefore)).length;
+  const co2CarKg = Number(((totalDistanceKm * 165) / 1000).toFixed(2));
+  const co2TripKg = Number(((railDistanceKm * 28 + busDistanceKm * 75) / 1000).toFixed(2));
+  const co2SavedKg = Number(Math.max(0, co2CarKg - co2TripKg).toFixed(2));
+
+  return {
+    id: `via-route-${idSuffix}`,
+    label,
+    subtitle,
+    legs,
+    totalDurationMin,
+    totalDistanceKm,
+    totalElevationGainM,
+    transferCount,
+    bikeDistanceKm,
+    railDistanceKm,
+    busDistanceKm,
+    walkDistanceKm,
+    departTime: legs[0].departTime,
+    arriveTime: legs[legs.length - 1].arriveTime,
+    co2TripKg,
+    co2CarKg,
+    co2SavedKg,
+    crossBorder: countries.size > 1,
+    countries: Array.from(countries),
+    bikeFriendlyScore:
+      busDistanceKm > 0 && profile === 'bike'
+        ? 'eingeschränkt'
+        : bikeDistanceKm > 0 || railDistanceKm > 0
+          ? 'hoch'
+          : 'mittel',
+    warnings: Array.from(warnings),
+    isFreeRoute: true,
+  };
+}
+
+async function computeRoutesWithVias(
+  graph: KnowledgeGraph,
+  from: RouteEndpoint,
+  to: RouteEndpoint,
+  viaStops: ViaStop[],
+  finalSegmentMode: ViaSegmentMode,
+  departureTime: string,
+  travelDate: string,
+  profile: TravelProfile,
+  preference: RoutePreference,
+  bikeSurfaceProfile: BikeSurfaceProfile
+): Promise<ComputedRoute[]> {
+  const waypoints = [from, ...viaStops.map((v) => v.endpoint), to];
+  const segmentModes: ViaSegmentMode[] = [
+    ...viaStops.map((v) => v.incomingMode),
+    finalSegmentMode,
+  ];
+  const viaEndpoints = viaStops.map((v) => v.endpoint);
+  const viaNames = viaEndpoints.map((v) => v.shortName || v.name).join(' · ');
+  const hasExplicitMode = segmentModes.some((m) => m !== 'auto');
+
+  const chosenPrimary: ComputedRoute[] = [];
+  const allSegmentCandidates: ComputedRoute[][] = [];
+  let cursorTime = departureTime;
+  let prevUsedTransit = false;
+
+  for (let i = 0; i < waypoints.length - 1; i += 1) {
+    const segFrom = waypoints[i];
+    const segTo = waypoints[i + 1];
+    const desiredMode = segmentModes[i];
+    const isLast = i === waypoints.length - 2;
+    const crowKm = haversineKm(segFrom.coordinates, segTo.coordinates);
+
+    let candidates: ComputedRoute[];
+    if (desiredMode === 'bike') {
+      const activeMode: 'bike' | 'walk' = profile === 'walk' ? 'walk' : 'bike';
+      const seg = await fetchBikeOrWalkSegment(
+        segFrom.coordinates,
+        segTo.coordinates,
+        activeMode,
+        bikeSurfaceProfile
+      );
+      const startM = parseMinutes(cursorTime);
+      const arrTime = formatMinutes(startM + seg.durationMin);
+      const co2CarKg = Number(((seg.distanceKm * 165) / 1000).toFixed(2));
+      const countries = Array.from(new Set([segFrom.country, segTo.country])) as CountryCode[];
+      candidates = [
+        {
+          id: `via-seg-bike-${i}-${segFrom.id}-${segTo.id}`,
+          label: activeMode === 'bike' ? 'Per Rad (OSM)' : 'Zu Fuß',
+          subtitle: `${segFrom.shortName} → ${segTo.shortName}`,
+          legs: [
+            {
+              edgeId: `via-bike-${i}-${segFrom.id}-${segTo.id}`,
+              fromNodeId: segFrom.id,
+              toNodeId: segTo.id,
+              fromLabelOverride: segFrom.name,
+              toLabelOverride: segTo.name,
+              mode: activeMode,
+              lineName:
+                activeMode === 'bike'
+                  ? `Rad-Etappe ${segFrom.shortName} → ${segTo.shortName}`
+                  : `Fußweg ${segFrom.shortName} → ${segTo.shortName}`,
+              operator: seg.osmEnriched ? 'OpenStreetMap (BRouter)' : 'Direkte Schätzung',
+              durationMin: seg.durationMin,
+              distanceKm: seg.distanceKm,
+              elevationGainM: seg.elevationGainM,
+              departTime: cursorTime,
+              arriveTime: arrTime,
+              bikeCarriage: {
+                allowed: true,
+                rating: 'excellent',
+                cost: '0 € · selbst gefahren',
+                notes: `Gewählte Rad-Etappe von ${segFrom.name} bis ${segTo.name}.`,
+              },
+              accessibility: 'Öffentliche Rad- und Wirtschaftswege.',
+              bookingProvider: 'none',
+              geometry: seg.coordinates,
+              osmEnriched: seg.osmEnriched,
+            },
+          ],
+          totalDurationMin: seg.durationMin,
+          totalDistanceKm: seg.distanceKm,
+          totalElevationGainM: seg.elevationGainM,
+          transferCount: 0,
+          bikeDistanceKm: activeMode === 'bike' ? seg.distanceKm : 0,
+          railDistanceKm: 0,
+          busDistanceKm: 0,
+          walkDistanceKm: activeMode === 'walk' ? seg.distanceKm : 0,
+          departTime: cursorTime,
+          arriveTime: arrTime,
+          co2TripKg: 0,
+          co2CarKg,
+          co2SavedKg: co2CarKg,
+          crossBorder: countries.length > 1,
+          countries,
+          bikeFriendlyScore: 'hoch',
+          warnings: [],
+          isFreeRoute: true,
+        },
+      ];
+    } else {
+      candidates = await computeSinglePairRoutes(
+        graph,
+        segFrom,
+        segTo,
+        cursorTime,
+        travelDate,
+        profile,
+        preference,
+        bikeSurfaceProfile
+      );
+    }
+
+    allSegmentCandidates.push(candidates);
+    const picked = pickSegmentCandidate(
+      candidates,
+      desiredMode,
+      isLast,
+      prevUsedTransit,
+      profile,
+      crowKm
+    );
+    if (!picked) return [];
+
+    chosenPrimary.push(picked);
+    prevUsedTransit = isTransitHeavyRoute(picked);
+
+    if (!isLast) {
+      const viaEp = viaEndpoints[i];
+      const viaNode = viaEp.nodeId ? graph.nodes.find((n) => n.id === viaEp.nodeId) : undefined;
+      const bufferMin = viaNode?.recommended_transfer_min[profile] ?? 8;
+      cursorTime = formatMinutes(parseMinutes(picked.arriveTime) + bufferMin);
+    }
+  }
+
+  const results: ComputedRoute[] = [];
+
+  const primaryHasRail = chosenPrimary.some((s) => s.railDistanceKm > 0);
+  const primaryHasBike = chosenPrimary.some((s) => s.bikeDistanceKm > 0);
+  const primaryModeSummary =
+    primaryHasRail && primaryHasBike
+      ? 'Bahn + Rad'
+      : primaryHasRail
+        ? 'Bahn / ÖV'
+        : 'Per Rad';
+
+  const primaryRoute = stitchSegmentRoutes(
+    chosenPrimary,
+    viaEndpoints,
+    graph,
+    profile,
+    `primary-${viaStops.map((v) => v.endpoint.id).join('-')}`,
+    `${hasExplicitMode ? 'Deine Wahl' : 'Empfohlen'} · ${primaryModeSummary} via ${viaNames}`,
+    `Route über Zwischenstation ${viaNames} (${waypoints.map((w) => w.shortName || w.name).join(' → ')})`
+  );
+  if (primaryRoute) results.push(primaryRoute);
+
+  // Alternative 2: If last segment was auto-bike, also offer Transit alternative on last segment (zero extra API calls)
+  const lastIdx = chosenPrimary.length - 1;
+  if (segmentModes[lastIdx] === 'auto' && isPureActiveRoute(chosenPrimary[lastIdx])) {
+    const lastTransitAlt = allSegmentCandidates[lastIdx]?.find(isTransitHeavyRoute) || null;
+    if (lastTransitAlt) {
+      const altSegments = [...chosenPrimary.slice(0, lastIdx), lastTransitAlt];
+      const transitAltRoute = stitchSegmentRoutes(
+        altSegments,
+        viaEndpoints,
+        graph,
+        profile,
+        `transit-${viaStops.map((v) => v.endpoint.id).join('-')}`,
+        `ÖV-Alternative · via ${viaNames}`,
+        `ÖV-Weiterfahrt ab ${viaEndpoints[viaEndpoints.length - 1].shortName} bis ${to.shortName}`
+      );
+      if (transitAltRoute) results.push(transitAltRoute);
+    }
+  }
+
+  // Alternative 3: Pure Bike route through all via stops (if already fetched or <= 160 km total)
+  const allBikeCandidates = allSegmentCandidates.map((cands) => cands.find(isPureActiveRoute) || null);
+  const primaryIsAlreadyPureBike = chosenPrimary.every(isPureActiveRoute);
+  if (!primaryIsAlreadyPureBike && allBikeCandidates.every(Boolean)) {
+    const bikeOnlyRoute = stitchSegmentRoutes(
+      allBikeCandidates as ComputedRoute[],
+      viaEndpoints,
+      graph,
+      profile,
+      `bike-${viaStops.map((v) => v.endpoint.id).join('-')}`,
+      `Aktiv · Direkt per Rad via ${viaNames}`,
+      `Komplette Radstrecke über ${viaNames}`
+    );
+    if (bikeOnlyRoute && bikeOnlyRoute.totalDistanceKm <= 180) {
+      results.push(bikeOnlyRoute);
+    }
+  }
+
+  return results;
+}
+
+export async function computeFreeIntermodalRoutes(
+  graph: KnowledgeGraph,
+  from: RouteEndpoint,
+  to: RouteEndpoint,
+  departureTime: string,
+  travelDate: string,
+  profile: TravelProfile,
+  preference: RoutePreference,
+  bikeSurfaceProfile: BikeSurfaceProfile = 'trekking',
+  viaStops: ViaStop[] = [],
+  finalSegmentMode: ViaSegmentMode = 'auto'
+): Promise<ComputedRoute[]> {
+  if (from.id === to.id) return [];
+
+  const validVias = viaStops.filter(
+    (v) => v.endpoint.id !== from.id && v.endpoint.id !== to.id
+  );
+  if (validVias.length > 0) {
+    return computeRoutesWithVias(
+      graph,
+      from,
+      to,
+      validVias,
+      finalSegmentMode,
+      departureTime,
+      travelDate,
+      profile,
+      preference,
+      bikeSurfaceProfile
+    );
+  }
+
+  return computeSinglePairRoutes(
+    graph,
+    from,
+    to,
+    departureTime,
+    travelDate,
+    profile,
+    preference,
+    bikeSurfaceProfile
+  );
 }
