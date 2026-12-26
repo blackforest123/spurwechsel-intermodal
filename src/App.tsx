@@ -68,10 +68,12 @@ import {
 import {
   applyProfileToRoute,
   ASSIST_SPECS,
+  BIKE_SHARE_SPECS,
   evaluateRouteForProfile,
   getTotalSystemMassKg,
   getUsableBatteryWh,
   loadPersonalProfile,
+  rankRoutesByBikeShare,
   savePersonalProfile,
   VEHICLE_SPECS,
 } from './lib/personalProfile';
@@ -380,9 +382,9 @@ export default function App() {
     };
   }, [graph, fromEndpoint, toEndpoint, departureTime, travelDate, profile, preference]);
 
-  // Apply optional manual OSM refinements AND personal profile riding speeds / transfer buffers
+  // Apply optional manual OSM refinements, personal profile speeds/buffers, AND bike-share ranking
   const routes: ComputedRoute[] = useMemo(() => {
-    return baseRoutes.map((route) => {
+    const adjusted = baseRoutes.map((route) => {
       let updated = false;
       const nextLegs = route.legs.map((leg) => {
         const key = `${leg.edgeId}:${leg.fromNodeId}->${leg.toNodeId}`;
@@ -418,6 +420,8 @@ export default function App() {
 
       return applyProfileToRoute(enrichedRoute, personalProfile);
     });
+
+    return rankRoutesByBikeShare(adjusted, personalProfile.bikeSharePreference || 'balanced');
   }, [baseRoutes, osmOverrides, personalProfile]);
 
   const activeRoute = routes[selectedRouteIndex] || routes[0] || null;
@@ -926,10 +930,10 @@ export default function App() {
             <span className="profile-strip-text">
               <strong>{VEHICLE_SPECS[personalProfile.vehicleType].shortLabel}</strong>
               {' · '}
-              {personalProfile.humanPowerW} W
+              {BIKE_SHARE_SPECS[personalProfile.bikeSharePreference || 'balanced'].shortLabel}
               {personalProfile.isElectric
                 ? ` · ${getUsableBatteryWh(personalProfile)} Wh (${ASSIST_SPECS[personalProfile.assistMode].label})`
-                : ` · ${getTotalSystemMassKg(personalProfile)} kg`}
+                : ` · ${personalProfile.humanPowerW} W`}
             </span>
           </span>
           <span className="profile-strip-action">Profil ändern</span>

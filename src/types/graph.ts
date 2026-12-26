@@ -283,11 +283,13 @@ export type VehicleType =
 
 export type FitnessLevel = 'locker' | 'moderat' | 'ballern';
 export type AssistLevel = 'eco' | 'tour' | 'sport' | 'sport_plus' | 'boost';
+export type BikeSharePreference = 'last_mile' | 'balanced' | 'high';
 
 export interface PersonalProfile {
   vehicleType: VehicleType;
   isElectric: boolean;
   fitnessLevel: FitnessLevel;
+  bikeSharePreference: BikeSharePreference;
   humanPowerW: number;
   riderWeightKg: number;
   bikeWeightKg: number;

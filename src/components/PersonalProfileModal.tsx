@@ -1,8 +1,16 @@
 import { BatteryCharging, Bike, Check, Gauge, ShieldAlert, TrainFront, X, Zap } from 'lucide-react';
-import type { AssistLevel, FitnessLevel, PersonalProfile, VehicleType } from '../types/graph';
+import type {
+  AssistLevel,
+  BikeSharePreference,
+  FitnessLevel,
+  PersonalProfile,
+  VehicleType,
+} from '../types/graph';
 import {
   ASSIST_ORDER,
   ASSIST_SPECS,
+  BIKE_SHARE_ORDER,
+  BIKE_SHARE_SPECS,
   calculateChargeTimeMinutes,
   FITNESS_SPECS,
   getTotalSystemMassKg,
@@ -68,7 +76,7 @@ export default function PersonalProfileModal({
               Persönliches Mobilitätsprofil
             </h2>
             <p style={{ margin: '2px 0 0', fontSize: '0.77rem', color: 'var(--ink-secondary)' }}>
-              Steuert Bahn- &amp; Aufzugs-Hinweise, realistische Rad-Fahrzeiten sowie Akku- &amp; Ladestopp-Prognosen.
+              Steuert Bahn- &amp; Aufzugs-Hinweise, bevorzugten Fahrradanteil, realistische Fahrzeiten sowie Akku- &amp; Ladestopp-Prognosen.
             </p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Schließen">
@@ -139,11 +147,36 @@ export default function PersonalProfileModal({
             </div>
           </section>
 
-          {/* 2. Fitness & System Weight */}
+          {/* 2. Fitness, Desired Bike Share & System Weight */}
           <section className="profile-section">
             <div className="profile-section-title">
               <Gauge size={15} color="var(--pine-700)" />
-              <span>2. Persönliche Fitness &amp; Gewicht</span>
+              <span>2. Gewünschter Fahrradanteil, Fitness &amp; Gewicht</span>
+            </div>
+
+            <div>
+              <div className="field-label" style={{ marginBottom: 5 }}>
+                Gewünschter Fahrradanteil bei Bahn+Rad-Routen
+              </div>
+              <div className="segmented-control" role="group" aria-label="Gewünschter Fahrradanteil">
+                {BIKE_SHARE_ORDER.map((pref: BikeSharePreference) => {
+                  const spec = BIKE_SHARE_SPECS[pref];
+                  const active = (profile.bikeSharePreference || 'balanced') === pref;
+                  return (
+                    <button
+                      key={pref}
+                      type="button"
+                      className={`segment-btn${active ? ' segment-btn--active' : ''}`}
+                      onClick={() => update({ bikeSharePreference: pref })}
+                    >
+                      {spec.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--ink-secondary)', marginTop: 4 }}>
+                {BIKE_SHARE_SPECS[profile.bikeSharePreference || 'balanced'].desc}
+              </div>
             </div>
 
             <div className="segmented-control" role="group" aria-label="Fitness-Stufe">

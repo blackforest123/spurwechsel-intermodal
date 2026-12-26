@@ -1,5 +1,6 @@
 import type {
   AssistLevel,
+  BikeSharePreference,
   ComputedRoute,
   FitnessLevel,
   KnowledgeNode,
@@ -132,6 +133,32 @@ export const FITNESS_SPECS: Record<
   ballern: { id: 'ballern', label: 'Sportlich', watts: 230, desc: 'Kräftig & zügig (~230 W)' },
 };
 
+export const BIKE_SHARE_SPECS: Record<
+  BikeSharePreference,
+  { id: BikeSharePreference; label: string; shortLabel: string; desc: string }
+> = {
+  last_mile: {
+    id: 'last_mile',
+    label: 'Nur letzte Meile',
+    shortLabel: 'Letzte Meile',
+    desc: 'Möglichst weit per Bahn + kurze Rad-Anfahrt (~1–15 km)',
+  },
+  balanced: {
+    id: 'balanced',
+    label: 'Ausgewogen',
+    shortLabel: 'Ausgewogen',
+    desc: 'Balancierter Mix aus Bahn und mittlerer Radetappe (~10–35 km)',
+  },
+  high: {
+    id: 'high',
+    label: 'Hoch (Rad-Erlebnis)',
+    shortLabel: 'Hoher Radanteil',
+    desc: 'Bahn als Zubringer + bewusst lange, sportliche Radetappen (30–75+ km)',
+  },
+};
+
+export const BIKE_SHARE_ORDER: BikeSharePreference[] = ['last_mile', 'balanced', 'high'];
+
 export const ASSIST_SPECS: Record<
   AssistLevel,
   { id: AssistLevel; label: string; factor: number; maxMechW: number; shortDesc: string }
@@ -176,6 +203,7 @@ export const QUICK_PROFILE_PRESETS: Array<{
     patch: {
       vehicleType: 'folding_handluggage',
       isElectric: false,
+      bikeSharePreference: 'last_mile',
       bikeWeightKg: 12,
       luggageWeightKg: 5,
     },
@@ -200,6 +228,7 @@ export const QUICK_PROFILE_PRESETS: Array<{
     patch: {
       vehicleType: 'long_bike_199',
       isElectric: false,
+      bikeSharePreference: 'high',
       bikeWeightKg: 11,
       luggageWeightKg: 8,
     },
@@ -221,6 +250,7 @@ export function getDefaultPersonalProfile(): PersonalProfile {
     vehicleType: 'standard_bike',
     isElectric: false,
     fitnessLevel: 'moderat',
+    bikeSharePreference: 'balanced',
     humanPowerW: 145,
     riderWeightKg: 78,
     bikeWeightKg: 14,
@@ -658,6 +688,64 @@ export function applyProfileToRoute(
     arriveTime: updatedLegs[updatedLegs.length - 1]?.arriveTime || route.arriveTime,
     totalDurationMin,
   };
+}
+
+/**
+ * Ranks computed intermodal routes according to the user's preferred bike share:
+ * - 'last_mile': shortest bike leg + rail (e.g. train to Baiersbronn + 4 km bike) first
+ * - 'balanced':  optimal mix of reasonable duration + moderate bike share (10-35 km)
+ * - 'high':      intermodal Bahn+Rad with substantial cycling stretch (e.g. 30-75 km) first, then direct bike
+ */
+export function rankRoutesByBikeShare(
+  routes: ComputedRoute[],
+  pref: BikeSharePreference = 'balanced'
+): ComputedRoute[] {
+  if (routes.length <= 1) return routes;
+
+  const scoreRoute = (r: ComputedRoute): number => {
+    const hasRail = r.railDistanceKm > 0;
+    const hasBus = r.busDistanceKm > 0;
+    const bikeKm = r.bikeDistanceKm;
+    const isDirectBikeOnly = !hasRail && !hasBus && bikeKm > 0;
+
+    if (pref === 'last_mile') {
+      if (isDirectBikeOnly) return 1000 + bikeKm * 5;
+      if (hasRail && !hasBus && bikeKm > 0 && bikeKm <= 16) return 10 + bikeKm * 2 + r.totalDurationMin * 0.1;
+      if (hasRail && bikeKm === 0 && !hasBus) return 20 + r.totalDurationMin * 0.1;
+      if (hasRail && !hasBus) return 60 + bikeKm * 3 + r.totalDurationMin * 0.1;
+      // Live ÖPNV with bus
+      return 120 + r.totalDurationMin * 0.2;
+    }
+
+    if (pref === 'high') {
+      // Intermodal Bahn + strong bike stretch (20-85 km) is the dream tour!
+      if (hasRail && bikeKm >= 20) {
+        const sweetSpotPenalty = Math.abs(bikeKm - 50) * 0.4;
+        return 10 + sweetSpotPenalty + (hasBus ? 40 : 0);
+      }
+      if (isDirectBikeOnly && bikeKm <= 120) {
+        return 35 + Math.abs(bikeKm - 65) * 0.3;
+      }
+      if (hasRail && bikeKm > 0) {
+        return 60 - bikeKm * 0.5 + (hasBus ? 25 : 0);
+      }
+      return 200 + r.totalDurationMin * 0.2;
+    }
+
+    // 'balanced': favor rail + moderate bike (4..35 km), penalize bus & huge detours slightly
+    if (hasRail && !hasBus && bikeKm > 0 && bikeKm <= 35) {
+      return 10 + r.totalDurationMin * 0.15 + Math.abs(bikeKm - 18) * 0.4;
+    }
+    if (hasRail && !hasBus && bikeKm > 35) {
+      return 45 + r.totalDurationMin * 0.15 + (bikeKm - 35) * 0.7;
+    }
+    if (hasRail && bikeKm === 0) {
+      return 55 + r.totalDurationMin * 0.15 + (hasBus ? 25 : 0);
+    }
+    return 140 + r.totalDurationMin * 0.2;
+  };
+
+  return [...routes].sort((a, b) => scoreRoute(a) - scoreRoute(b));
 }
 
 export interface RouteProfileAssessment {
