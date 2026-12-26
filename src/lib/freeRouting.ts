@@ -407,6 +407,7 @@ interface OsmBikeSegment {
   elevationGainM: number;
   durationMin: number;
   osmEnriched: boolean;
+  walkTail?: import('./osmBikeRouting').AlpineWalkTailSplit;
 }
 
 async function fetchBikeOrWalkSegment(
@@ -447,6 +448,7 @@ async function fetchBikeOrWalkSegment(
       elevationGainM: resolved.elevationGainM,
       durationMin: resolved.durationMin,
       osmEnriched: true,
+      walkTail: resolved.walkTail,
     };
   } catch {
     return fallback;
@@ -582,7 +584,9 @@ async function fetchDirectTransitousRoute(
   to: RouteEndpoint,
   travelDate: string,
   departureTime: string,
-  profile: TravelProfile
+  profile: TravelProfile,
+  accessMode: 'bike_and_walk' | 'walk_only' = 'walk_only',
+  bikeSurfaceProfile: BikeSurfaceProfile = 'trekking'
 ): Promise<ComputedRoute | null> {
   try {
     const [, m] = travelDate.split('-').map(Number);
@@ -603,8 +607,19 @@ async function fetchDirectTransitousRoute(
       'transitModes',
       'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,HIGHSPEED_RAIL,SUBWAY,METRO,TRAM,BUS,COACH'
     );
+    if (accessMode === 'bike_and_walk') {
+      url.searchParams.set('preTransitModes', 'WALK,BIKE');
+      url.searchParams.set('postTransitModes', 'WALK,BIKE');
+      url.searchParams.set('maxPreTransitTime', '2400');
+      url.searchParams.set('maxPostTransitTime', '5400');
+    } else {
+      url.searchParams.set('preTransitModes', 'WALK');
+      url.searchParams.set('postTransitModes', 'WALK');
+      url.searchParams.set('maxPreTransitTime', '1800');
+      url.searchParams.set('maxPostTransitTime', '5400');
+    }
 
-    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(10000) });
+    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(11000) });
     if (!res.ok) return null;
     const data = await res.json();
     const itin = Array.isArray(data?.itineraries)
@@ -625,28 +640,35 @@ async function fetchDirectTransitousRoute(
     const legs: RouteLeg[] = [];
     const countriesSet = new Set<CountryCode>([from.country, to.country]);
     let railKm = 0;
+    let bikeKm = 0;
     let busKm = 0;
     let walkKm = 0;
+    let totalElevationGainM = 0;
     let hasBus = false;
     let hasFlix = false;
+    let hasBikeLeg = false;
+    let hasAlpineWalkTail = false;
+    let bikeExitStationName = '';
 
     for (let i = 0; i < itin.legs.length; i++) {
       const raw = itin.legs[i];
       const rawMode = String(raw.mode || 'WALK').toUpperCase();
-      // Skip tiny 0-minute internal transfer walks on the timeline
+      // Skip tiny internal station transfer walks on the timeline
       const durMin = Math.max(1, Math.round((Number(raw.duration) || 60) / 60));
-      if (rawMode === 'WALK' && durMin <= 2 && i > 0 && i < itin.legs.length - 1) {
+      if (rawMode === 'WALK' && durMin <= 5 && i > 0 && i < itin.legs.length - 1) {
         continue;
       }
 
       const mode: RouteLeg['mode'] =
-        rawMode === 'BUS' || rawMode === 'COACH'
-          ? 'bus'
-          : rawMode === 'METRO' || rawMode === 'SUBWAY' || rawMode === 'TRAM'
-            ? 'sbahn'
-            : rawMode === 'WALK'
-              ? 'walk'
-              : 'rail';
+        rawMode === 'BIKE' || rawMode === 'BICYCLE'
+          ? 'bike'
+          : rawMode === 'BUS' || rawMode === 'COACH'
+            ? 'bus'
+            : rawMode === 'METRO' || rawMode === 'SUBWAY' || rawMode === 'TRAM'
+              ? 'sbahn'
+              : rawMode === 'WALK'
+                ? 'walk'
+                : 'rail';
 
       const fromCoord: [number, number] = [Number(raw.from?.lon), Number(raw.from?.lat)];
       const toCoord: [number, number] = [Number(raw.to?.lon), Number(raw.to?.lat)];
@@ -673,6 +695,153 @@ async function fetchDirectTransitousRoute(
       }
       distKm = Number(Math.max(0.2, distKm).toFixed(1));
 
+      const fromName =
+        raw.from?.name === 'START' ? from.name : String(raw.from?.name || from.shortName);
+      const toName = raw.to?.name === 'END' ? to.name : String(raw.to?.name || to.shortName);
+
+      const prevLeg = legs.length > 0 ? legs[legs.length - 1] : null;
+      const prevWasTransit = Boolean(
+        prevLeg && (prevLeg.mode === 'rail' || prevLeg.mode === 'sbahn' || prevLeg.mode === 'bus')
+      );
+
+      // Enrich Transitous BIKE leg with BRouter elevation & automatic alpine Bike -> Walk split!
+      if (mode === 'bike') {
+        hasBikeLeg = true;
+        const isLastLeg = i === itin.legs.length - 1;
+        if (prevWasTransit && !bikeExitStationName) {
+          bikeExitStationName = fromName;
+        }
+        const enriched =
+          Number.isFinite(fromCoord[0]) && Number.isFinite(toCoord[0])
+            ? await fetchBikeOrWalkSegment(fromCoord, toCoord, 'bike', bikeSurfaceProfile)
+            : null;
+        const depTime = berlinFmt.format(new Date(raw.startTime));
+        const depMin = parseMinutes(depTime);
+        const transferBefore = prevWasTransit
+          ? {
+              hubId: prevLeg!.toNodeId,
+              hubName: fromName,
+              bufferMin: 7,
+              elevatorStatus: 'operational' as const,
+              elevatorNotes: `Ausstieg in ${fromName} & Weiterfahrt per Rad – lokale Aufzug- und Bahnsteighinweise prüfen.`,
+              bikeRating: 4.2,
+            }
+          : undefined;
+
+        if (isLastLeg && enriched?.walkTail) {
+          hasAlpineWalkTail = true;
+          const wt = enriched.walkTail;
+          const bikeStartMin = depMin + (transferBefore ? 7 : 0);
+          const bikeEndMin = bikeStartMin + wt.bikeDurationMin;
+          const walkStartMin = bikeEndMin + 3;
+          const walkEndMin = walkStartMin + wt.walkDurationMin;
+
+          bikeKm += wt.bikeDistanceKm;
+          walkKm += wt.walkDistanceKm;
+          totalElevationGainM += wt.bikeElevationGainM + wt.walkElevationGainM;
+
+          legs.push({
+            edgeId: `live-${i}-bike-main`,
+            fromNodeId: i === 0 ? from.id : `live-stop-${i}`,
+            toNodeId: `live-bikedepot-${i}`,
+            fromLabelOverride: fromName,
+            toLabelOverride: `Radabstellpunkt vor ${to.shortName}`,
+            mode: 'bike',
+            lineName: `Rad-Etappe ab ${fromName}`,
+            operator: 'OpenStreetMap (BRouter)',
+            durationMin: wt.bikeDurationMin,
+            distanceKm: wt.bikeDistanceKm,
+            elevationGainM: wt.bikeElevationGainM,
+            departTime: formatMinutes(bikeStartMin),
+            arriveTime: formatMinutes(bikeEndMin),
+            bikeCarriage: {
+              allowed: true,
+              rating: 'excellent',
+              cost: '0 € · fahrbarer Abschnitt',
+              notes: `Fahrt per Rad ab ${fromName} bis zum Ende des gut fahrbaren Weges; danach steiler Schlussabschnitt zu Fuß.`,
+            },
+            accessibility: 'Rad- und Bergwege bis zum Abstellpunkt.',
+            bookingProvider: 'none',
+            geometry: wt.bikeCoordinates,
+            osmEnriched: true,
+            transferBefore,
+          });
+
+          legs.push({
+            edgeId: `live-${i}-alpine-walk`,
+            fromNodeId: `live-bikedepot-${i}`,
+            toNodeId: to.id,
+            fromLabelOverride: `Radabstellpunkt vor ${to.shortName}`,
+            toLabelOverride: toName,
+            mode: 'walk',
+            lineName: `Zu Fuß zum Ziel (${wt.walkDistanceKm} km)`,
+            operator: 'Alpiner Schlussabschnitt (OSM)',
+            durationMin: wt.walkDurationMin,
+            distanceKm: wt.walkDistanceKm,
+            elevationGainM: wt.walkElevationGainM,
+            departTime: formatMinutes(walkStartMin),
+            arriveTime: formatMinutes(walkEndMin),
+            bikeCarriage: {
+              allowed: true,
+              rating: 'good',
+              cost: 'Rad abstellen · weiter zu Fuß',
+              notes: `Steiler oder unbefestigter Schlussabschnitt (↗ ${wt.walkElevationGainM} hm) – Rad sicher abstellen und zu Fuß weiter.`,
+            },
+            accessibility: 'Berg-/Fußweg (nicht barrierefrei).',
+            bookingProvider: 'none',
+            geometry: wt.walkCoordinates,
+            osmEnriched: true,
+            transferBefore: {
+              hubId: `live-bikedepot-${i}`,
+              hubName: `Radabstellpunkt vor ${to.shortName}`,
+              bufferMin: 3,
+              elevatorStatus: 'step_free',
+              elevatorNotes: 'Fahrrad hier sicher anschließen und die letzten steilen Meter zu Fuß gehen.',
+              bikeRating: 4.0,
+            },
+          });
+          continue;
+        }
+
+        const bikeDist = enriched?.osmEnriched ? enriched.distanceKm : distKm;
+        const bikeGain = enriched?.osmEnriched ? enriched.elevationGainM : 0;
+        const bikeDur = enriched?.osmEnriched ? enriched.durationMin : durMin;
+        const bikeGeom = enriched?.osmEnriched ? enriched.coordinates : geom;
+        const bikeStartMin = depMin + (transferBefore ? 7 : 0);
+        const bikeEndMin = bikeStartMin + bikeDur;
+
+        bikeKm += bikeDist;
+        totalElevationGainM += bikeGain;
+
+        legs.push({
+          edgeId: `live-${i}-BIKE`,
+          fromNodeId: i === 0 ? from.id : `live-stop-${i}`,
+          toNodeId: isLastLeg ? to.id : `live-stop-${i + 1}`,
+          fromLabelOverride: fromName,
+          toLabelOverride: toName,
+          mode: 'bike',
+          lineName: isLastLeg ? `Letzte Meile per Rad ab ${fromName}` : `Anfahrt per Rad bis ${toName}`,
+          operator: enriched?.osmEnriched ? 'OpenStreetMap (BRouter)' : 'Live Intermodal (Transitous)',
+          durationMin: bikeDur,
+          distanceKm: bikeDist,
+          elevationGainM: bikeGain,
+          departTime: formatMinutes(bikeStartMin),
+          arriveTime: formatMinutes(bikeEndMin),
+          bikeCarriage: {
+            allowed: true,
+            rating: 'excellent',
+            cost: '0 € · selbst gefahren',
+            notes: `Direkte Rad-Etappe ${fromName} → ${toName}.`,
+          },
+          accessibility: 'Öffentliche Rad- und Wirtschaftswege.',
+          bookingProvider: 'none',
+          geometry: bikeGeom,
+          osmEnriched: Boolean(enriched?.osmEnriched),
+          transferBefore,
+        });
+        continue;
+      }
+
       if (mode === 'rail' || mode === 'sbahn') railKm += distKm;
       if (mode === 'bus') {
         busKm += distKm;
@@ -686,19 +855,16 @@ async function fetchDirectTransitousRoute(
       const isFlixLeg = rawMode === 'COACH' || agencyLower.includes('flix');
       if (isFlixLeg) hasFlix = true;
 
-      const fromName =
-        raw.from?.name === 'START' ? from.name : String(raw.from?.name || from.shortName);
-      const toName = raw.to?.name === 'END' ? to.name : String(raw.to?.name || to.shortName);
-
       const isNoBikeHsr =
         shortNameUpper.includes('OUIGO') ||
         shortNameUpper.includes('FRECCIAROSSA') ||
         shortNameUpper.includes('FRECCIARGENTO') ||
         shortNameUpper.includes('ITALO');
       const isLongDistanceRail =
-        /\b(TGV|ICE|EC|IC|RJX|RJ|RAILJET)\b/.test(shortNameUpper) ||
+        /\b(TGV|ICE|ECE|EC|IC|RJX|RJ|RAILJET)\b/.test(shortNameUpper) ||
         shortNameUpper.startsWith('TGV') ||
         shortNameUpper.startsWith('ICE') ||
+        shortNameUpper.startsWith('ECE') ||
         shortNameUpper.startsWith('RJX') ||
         shortNameUpper.startsWith('EC') ||
         shortNameUpper.startsWith('IC') ||
@@ -725,7 +891,7 @@ async function fetchDirectTransitousRoute(
                 allowed: true,
                 rating: 'excellent',
                 cost: 'Frei begehbar',
-                notes: 'Zugangsweg zur Haltestelle.',
+                notes: 'Zugangs- oder Schlussweg zu Fuß.',
               }
             : isNoBikeHsr
               ? {
@@ -750,6 +916,7 @@ async function fetchDirectTransitousRoute(
                     notes: 'Live-ÖV-Verbindung aus europäischen Open-Data-Fahrplänen (Transitous).',
                   };
 
+      const prevWasBike = prevLeg?.mode === 'bike';
       legs.push({
         edgeId: `live-${i}-${rawMode}`,
         fromNodeId: i === 0 ? from.id : `live-stop-${i}`,
@@ -776,13 +943,29 @@ async function fetchDirectTransitousRoute(
         bookingProvider: inferBookingProvider(agencyStr, fromCountry, mode),
         geometry: geom,
         liveTransit: true,
+        transferBefore: prevWasBike
+          ? {
+              hubId: `live-stop-${i}`,
+              hubName: fromName,
+              bufferMin: 8,
+              elevatorStatus: 'operational',
+              elevatorNotes: `Umstieg vom Rad auf ${raw.routeShortName || 'Bahn/ÖV'} in ${fromName}.`,
+              bikeRating: 4.1,
+            }
+          : undefined,
       });
     }
 
     if (legs.length === 0) return null;
 
-    const totalDistanceKm = Number((railKm + busKm + walkKm).toFixed(1));
-    const totalDurationMin = Math.max(1, Math.round((Number(itin.duration) || 0) / 60));
+    const totalDistanceKm = Number((railKm + bikeKm + busKm + walkKm).toFixed(1));
+    const startMin = parseMinutes(legs[0].departTime);
+    const endMin = parseMinutes(legs[legs.length - 1].arriveTime);
+    const computedSpanMin = (endMin - startMin + 1440) % 1440;
+    const totalDurationMin = Math.max(
+      5,
+      computedSpanMin > 0 ? computedSpanMin : Math.round((Number(itin.duration) || 0) / 60)
+    );
     const co2CarKg = Number(((totalDistanceKm * 165) / 1000).toFixed(2));
     const co2TripKg = Number(((railKm * 28 + busKm * 75) / 1000).toFixed(2));
     const co2SavedKg = Number(Math.max(0, co2CarKg - co2TripKg).toFixed(2));
@@ -800,16 +983,30 @@ async function fetchDirectTransitousRoute(
       );
     }
 
+    const shortExit = bikeExitStationName ? bikeExitStationName.split(',')[0].split(' ')[0] : '';
+    const routeLabel =
+      hasBikeLeg && hasAlpineWalkTail && railKm > 0
+        ? `Empfohlen · Bahn + Rad + Fuß ab ${shortExit || 'Zielbahnhof'}`
+        : hasBikeLeg && railKm > 0
+          ? `Empfohlen · Live-Bahn + Rad ab ${shortExit || 'Zielbahnhof'}`
+          : 'Live-ÖV · Tür zu Tür (DE · CH · FR · AT · IT)';
+    const routeSubtitle =
+      hasBikeLeg && hasAlpineWalkTail
+        ? `Echte Bahnverbindung bis ${bikeExitStationName}, weiter per Rad bis zum Abstellpunkt, dann zu Fuß zum Ziel`
+        : hasBikeLeg && railKm > 0
+          ? `Echte Bahnverbindung bis ${bikeExitStationName || 'Bahnhof'}, dann ${bikeKm.toFixed(1)} km per Rad`
+          : 'Direkt berechnete Echtzeit-Verbindung aus offenen europäischen Fahrplandaten';
+
     return {
-      id: `live-free-${from.id}-${to.id}`,
-      label: 'Live-ÖV · Tür zu Tür (DE · CH · FR · AT · IT)',
-      subtitle: 'Direkt berechnete Echtzeit-Verbindung aus offenen europäischen Fahrplandaten',
+      id: `live-free-${accessMode}-${from.id}-${to.id}`,
+      label: routeLabel,
+      subtitle: routeSubtitle,
       legs,
       totalDurationMin,
       totalDistanceKm,
-      totalElevationGainM: 0,
+      totalElevationGainM,
       transferCount: Math.max(0, legs.filter((l) => l.mode !== 'walk').length - 1),
-      bikeDistanceKm: 0,
+      bikeDistanceKm: Number(bikeKm.toFixed(1)),
       railDistanceKm: Number(railKm.toFixed(1)),
       busDistanceKm: Number(busKm.toFixed(1)),
       walkDistanceKm: Number(walkKm.toFixed(1)),
@@ -820,7 +1017,12 @@ async function fetchDirectTransitousRoute(
       co2SavedKg,
       crossBorder: countries.length > 1,
       countries,
-      bikeFriendlyScore: hasBus && profile === 'bike' ? 'eingeschränkt' : 'mittel',
+      bikeFriendlyScore:
+        hasBus && profile === 'bike'
+          ? 'eingeschränkt'
+          : hasBikeLeg && railKm > 0
+            ? 'hoch'
+            : 'mittel',
       warnings,
       isFreeRoute: true,
     };
@@ -991,29 +1193,69 @@ async function computeSinglePairRoutes(
 
   const shouldBuildHubBridge = Boolean(entry && exit);
 
-  // Run resilient OSM segments + Direct Bike + Live Door-to-Door Transit in parallel!
-  const [firstMileSeg, lastMileSeg, directBikeSeg, liveTransitRoute] = await Promise.all([
-    shouldBuildHubBridge && entry && entry.node.id !== from.id
-      ? fetchBikeOrWalkSegment(from.coordinates, entry.node.coordinates, activeMode, bikeSurfaceProfile)
-      : Promise.resolve(null),
-    shouldBuildHubBridge && exit && exit.node.id !== to.id
-      ? fetchBikeOrWalkSegment(exit.node.coordinates, to.coordinates, activeMode, bikeSurfaceProfile)
-      : Promise.resolve(null),
-    directCrowKm <= 160
-      ? fetchBikeOrWalkSegment(from.coordinates, to.coordinates, activeMode, bikeSurfaceProfile)
-      : Promise.resolve(null),
-    fetchDirectTransitousRoute(from, to, travelDate, departureTime, profile),
-  ]);
+  // Run resilient OSM segments + Direct Bike + Live Intermodal (Rail+Bike+Walk) + Live ÖV (Walk-only) in parallel!
+  const [firstMileSeg, lastMileSeg, directBikeSeg, liveIntermodalRoute, liveTransitWalkRoute] =
+    await Promise.all([
+      shouldBuildHubBridge && entry && entry.node.id !== from.id
+        ? fetchBikeOrWalkSegment(from.coordinates, entry.node.coordinates, activeMode, bikeSurfaceProfile)
+        : Promise.resolve(null),
+      shouldBuildHubBridge && exit && exit.node.id !== to.id
+        ? fetchBikeOrWalkSegment(exit.node.coordinates, to.coordinates, activeMode, bikeSurfaceProfile)
+        : Promise.resolve(null),
+      directCrowKm <= 160
+        ? fetchBikeOrWalkSegment(from.coordinates, to.coordinates, activeMode, bikeSurfaceProfile)
+        : Promise.resolve(null),
+      profile !== 'walk'
+        ? fetchDirectTransitousRoute(
+            from,
+            to,
+            travelDate,
+            departureTime,
+            profile,
+            'bike_and_walk',
+            bikeSurfaceProfile
+          )
+        : Promise.resolve(null),
+      fetchDirectTransitousRoute(
+        from,
+        to,
+        travelDate,
+        departureTime,
+        profile,
+        'walk_only',
+        bikeSurfaceProfile
+      ),
+    ]);
 
-  const liveRailBikeRoute = await buildLiveRailPlusBikeLastMile(
-    liveTransitRoute,
-    to,
-    profile,
-    bikeSurfaceProfile
-  );
+  // If walk-only live transit had a trailing bus (and native intermodal didn't already give us Rail+Bike), build Rail+Bike last mile
+  const liveTransitBase = liveTransitWalkRoute || liveIntermodalRoute;
+  const liveRailBikeRoute =
+    liveIntermodalRoute && liveIntermodalRoute.bikeDistanceKm > 0
+      ? liveIntermodalRoute
+      : await buildLiveRailPlusBikeLastMile(liveTransitBase, to, profile, bikeSurfaceProfile);
+
+  // Mountain-barrier & extreme detour guard for static hubBridgeRoute:
+  // Prevents straight-line hub matches across mountain walls (e.g. Brig -> Grimselpass -> Grindelwald = 115 km vs 34 km crow-flies!)
+  const isAbsurdHubDetour = (
+    seg: OsmBikeSegment | null,
+    fromCoords: [number, number],
+    toCoords: [number, number]
+  ): boolean => {
+    if (!seg) return false;
+    const crowKm = haversineKm(fromCoords, toCoords);
+    if (seg.distanceKm > 75) return true;
+    if (seg.elevationGainM > 1800) return true;
+    if (crowKm >= 4 && seg.distanceKm > crowKm * 2.1) return true;
+    return false;
+  };
+
+  const hubDetourBlocked =
+    Boolean(entry && isAbsurdHubDetour(firstMileSeg, from.coordinates, entry.node.coordinates)) ||
+    Boolean(exit && isAbsurdHubDetour(lastMileSeg, exit.node.coordinates, to.coordinates));
+
   let hubBridgeRoute: ComputedRoute | null = null;
 
-  if (shouldBuildHubBridge && entry && exit) {
+  if (shouldBuildHubBridge && entry && exit && !hubDetourBlocked) {
     let cursorMin = startMin;
     const legs: RouteLeg[] = [];
     const warnings: string[] = [];
@@ -1189,10 +1431,20 @@ async function computeSinglePairRoutes(
     }
   }
 
+  // Drop hubBridgeRoute if native live Rail+Bike already reaches destination dramatically closer & faster
+  if (
+    hubBridgeRoute &&
+    liveRailBikeRoute &&
+    liveRailBikeRoute.bikeDistanceKm + 25 < hubBridgeRoute.bikeDistanceKm &&
+    liveRailBikeRoute.totalDurationMin + 45 < hubBridgeRoute.totalDurationMin
+  ) {
+    hubBridgeRoute = null;
+  }
+
   const hubBikeKm = hubBridgeRoute?.bikeDistanceKm ?? Infinity;
   const liveRailBikeKm = liveRailBikeRoute?.bikeDistanceKm ?? Infinity;
 
-  if (liveRailBikeRoute && liveRailBikeKm + 8 < hubBikeKm) {
+  if (liveRailBikeRoute && liveRailBikeKm + 6 < hubBikeKm) {
     results.push(liveRailBikeRoute);
     if (hubBridgeRoute) results.push(hubBridgeRoute);
   } else {
@@ -1200,9 +1452,18 @@ async function computeSinglePairRoutes(
     if (liveRailBikeRoute) results.push(liveRailBikeRoute);
   }
 
-  // 2. Live Door-to-Door ÖV option (DE / CH / FR / AT / IT)
-  if (liveTransitRoute) {
-    results.push(liveTransitRoute);
+  // 2. Live Door-to-Door ÖV option (DE / CH / FR / AT / IT) — avoid duplicate if identical to liveRailBikeRoute
+  if (
+    liveTransitWalkRoute &&
+    (!liveRailBikeRoute || liveTransitWalkRoute.id !== liveRailBikeRoute.id)
+  ) {
+    results.push(liveTransitWalkRoute);
+  } else if (
+    !liveTransitWalkRoute &&
+    liveIntermodalRoute &&
+    (!liveRailBikeRoute || liveIntermodalRoute.id !== liveRailBikeRoute.id)
+  ) {
+    results.push(liveIntermodalRoute);
   }
 
   // 3. Direct OSM Bike / Walk route

@@ -21,12 +21,119 @@ export function mapBikeProfileToBrouter(profile: BikeSurfaceProfile = 'trekking'
   return BIKE_ROUTING_PROFILES[profile]?.brouter || 'trekking';
 }
 
+export interface AlpineWalkTailSplit {
+  bikeCoordinates: [number, number][];
+  bikeDistanceKm: number;
+  bikeElevationGainM: number;
+  bikeDurationMin: number;
+  walkCoordinates: [number, number][];
+  walkDistanceKm: number;
+  walkElevationGainM: number;
+  walkDurationMin: number;
+}
+
 export interface OsmRouteSegmentResult {
   coordinates: [number, number][];
   distanceKm: number;
   elevationGainM: number;
   durationMin: number;
   provider: 'brouter' | 'osrm-openmeteo';
+  /** Present when the final approach is too steep (>=15% sustained) or off-road for cycling */
+  walkTail?: AlpineWalkTailSplit;
+}
+
+function approxDistKm(a: [number, number], b: [number, number]): number {
+  const dLat = (b[1] - a[1]) * 111.32;
+  const dLng = (b[0] - a[0]) * 111.32 * Math.cos(((a[1] + b[1]) * Math.PI) / 360);
+  return Math.hypot(dLat, dLng);
+}
+
+function detectAlpineWalkTail(
+  rawCoords: number[][],
+  target: [number, number],
+  totalDistKm: number,
+  totalGainM: number,
+  totalDurMin: number
+): AlpineWalkTailSplit | undefined {
+  if (rawCoords.length < 6 || totalDistKm < 0.8) return undefined;
+
+  const lastPt: [number, number] = [Number(rawCoords[rawCoords.length - 1][0]), Number(rawCoords[rawCoords.length - 1][1])];
+  const offRoadGapKm = approxDistKm(lastPt, target);
+
+  // Scan backwards from the end to find a sustained steep alpine climb (>= 15% average grade)
+  let splitIdx = rawCoords.length - 1;
+  let steepDistKm = 0;
+  let steepGainM = 0;
+  let windowDistKm = 0;
+  let windowGainM = 0;
+
+  for (let i = rawCoords.length - 1; i >= 1; i -= 1) {
+    const p1 = rawCoords[i - 1];
+    const p2 = rawCoords[i];
+    const segKm = approxDistKm([Number(p1[0]), Number(p1[1])], [Number(p2[0]), Number(p2[1])]);
+    const e1 = Number(p1[2]);
+    const e2 = Number(p2[2]);
+    const segGain = Number.isFinite(e1) && Number.isFinite(e2) ? e2 - e1 : 0;
+
+    windowDistKm += segKm;
+    windowGainM += segGain;
+
+    if (windowDistKm >= 0.25) {
+      const grade = windowGainM / (windowDistKm * 1000);
+      if (grade >= 0.15) {
+        splitIdx = i - 1;
+        steepDistKm += windowDistKm;
+        steepGainM += Math.max(0, windowGainM);
+        windowDistKm = 0;
+        windowGainM = 0;
+      } else {
+        break;
+      }
+    }
+  }
+
+  const hasSteepTail = steepDistKm >= 0.35 && splitIdx >= 2 && splitIdx < rawCoords.length - 2;
+  const hasOffRoadTail = offRoadGapKm >= 0.18;
+
+  if (!hasSteepTail && !hasOffRoadTail) return undefined;
+
+  const cutIdx = hasSteepTail ? splitIdx : rawCoords.length - 1;
+  const bikeRaw = rawCoords.slice(0, cutIdx + 1);
+  if (bikeRaw.length < 2) return undefined;
+
+  const bikeCoordinates: [number, number][] = bikeRaw.map((pt) => [Number(pt[0]), Number(pt[1])]);
+  const walkRaw = rawCoords.slice(cutIdx);
+  const walkCoordinates: [number, number][] = walkRaw.map((pt) => [Number(pt[0]), Number(pt[1])]);
+  if (hasOffRoadTail) {
+    walkCoordinates.push(target);
+  }
+
+  const walkDistanceKm = Number(
+    Math.max(0.2, (hasSteepTail ? steepDistKm : 0) + (hasOffRoadTail ? offRoadGapKm * 1.25 : 0)).toFixed(1)
+  );
+  const bikeDistanceKm = Number(Math.max(0.3, totalDistKm - (hasSteepTail ? steepDistKm : 0)).toFixed(1));
+  const walkElevationGainM = Math.max(0, Math.round(steepGainM));
+  const bikeElevationGainM = Math.max(0, totalGainM - walkElevationGainM);
+
+  // Alpine hiking speed (~3.8 km/h + 1 min per 8m climb)
+  const walkDurationMin = Math.max(
+    4,
+    Math.round((walkDistanceKm / 3.8) * 60 + walkElevationGainM / 8)
+  );
+  const proportionalBikeMin = Math.round(totalDurMin * (bikeDistanceKm / Math.max(0.5, totalDistKm)));
+  const realisticClimbMin = Math.round((bikeDistanceKm / 13.5) * 60 + bikeElevationGainM / 11);
+  const bikeDurationMin = Math.max(4, Math.min(proportionalBikeMin, realisticClimbMin));
+
+  return {
+    bikeCoordinates,
+    bikeDistanceKm,
+    bikeElevationGainM,
+    bikeDurationMin,
+    walkCoordinates,
+    walkDistanceKm,
+    walkElevationGainM,
+    walkDurationMin,
+  };
 }
 
 function sampleIndices(length: number, maxPoints: number): number[] {
@@ -103,12 +210,18 @@ async function queryBrouter(
     totalSec > 0 ? Math.round(totalSec / 60) : Math.round((distanceKm / 16) * 60)
   );
 
+  const walkTail =
+    brouterProfile !== 'shortest'
+      ? detectAlpineWalkTail(rawCoords, to, distanceKm, elevationGainM, durationMin)
+      : undefined;
+
   return {
     coordinates,
     distanceKm,
     elevationGainM,
     durationMin,
     provider: 'brouter',
+    walkTail,
   };
 }
 

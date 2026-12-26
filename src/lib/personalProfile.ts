@@ -702,47 +702,55 @@ export function rankRoutesByBikeShare(
 ): ComputedRoute[] {
   if (routes.length <= 1) return routes;
 
+  const fastestMin = Math.min(...routes.map((r) => Math.max(10, r.totalDurationMin)));
+
   const scoreRoute = (r: ComputedRoute): number => {
     const hasRail = r.railDistanceKm > 0;
     const hasBus = r.busDistanceKm > 0;
     const bikeKm = r.bikeDistanceKm;
     const isDirectBikeOnly = !hasRail && !hasBus && bikeKm > 0;
+    // Penalize extreme alpine/detour routes (e.g. >1.9x duration or >1600 hm climb)
+    const extremeDetourPenalty =
+      (r.totalDurationMin > fastestMin * 1.9 ? (r.totalDurationMin - fastestMin * 1.9) * 0.6 : 0) +
+      (r.totalElevationGainM > 1600 ? (r.totalElevationGainM - 1600) * 0.12 : 0);
 
     if (pref === 'last_mile') {
       if (isDirectBikeOnly) return 1000 + bikeKm * 5;
-      if (hasRail && !hasBus && bikeKm > 0 && bikeKm <= 16) return 10 + bikeKm * 2 + r.totalDurationMin * 0.1;
-      if (hasRail && bikeKm === 0 && !hasBus) return 20 + r.totalDurationMin * 0.1;
-      if (hasRail && !hasBus) return 60 + bikeKm * 3 + r.totalDurationMin * 0.1;
-      // Live ÖPNV with bus
-      return 120 + r.totalDurationMin * 0.2;
+      if (hasRail && !hasBus && bikeKm > 0 && bikeKm <= 16)
+        return 10 + bikeKm * 2 + r.totalDurationMin * 0.1 + extremeDetourPenalty;
+      if (hasRail && bikeKm === 0 && !hasBus)
+        return 20 + r.totalDurationMin * 0.1 + extremeDetourPenalty;
+      if (hasRail && !hasBus)
+        return 60 + bikeKm * 3 + r.totalDurationMin * 0.1 + extremeDetourPenalty;
+      return 120 + r.totalDurationMin * 0.2 + extremeDetourPenalty;
     }
 
     if (pref === 'high') {
-      // Intermodal Bahn + strong bike stretch (20-85 km) is the dream tour!
-      if (hasRail && bikeKm >= 20) {
+      // Intermodal Bahn + strong bike stretch (20-80 km), without extreme mountain detours
+      if (hasRail && bikeKm >= 20 && bikeKm <= 85) {
         const sweetSpotPenalty = Math.abs(bikeKm - 50) * 0.4;
-        return 10 + sweetSpotPenalty + (hasBus ? 40 : 0);
+        return 10 + sweetSpotPenalty + (hasBus ? 40 : 0) + extremeDetourPenalty;
       }
       if (isDirectBikeOnly && bikeKm <= 120) {
-        return 35 + Math.abs(bikeKm - 65) * 0.3;
+        return 35 + Math.abs(bikeKm - 65) * 0.3 + extremeDetourPenalty;
       }
       if (hasRail && bikeKm > 0) {
-        return 60 - bikeKm * 0.5 + (hasBus ? 25 : 0);
+        return 60 - Math.min(bikeKm, 40) * 0.5 + (hasBus ? 25 : 0) + extremeDetourPenalty;
       }
-      return 200 + r.totalDurationMin * 0.2;
+      return 200 + r.totalDurationMin * 0.2 + extremeDetourPenalty;
     }
 
-    // 'balanced': favor rail + moderate bike (4..35 km), penalize bus & huge detours slightly
+    // 'balanced': favor rail + moderate bike (2..35 km), penalize bus & huge detours
     if (hasRail && !hasBus && bikeKm > 0 && bikeKm <= 35) {
-      return 10 + r.totalDurationMin * 0.15 + Math.abs(bikeKm - 18) * 0.4;
+      return 10 + r.totalDurationMin * 0.15 + Math.abs(bikeKm - 15) * 0.35 + extremeDetourPenalty;
     }
     if (hasRail && !hasBus && bikeKm > 35) {
-      return 45 + r.totalDurationMin * 0.15 + (bikeKm - 35) * 0.7;
+      return 55 + r.totalDurationMin * 0.15 + (bikeKm - 35) * 0.9 + extremeDetourPenalty;
     }
     if (hasRail && bikeKm === 0) {
-      return 55 + r.totalDurationMin * 0.15 + (hasBus ? 25 : 0);
+      return 50 + r.totalDurationMin * 0.15 + (hasBus ? 25 : 0) + extremeDetourPenalty;
     }
-    return 140 + r.totalDurationMin * 0.2;
+    return 140 + r.totalDurationMin * 0.2 + extremeDetourPenalty;
   };
 
   return [...routes].sort((a, b) => scoreRoute(a) - scoreRoute(b));
