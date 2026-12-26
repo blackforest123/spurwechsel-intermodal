@@ -1,4 +1,5 @@
 import type {
+  CountryCode,
   ComputedRoute,
   KnowledgeEdge,
   KnowledgeGraph,
@@ -386,7 +387,7 @@ function hydrateRoute(
     co2CarKg,
     co2SavedKg,
     crossBorder: countries.size > 1,
-    countries: Array.from(countries) as Array<'DE' | 'FR' | 'CH'>,
+    countries: Array.from(countries) as Array<CountryCode>,
     bikeFriendlyScore,
     warnings: Array.from(new Set(warnings)),
   };

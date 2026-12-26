@@ -39,8 +39,10 @@ export default function GraphDataDrawer({ graph, comments, onClose }: GraphDataD
       role="dialog"
       aria-modal="true"
       aria-label="Wissensgraph Datenstruktur"
+      onClick={onClose}
+      onWheel={(e) => e.stopPropagation()}
     >
-      <div className="modal-card modal-card--wide">
+      <div className="modal-card modal-card--wide" onClick={(e) => e.stopPropagation()}>
         <div className="inspector-header">
           <div>
             <span className="badge badge--rail">Wissensgraph · Schema v{graph.schema_version}</span>
@@ -54,7 +56,7 @@ export default function GraphDataDrawer({ graph, comments, onClose }: GraphDataD
         <div className="stats-strip">
           <div className="stat-tile">
             <div className="stat-value">{coreHubs.length}</div>
-            <div className="stat-label">Hubs (DE / FR / CH)</div>
+            <div className="stat-label">Hubs (DE / CH / FR / AT / IT)</div>
           </div>
           <div className="stat-tile">
             <div className="stat-value">{regionsAndPois.length}</div>

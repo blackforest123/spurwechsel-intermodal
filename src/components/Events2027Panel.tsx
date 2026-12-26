@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Calendar, ExternalLink, MapPin, MessageSquare, Route } from 'lucide-react';
-import type { KnowledgeNode } from '../types/graph';
+import type { CountryCode, KnowledgeNode } from '../types/graph';
 
 interface Events2027PanelProps {
   events: KnowledgeNode[];
@@ -15,7 +15,7 @@ export default function Events2027Panel({
   onInspectEvent,
   onPlanArrivalToEvent,
 }: Events2027PanelProps) {
-  const [countryFilter, setCountryFilter] = useState<'ALL' | 'DE' | 'FR' | 'CH'>('ALL');
+  const [countryFilter, setCountryFilter] = useState<'ALL' | CountryCode>('ALL');
 
   const sortedEvents = useMemo(() => {
     return [...events]
@@ -37,9 +37,11 @@ export default function Events2027Panel({
         {(
           [
             { id: 'ALL', label: `Alle (${events.length})` },
-            { id: 'DE', label: 'Schwarzwald / DE' },
-            { id: 'FR', label: 'Elsass / Vogesen' },
+            { id: 'DE', label: 'Deutschland' },
+            { id: 'FR', label: 'Frankreich' },
             { id: 'CH', label: 'Schweiz' },
+            { id: 'AT', label: 'Österreich' },
+            { id: 'IT', label: 'Norditalien' },
           ] as const
         ).map((tab) => (
           <button

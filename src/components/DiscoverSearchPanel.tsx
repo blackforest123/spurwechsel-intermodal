@@ -26,7 +26,7 @@ interface DiscoverSearchPanelProps {
   onFocusItemOnMap: (item: DiscoverItem) => void;
 }
 
-const QUICK_TERMS = ['Gravel', 'Hütte', 'Camping', 'Vogesen', 'Jura', 'Schwarzwald', 'Gîte'];
+const QUICK_TERMS = ['Gravel', 'Hütte', 'Camping', 'Alpen', 'Südtirol', 'Tirol', 'Vogesen', 'Schwarzwald', 'Gîte'];
 
 const CATEGORY_META: Record<
   DiscoverItem['category'],
@@ -122,10 +122,12 @@ export default function DiscoverSearchPanel({
           <div className="presets-bar" role="group" aria-label="Land filtern">
             {(
               [
-                { id: 'ALL', label: 'DE/FR/CH' },
+                { id: 'ALL', label: 'Alle' },
                 { id: 'DE', label: 'DE' },
                 { id: 'FR', label: 'FR' },
                 { id: 'CH', label: 'CH' },
+                { id: 'AT', label: 'AT' },
+                { id: 'IT', label: 'IT' },
               ] as const
             ).map((ct) => (
               <button

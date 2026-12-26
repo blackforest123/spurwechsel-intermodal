@@ -31,6 +31,7 @@ interface HubInspectorProps {
   onSetEnd: (node: KnowledgeNode) => void;
   onAddComment: (input: NewCommentInput) => void;
   onDeleteComment: (commentId: string) => void;
+  onOpenLegalRules?: () => void;
 }
 
 const ELEVATOR_LABELS: Record<ElevatorStatus, { label: string; badgeClass: string }> = {
@@ -71,6 +72,7 @@ export default function HubInspector({
   onSetEnd,
   onAddComment,
   onDeleteComment,
+  onOpenLegalRules,
 }: HubInspectorProps) {
   const [composerOpen, setComposerOpen] = useState(node.type === 'custom_destination');
   const [category, setCategory] = useState<CommentCategory>(
@@ -357,7 +359,22 @@ export default function HubInspector({
             </div>
             <span style={{ fontSize: '0.68rem', color: 'var(--ink-muted)' }}>
               Lokal im Browser gespeichert (als JSON exportierbar · gemeinsamer Cloud-Sync folgt in
-              Sprint 2).
+              Sprint 2). Bitte sachlich bleiben &amp; keine Daten Dritter posten
+              {onOpenLegalRules ? (
+                <>
+                  {' · '}
+                  <button
+                    type="button"
+                    className="legal-footer-link"
+                    style={{ textDecoration: 'underline', fontSize: '0.68rem' }}
+                    onClick={onOpenLegalRules}
+                  >
+                    Nutzungsregeln
+                  </button>
+                </>
+              ) : (
+                '.'
+              )}
             </span>
           </form>
         )}

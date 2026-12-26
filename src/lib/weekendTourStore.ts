@@ -1,4 +1,5 @@
 import type {
+  CountryCode,
   BikeSurfaceProfile,
   SequenceKind,
   TourSequence,
@@ -308,10 +309,10 @@ export function createNewCustomWeekendTour(input: {
   bikeType: string;
   startStationName: string;
   startCoords: [number, number];
-  startCountry: 'DE' | 'FR' | 'CH';
+  startCountry: CountryCode;
   endStationName: string;
   endCoords: [number, number];
-  endCountry: 'DE' | 'FR' | 'CH';
+  endCountry: CountryCode;
 }): WeekendTour {
   const id = `wknd-custom-${Date.now().toString(36)}`;
   const mid1: [number, number] = [
@@ -326,13 +327,13 @@ export function createNewCustomWeekendTour(input: {
   const startShort = input.startStationName.split('(')[0].trim().slice(0, 22) || 'Start';
   const endShort = input.endStationName.split('(')[0].trim().slice(0, 22) || 'Ziel';
   const countries = Array.from(
-    new Set<'DE' | 'FR' | 'CH'>(['DE', input.startCountry, input.endCountry])
+    new Set<CountryCode>(['DE', input.startCountry, input.endCountry])
   );
 
   const tour: WeekendTour = {
     id,
     title: input.title.trim() || 'Eigene Wochenendtour',
-    region: input.region.trim() || 'Freiburg · Schwarzwald · Elsass · Schweiz',
+    region: input.region.trim() || 'Alpen & Oberrhein (DE/CH/FR/AT/IT)',
     countries,
     bike_type: input.bikeType.trim() || 'Gravel / Bikepacking',
     difficulty: input.difficulty,

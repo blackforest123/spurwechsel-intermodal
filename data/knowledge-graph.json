@@ -1,21 +1,21 @@
 {
-  "schema_version": "1.4.0",
+  "schema_version": "1.5.0",
   "pilot_region": {
-    "id": "suedbaden-schwarzwald-vogesen-ch",
-    "name": "Südbaden · Schwarzwald · Vogesen · Nordschweiz",
+    "id": "alpen-oberrhein-europa",
+    "name": "Alpen & Oberrhein · DE · CH · FR · AT · Nord-IT",
     "center": [
-      7.78,
-      47.92
+      8.45,
+      47.35
     ],
-    "default_zoom": 8.6,
+    "default_zoom": 6.6,
     "bounds": [
       [
-        7,
-        47.3
+        -5.5,
+        42.2
       ],
       [
-        8.65,
-        48.55
+        17.5,
+        51.5
       ]
     ]
   },
@@ -1602,6 +1602,848 @@
         "linked_accommodations": [],
         "linked_events": []
       }
+    },
+    {
+      "id": "konstanz",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Konstanz",
+      "short_name": "Konstanz",
+      "region_label": "Bodensee",
+      "country": "DE",
+      "coordinates": [
+        9.1773,
+        47.6588
+      ],
+      "elevation_m": 400,
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "bike",
+        "walk"
+      ],
+      "platforms": 3,
+      "accessibility_notes": "Kompakter Grenzbahnhof direkt am Bodensee-Hafen mit SBB/Thurbo-Anschluss.",
+      "elevator_status": "operational",
+      "elevator_notes": "Aufzüge zu Gleis 1–3; für breite Cargo-Räder oft leichter über die Unterführung Süd.",
+      "bike_transfer_rating": 4.3,
+      "recommended_transfer_min": {
+        "walk": 4,
+        "bike": 8,
+        "accessible": 9
+      },
+      "bike_infrastructure": [
+        "Radstation am Bahnhof",
+        "Direktanschluss Bodensee-Radweg",
+        "Fähren & Hafenanleger 2 Min."
+      ],
+      "community_notes": [
+        "Ideal für Umstieg von DB (Seehas/RE) auf SBB IR75 nach Zürich oder Fähre Meersburg."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      },
+      "db_ibnr": "8003400",
+      "db_name": "Konstanz",
+      "sbb_id": "8014586"
+    },
+    {
+      "id": "strasbourg",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Strasbourg-Ville",
+      "short_name": "Strasbourg",
+      "region_label": "Elsass · Grand Est",
+      "country": "FR",
+      "coordinates": [
+        7.7351,
+        48.5851
+      ],
+      "elevation_m": 142,
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "tram",
+        "bike",
+        "walk"
+      ],
+      "platforms": 13,
+      "accessibility_notes": "Großer Knotenpunkt im Elsass mit Glasdach, Aufzügen zu allen Bahnsteigen und Tram-Tunnel.",
+      "elevator_status": "operational",
+      "elevator_notes": "Fahrstühle mit beladenem Reiserad teils schmal – 10 Min. Umstiegspuffer einplanen.",
+      "bike_transfer_rating": 4.1,
+      "recommended_transfer_min": {
+        "walk": 7,
+        "bike": 12,
+        "accessible": 13
+      },
+      "bike_infrastructure": [
+        "Großes Fahrradparkhaus (Parking Vélos)",
+        "Direktanschluss EuroVelo 15 & Canal du Rhône au Rhin",
+        "TER200 & Ortenau-S-Bahn"
+      ],
+      "community_notes": [
+        "TGV Richtung Lyon/Paris: Fahrradplatz vorab buchen; TER Fluo meist ohne Reservierung."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      },
+      "db_ibnr": "8700023",
+      "db_name": "Strasbourg-Ville",
+      "sbb_id": "8721202"
+    },
+    {
+      "id": "lyon-part-dieu",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Lyon Part-Dieu",
+      "short_name": "Lyon Part-Dieu",
+      "region_label": "Auvergne-Rhône-Alpes",
+      "country": "FR",
+      "coordinates": [
+        4.86,
+        45.7606
+      ],
+      "elevation_m": 173,
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "tram",
+        "bike",
+        "walk"
+      ],
+      "platforms": 12,
+      "accessibility_notes": "Hauptknoten für Ost-/Südfrankreich (TGV, Intercités, TER Auvergne-Rhône-Alpes).",
+      "elevator_status": "operational",
+      "elevator_notes": "Modernisierte Zugänge mit Aufzügen; zu Stoßzeiten hohes Personenaufkommen.",
+      "bike_transfer_rating": 3.6,
+      "recommended_transfer_min": {
+        "walk": 9,
+        "bike": 15,
+        "accessible": 16
+      },
+      "bike_infrastructure": [
+        "Gesicherter Fahrradparkplatz (Place Béraudier)",
+        "Anschluss ViaRhôna (EV17)",
+        "TER Richtung Annecy & Genf"
+      ],
+      "community_notes": [
+        "Für TGV-Anschlüsse unbedingt vorab prüfen, ob ein Vélo-Platz buchbar ist (OUIGO ohne Radplätze)."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      },
+      "sbb_id": "8772319"
+    },
+    {
+      "id": "annecy",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Annecy",
+      "short_name": "Annecy",
+      "region_label": "Haute-Savoie · Alpen",
+      "country": "FR",
+      "coordinates": [
+        6.1218,
+        45.9021
+      ],
+      "elevation_m": 448,
+      "available_modes": [
+        "rail",
+        "bus",
+        "bike",
+        "walk"
+      ],
+      "platforms": 3,
+      "accessibility_notes": "Übersichtlicher Alpenbahnhof am Tor zum Lac d’Annecy mit TER-Verbindungen nach Genf & Lyon.",
+      "elevator_status": "operational",
+      "elevator_notes": "Aufzüge vorhanden; direkter ebenerdiger Übergang zum Radweg um den See.",
+      "bike_transfer_rating": 4.4,
+      "recommended_transfer_min": {
+        "walk": 4,
+        "bike": 7,
+        "accessible": 8
+      },
+      "bike_infrastructure": [
+        "Voie Verte du Lac d’Annecy (5 Min.)",
+        "Radverleih & Abstellplätze am Vorplatz",
+        "Léman Express-Anschluss via Annemasse"
+      ],
+      "community_notes": [
+        "Perfekter Start für Alpenpässe und Seerunden ohne Auto."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
+    },
+    {
+      "id": "bern",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Bern",
+      "short_name": "Bern",
+      "region_label": "Espace Mittelland",
+      "country": "CH",
+      "coordinates": [
+        7.4391,
+        46.9488
+      ],
+      "elevation_m": 540,
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "tram",
+        "bike",
+        "walk"
+      ],
+      "platforms": 13,
+      "accessibility_notes": "Zentraler Taktknoten der Schweiz mit stufenfreien Rampen, Aufzügen und großen Velostationen.",
+      "elevator_status": "ramp_only",
+      "elevator_notes": "Breite Rampen und mehrere Lifte aus der Welle; zu Spitzenzeiten Liftstau möglich.",
+      "bike_transfer_rating": 4.4,
+      "recommended_transfer_min": {
+        "walk": 6,
+        "bike": 11,
+        "accessible": 12
+      },
+      "bike_infrastructure": [
+        "Velostation Milchgasse & Welle",
+        "Veloverlad in IC/IR (SBB-Reservation saisonal)",
+        "Direktanschluss Aare-Route"
+      ],
+      "community_notes": [
+        "Für Fahrten ins Wallis (Brig) oder Richtung Genf idealer Umstieg mit 00/30-Takt."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      },
+      "db_ibnr": "8507000",
+      "db_name": "Bern",
+      "sbb_id": "8507000"
+    },
+    {
+      "id": "geneve",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Genève",
+      "short_name": "Genève",
+      "region_label": "Lac Léman",
+      "country": "CH",
+      "coordinates": [
+        6.1425,
+        46.2102
+      ],
+      "elevation_m": 392,
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "tram",
+        "bike",
+        "walk"
+      ],
+      "platforms": 8,
+      "accessibility_notes": "Grenzbahnhof (SBB & SNCF) am Genfersee mit großem Velo-Parking unter dem Vorplatz.",
+      "elevator_status": "operational",
+      "elevator_notes": "Gut erreichbare Lifte; Sektoren für Frankreich-Züge beachten (Zollbereich).",
+      "bike_transfer_rating": 4.2,
+      "recommended_transfer_min": {
+        "walk": 6,
+        "bike": 11,
+        "accessible": 12
+      },
+      "bike_infrastructure": [
+        "Vélostation Cornavin",
+        "Direktanschluss Rhoneroute & Léman Express",
+        "TER nach Lyon & Annecy"
+      ],
+      "community_notes": [
+        "Zwischen SBB- und SNCF-Bahnsteigen mehr Puffer einplanen, da unterschiedliche Zugangswege."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      },
+      "db_ibnr": "8501008",
+      "db_name": "Genève",
+      "sbb_id": "8501008"
+    },
+    {
+      "id": "chur",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Chur",
+      "short_name": "Chur",
+      "region_label": "Graubünden",
+      "country": "CH",
+      "coordinates": [
+        9.5289,
+        46.8531
+      ],
+      "elevation_m": 585,
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "bus",
+        "bike",
+        "walk"
+      ],
+      "platforms": 13,
+      "accessibility_notes": "Umsteigeknoten von SBB (IC3/IR13) zur Rhätischen Bahn (RhB) ins Engadin & Oberland.",
+      "elevator_status": "operational",
+      "elevator_notes": "Stufenfreie Zugänge zu den SBB- und RhB-Bahnsteigen; breite Rampen.",
+      "bike_transfer_rating": 4.5,
+      "recommended_transfer_min": {
+        "walk": 5,
+        "bike": 9,
+        "accessible": 10
+      },
+      "bike_infrastructure": [
+        "Veloparking & Reparaturstation",
+        "RhB-Velowagen Richtung Engadin/Davos/Disentis",
+        "Anschluss Rhein-Route EV15"
+      ],
+      "community_notes": [
+        "Im Sommer Veloselbstverlad in RhB-Zügen frühzeitig prüfen bzw. reservieren."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      },
+      "db_ibnr": "8509000",
+      "db_name": "Chur",
+      "sbb_id": "8509000"
+    },
+    {
+      "id": "lugano",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Lugano",
+      "short_name": "Lugano",
+      "region_label": "Tessin",
+      "country": "CH",
+      "coordinates": [
+        8.947,
+        46.0055
+      ],
+      "elevation_m": 335,
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "bus",
+        "bike",
+        "walk"
+      ],
+      "platforms": 4,
+      "accessibility_notes": "Wichtiger Südportal-Bahnhof am Gotthard-Basistunnel mit TILO-Anschluss nach Mailand.",
+      "elevator_status": "operational",
+      "elevator_notes": "Aufzüge zu den Gleisen; Bahnhof liegt erhöht über dem See (Standseilbahn/Serpentinen).",
+      "bike_transfer_rating": 4.0,
+      "recommended_transfer_min": {
+        "walk": 5,
+        "bike": 10,
+        "accessible": 11
+      },
+      "bike_infrastructure": [
+        "Veloparking an der Nord-/Südseite",
+        "TILO S10/RE80 Richtung Como & Milano",
+        "EC-Anschluss nach Zürich & Basel"
+      ],
+      "community_notes": [
+        "Für E-Bikes & Cargo Richtung See die Straße nutzen – Treppe/Funicolare ist mit großen Rädern eng."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      },
+      "db_ibnr": "8505300",
+      "db_name": "Lugano",
+      "sbb_id": "8505300"
+    },
+    {
+      "id": "brig",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Brig",
+      "short_name": "Brig",
+      "region_label": "Wallis",
+      "country": "CH",
+      "coordinates": [
+        7.9881,
+        46.3194
+      ],
+      "elevation_m": 678,
+      "available_modes": [
+        "rail",
+        "bus",
+        "bike",
+        "walk"
+      ],
+      "platforms": 7,
+      "accessibility_notes": "Alpenknoten am Lötschberg-Basistunnel & Simplon-Übergang nach Domodossola / Mailand.",
+      "elevator_status": "operational",
+      "elevator_notes": "Unterführung mit Liften; direkter Übergang von IC/IR zu MGB (Matterhorn Gotthard Bahn).",
+      "bike_transfer_rating": 4.3,
+      "recommended_transfer_min": {
+        "walk": 5,
+        "bike": 9,
+        "accessible": 10
+      },
+      "bike_infrastructure": [
+        "Veloparking Bahnhofplatz",
+        "Anschluss Rhoneroute (Oberwallis) & Simplonpass",
+        "EC-Halt nach Milano Centrale"
+      ],
+      "community_notes": [
+        "Bei Simplon-EC Richtung Italien unbedingt vorher internationale Velo-Reservation buchen."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      },
+      "db_ibnr": "8501609",
+      "db_name": "Brig",
+      "sbb_id": "8501609"
+    },
+    {
+      "id": "bregenz",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Bregenz",
+      "short_name": "Bregenz",
+      "region_label": "Vorarlberg · Bodensee",
+      "country": "AT",
+      "coordinates": [
+        9.7396,
+        47.503
+      ],
+      "elevation_m": 398,
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "bus",
+        "bike",
+        "walk"
+      ],
+      "platforms": 5,
+      "accessibility_notes": "Grenzbahnhof zwischen Bodensee, Schweiz (SBB) und Arlbergbahn (ÖBB Railjet).",
+      "elevator_status": "operational",
+      "elevator_notes": "Moderne Unterführung mit Rampen und Aufzügen; kurze Wege zum See-Radweg.",
+      "bike_transfer_rating": 4.4,
+      "recommended_transfer_min": {
+        "walk": 5,
+        "bike": 9,
+        "accessible": 10
+      },
+      "bike_infrastructure": [
+        "Radboxen & Fahrradparkhaus",
+        "Direktanschluss Bodensee-Radweg & Rheinradweg",
+        "SBB/ÖBB REX Richtung St. Margrethen/Zürich"
+      ],
+      "community_notes": [
+        "In ÖBB-Nahverkehrszügen (S1/REX) einfache Radmitnahme; im Railjet Stellplatz reservieren."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      },
+      "db_ibnr": "8100090",
+      "db_name": "Bregenz",
+      "sbb_id": "8102336"
+    },
+    {
+      "id": "innsbruck-hbf",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Innsbruck Hbf",
+      "short_name": "Innsbruck Hbf",
+      "region_label": "Tirol",
+      "country": "AT",
+      "coordinates": [
+        11.4003,
+        47.2635
+      ],
+      "elevation_m": 582,
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "tram",
+        "bike",
+        "walk"
+      ],
+      "platforms": 8,
+      "accessibility_notes": "Zentraler Alpenknoten (Arlberg-, Inntal- & Brennerbahn) mit sehr guter Barrierefreiheit.",
+      "elevator_status": "operational",
+      "elevator_notes": "Große Aufzüge in der Hauptunterführung; stufenfreier Zugang zum Vorplatz & Radweg.",
+      "bike_transfer_rating": 4.5,
+      "recommended_transfer_min": {
+        "walk": 6,
+        "bike": 10,
+        "accessible": 11
+      },
+      "bike_infrastructure": [
+        "Bewachtes Radparkhaus Südtiroler Platz",
+        "Direktanschluss Innradweg",
+        "EC/RJX Richtung Bregenz, Salzburg & Bozen/Verona"
+      ],
+      "community_notes": [
+        "Brenner-Direktzüge (EC & S3) sind der beste autofreie Übergang nach Südtirol."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      },
+      "db_ibnr": "8100108",
+      "db_name": "Innsbruck Hbf"
+    },
+    {
+      "id": "salzburg-hbf",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Salzburg Hbf",
+      "short_name": "Salzburg Hbf",
+      "region_label": "Salzburg",
+      "country": "AT",
+      "coordinates": [
+        13.0451,
+        47.8131
+      ],
+      "elevation_m": 424,
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "bus",
+        "bike",
+        "walk"
+      ],
+      "platforms": 9,
+      "accessibility_notes": "Moderner Grenzbahnhof zwischen ÖBB und DB/BRB mit barrierefreier Südtiroler-Passage.",
+      "elevator_status": "operational",
+      "elevator_notes": "Alle Bahnsteige per Aufzug erreichbar; auf den Durchgang achten, da viel Reiseverkehr.",
+      "bike_transfer_rating": 4.3,
+      "recommended_transfer_min": {
+        "walk": 6,
+        "bike": 11,
+        "accessible": 12
+      },
+      "bike_infrastructure": [
+        "Radgarage am Südtiroler Platz",
+        "Direktanschluss Tauern- & Mozarts-Radweg",
+        "ÖBB Railjet / Westbahn / BRB"
+      ],
+      "community_notes": [
+        "Bei Westbahn & ÖBB-Fernzügen Fahrradplätze vorab reservieren."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      },
+      "db_ibnr": "8100002",
+      "db_name": "Salzburg Hbf"
+    },
+    {
+      "id": "bozen-bolzano",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Bozen / Bolzano",
+      "short_name": "Bozen / Bolzano",
+      "region_label": "Südtirol · Alto Adige",
+      "country": "IT",
+      "coordinates": [
+        11.3586,
+        46.4963
+      ],
+      "elevation_m": 262,
+      "available_modes": [
+        "rail",
+        "bus",
+        "bike",
+        "walk"
+      ],
+      "platforms": 5,
+      "accessibility_notes": "Wichtigster Knoten Südtirols an der Brennerachse mit direktem Anschluss ins Eisack- & Etschtal.",
+      "elevator_status": "operational",
+      "elevator_notes": "Aufzüge vorhanden; historische Bahnsteige teils etwas schmaler für breite Cargo-Räder.",
+      "bike_transfer_rating": 4.4,
+      "recommended_transfer_min": {
+        "walk": 5,
+        "bike": 9,
+        "accessible": 10
+      },
+      "bike_infrastructure": [
+        "Radabstellanlage Bahnhofplatz",
+        "Direktanschluss Etschtal-Radweg (Via Claudia Augusta)",
+        "Regionalzüge nach Meran, Brixen, Trient & Verona"
+      ],
+      "community_notes": [
+        "In südtirolmobil-Regionalzügen oft spezielle Fahrradwagen/Tageskarten im Sommer beachten."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      },
+      "db_ibnr": "8300117",
+      "db_name": "Bozen / Bolzano"
+    },
+    {
+      "id": "milano-centrale",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Milano Centrale",
+      "short_name": "Milano Centrale",
+      "region_label": "Lombardei",
+      "country": "IT",
+      "coordinates": [
+        9.2048,
+        45.4871
+      ],
+      "elevation_m": 125,
+      "available_modes": [
+        "rail",
+        "sbahn",
+        "tram",
+        "bike",
+        "walk"
+      ],
+      "platforms": 24,
+      "accessibility_notes": "Großer Kopfbahnhof Norditaliens mit direktem Zugang zu EC-Zügen (CH/DE), Trenitalia & Trenord.",
+      "elevator_status": "operational",
+      "elevator_notes": "Lange Wege zwischen Außenbahnsteigen und Zugang zur U-Bahn/Vorplatz – großzügig planen.",
+      "bike_transfer_rating": 3.5,
+      "recommended_transfer_min": {
+        "walk": 10,
+        "bike": 18,
+        "accessible": 20
+      },
+      "bike_infrastructure": [
+        "Velostation Piazza Duca d’Aosta (Zufahrt prüfen)",
+        "TILO RE80 / S-Linien Richtung Como & Lugano",
+        "Anschluss Navigli- & Po-Radrouten"
+      ],
+      "community_notes": [
+        "Frecciarossa/Italo nur mit verpacktem Rad in Tasche; Regionale & EC mit Velo-Reservation nutzen."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      },
+      "db_ibnr": "8300046",
+      "db_name": "Milano Centrale",
+      "sbb_id": "8301700"
+    },
+    {
+      "id": "verona-pn",
+      "type": "hub",
+      "is_core_hub": true,
+      "name": "Verona Porta Nuova",
+      "short_name": "Verona PN",
+      "region_label": "Veneto",
+      "country": "IT",
+      "coordinates": [
+        10.9827,
+        45.4287
+      ],
+      "elevation_m": 61,
+      "available_modes": [
+        "rail",
+        "bus",
+        "bike",
+        "walk"
+      ],
+      "platforms": 12,
+      "accessibility_notes": "Schnittpunkt der Brenner-Achse (Nord–Süd) und der Ost–West-Strecke Mailand–Venedig.",
+      "elevator_status": "operational",
+      "elevator_notes": "Unterführungen mit Aufzügen; für große Fahrräder 10–12 Min. Umstiegspuffer einplanen.",
+      "bike_transfer_rating": 4.0,
+      "recommended_transfer_min": {
+        "walk": 6,
+        "bike": 11,
+        "accessible": 12
+      },
+      "bike_infrastructure": [
+        "Fahrradabstellplätze Vorplatz",
+        "Anschluss Etsch-/Gardasee-Radrouten (ca. 25 km)",
+        "Regionale & EC nach Bozen, Innsbruck & Mailand"
+      ],
+      "community_notes": [
+        "Guter Umsteigepunkt für Radreisen zwischen Gardasee, Veneto und Brenner."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      },
+      "db_ibnr": "8300138",
+      "db_name": "Verona Porta Nuova"
+    },
+    {
+      "id": "evt-sellaronda-2027",
+      "type": "event",
+      "is_core_hub": false,
+      "name": "Sellaronda Bike Day 2027 (Richtwert)",
+      "short_name": "Sellaronda Bike Day",
+      "region_label": "Dolomiten · Südtirol",
+      "country": "IT",
+      "coordinates": [
+        11.869,
+        46.548
+      ],
+      "elevation_m": 1560,
+      "available_modes": [
+        "rail",
+        "bus",
+        "bike"
+      ],
+      "accessibility_notes": "Autofreier Radtag über die vier Dolomitenpässe (Sella, Gardena, Campolongo, Pordoi) – ca. 53 km / 1.600 Hm.",
+      "elevator_status": "operational",
+      "elevator_notes": "Anreise per Bahn bis Bozen oder Waidbruck/Brixen (Brennerbahn), weiter per Rad/Shuttle.",
+      "bike_transfer_rating": 4.4,
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "Komplett autofreie Passstraßen am Veranstaltungstag",
+        "Auch für E-Bikes & sportliche Tourenräder geeignet",
+        "Bahnanreise über Innsbruck – Brenner – Bozen"
+      ],
+      "community_notes": [
+        "Frühjahr/Herbst-Termin wird jährlich bestätigt – Datum vor Buchung auf sellarondabikeday.com prüfen."
+      ],
+      "last_verified_at": "2026-12-26",
+      "event_date": "2027-06-12",
+      "event_date_label": "Juni 2027 (Richtwert)",
+      "event_url": "https://www.sellarondabikeday.com/",
+      "event_category": "Autofreier Radtag",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
+    },
+    {
+      "id": "evt-arlberg-giro-2027",
+      "type": "event",
+      "is_core_hub": false,
+      "name": "Arlberg Giro 2027 (Richtwert)",
+      "short_name": "Arlberg Giro",
+      "region_label": "St. Anton am Arlberg · Tirol",
+      "country": "AT",
+      "coordinates": [
+        10.268,
+        47.129
+      ],
+      "elevation_m": 1304,
+      "available_modes": [
+        "rail",
+        "bike"
+      ],
+      "accessibility_notes": "Rennrad-Marathon (ca. 150 km / 2.500 Hm) rund um den Arlberg mit direktem ÖBB Railjet-Bahnhof am Start.",
+      "elevator_status": "operational",
+      "elevator_notes": "Direktbahnhof St. Anton am Arlberg zwischen Bregenz und Innsbruck Hbf – Fahrradplatz im Railjet rechtzeitig buchen.",
+      "bike_transfer_rating": 4.5,
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "Startort St. Anton direkt an der Arlbergbahn",
+        "Autofreie Anreise aus DE/CH über Bregenz oder Innsbruck",
+        "Silvretta- & Arlbergpass auf der Runde"
+      ],
+      "community_notes": [
+        "Typisches Terminfenster Ende Juli / Anfang August – offizielles Datum 2027 beim Veranstalter prüfen."
+      ],
+      "last_verified_at": "2026-12-26",
+      "event_date": "2027-08-01",
+      "event_date_label": "Sommer 2027 (Richtwert)",
+      "event_url": "https://www.arlberg-giro.com/",
+      "event_category": "Rennrad-Marathon",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
+    },
+    {
+      "id": "evt-veneto-gravel-2027",
+      "type": "event",
+      "is_core_hub": false,
+      "name": "Veneto Gravel 2027 (Richtwert)",
+      "short_name": "Veneto Gravel",
+      "region_label": "Veneto · Norditalien",
+      "country": "IT",
+      "coordinates": [
+        11.611,
+        45.647
+      ],
+      "elevation_m": 50,
+      "available_modes": [
+        "rail",
+        "bike"
+      ],
+      "accessibility_notes": "Self-supported Bikepacking-Event (400–720 km) im Veneto mit Bahnanreise über Verona Porta Nuova / Vicenza.",
+      "elevator_status": "operational",
+      "elevator_notes": "Anreise via Brenner – Verona Porta Nuova – Regionalbahn; in italienischen Regionalzügen Bici-Ticket lösen.",
+      "bike_transfer_rating": 4.2,
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "Gute Anbindung über Verona PN (Ost–West & Brenner)",
+        "Verschiedene Distanzen ohne Zeitdruck",
+        "Flache bis hügelige Startetappe Richtung Alpenvorland"
+      ],
+      "community_notes": [
+        "Übliches Fenster im April – offizielles 2027er Datum auf venetogravel.it prüfen."
+      ],
+      "last_verified_at": "2026-12-26",
+      "event_date": "2027-04-17",
+      "event_date_label": "April 2027 (Richtwert)",
+      "event_url": "https://www.venetogravel.it/",
+      "event_category": "Gravel & Bikepacking",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
     }
   ],
   "edges": [
@@ -2745,6 +3587,747 @@
         [
           7.5284,
           48.0177
+        ]
+      ]
+    },
+    {
+      "id": "edge-og-strasbourg-rail",
+      "from": "offenburg",
+      "to": "strasbourg",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "RB 25 (Europabahn / Ortenau)",
+      "operator": "SWEG / SNCF",
+      "frequency_min": 30,
+      "duration_min": 32,
+      "distance_km": 27,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "excellent",
+        "cost": "Europatarif / D-Ticket teils grenznah prüfen",
+        "notes": "Niederflurtriebwagen über Kehl & Rheinbrücke; guter Platz für Tourenräder."
+      },
+      "accessibility": "Stufenfreier Einstieg an Mehrzwecktüren.",
+      "booking_provider": "sncf",
+      "geometry": [
+        [
+          7.9467,
+          48.4765
+        ],
+        [
+          7.813,
+          48.574
+        ],
+        [
+          7.7351,
+          48.5851
+        ]
+      ]
+    },
+    {
+      "id": "edge-colmar-strasbourg-rail",
+      "from": "colmar",
+      "to": "strasbourg",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "TER 200 (Elsass)",
+      "operator": "SNCF Fluo Grand Est",
+      "frequency_min": 30,
+      "duration_min": 35,
+      "distance_km": 67,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "excellent",
+        "cost": "Velo kostenlos (meist ohne Reservierung)",
+        "notes": "Beliebte Achse durch das Elsass mit ausgewiesenen Fahrradabteilen."
+      },
+      "accessibility": "Stufenloser bzw. niedriger Einstieg je nach Wagentyp.",
+      "booking_provider": "sncf",
+      "geometry": [
+        [
+          7.3477,
+          48.0734
+        ],
+        [
+          7.45,
+          48.32
+        ],
+        [
+          7.62,
+          48.46
+        ],
+        [
+          7.7351,
+          48.5851
+        ]
+      ]
+    },
+    {
+      "id": "edge-strasbourg-lyon-rail",
+      "from": "strasbourg",
+      "to": "lyon-part-dieu",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "TGV / Intercités (Ost–Süd)",
+      "operator": "SNCF Voyageurs",
+      "frequency_min": 120,
+      "duration_min": 230,
+      "distance_km": 490,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "caution",
+        "cost": "Vélo-Reservierung pflicht (ca. 10 €)",
+        "notes": "Schnelle Fernverbindung; OUIGO-Züge akzeptieren nur zerlegte Räder in Taschen."
+      },
+      "accessibility": "Einstieg per Rampe/Stufen; Radhaken im ausgewiesenen Wagen.",
+      "booking_provider": "sncf",
+      "geometry": [
+        [
+          7.7351,
+          48.5851
+        ],
+        [
+          6.02,
+          47.25
+        ],
+        [
+          5.05,
+          46.8
+        ],
+        [
+          4.86,
+          45.7606
+        ]
+      ]
+    },
+    {
+      "id": "edge-basel-bern-rail",
+      "from": "basel-sbb",
+      "to": "bern",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "IC 6 / IC 61 / IR 26",
+      "operator": "SBB CFF FFS",
+      "frequency_min": 30,
+      "duration_min": 56,
+      "distance_km": 98,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "good",
+        "cost": "SBB Velo-Tageskarte / Reservation (saisonal)",
+        "notes": "Halbstundentakt mit gut ausgebauten Veloabteilen (Sommer-Reservation prüfen)."
+      },
+      "accessibility": "Niederflurwagen bzw. Rampen in Basel & Bern.",
+      "booking_provider": "sbb",
+      "geometry": [
+        [
+          7.5896,
+          47.5474
+        ],
+        [
+          7.68,
+          47.34
+        ],
+        [
+          7.52,
+          47.14
+        ],
+        [
+          7.4391,
+          46.9488
+        ]
+      ]
+    },
+    {
+      "id": "edge-bern-geneve-rail",
+      "from": "bern",
+      "to": "geneve",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "IC 1 / IR 15",
+      "operator": "SBB CFF FFS",
+      "frequency_min": 30,
+      "duration_min": 108,
+      "distance_km": 159,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "good",
+        "cost": "SBB Velo-Tageskarte / Reservation",
+        "notes": "Direktverbindung über Freiburg/Lausanne an den Genfersee."
+      },
+      "accessibility": "Barrierefreie Doppelstock-IC mit gekennzeichneten Velo-Bereichen.",
+      "booking_provider": "sbb",
+      "geometry": [
+        [
+          7.4391,
+          46.9488
+        ],
+        [
+          7.15,
+          46.8
+        ],
+        [
+          6.63,
+          46.52
+        ],
+        [
+          6.1425,
+          46.2102
+        ]
+      ]
+    },
+    {
+      "id": "edge-geneve-annecy-rail",
+      "from": "geneve",
+      "to": "annecy",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "Léman Express + TER",
+      "operator": "SBB / SNCF",
+      "frequency_min": 60,
+      "duration_min": 78,
+      "distance_km": 56,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "good",
+        "cost": "TER meist kostenlos · Grenz-Tarif beachten",
+        "notes": "Ruhige Verbindung über Annemasse an den Lac d’Annecy."
+      },
+      "accessibility": "Meist Niederflurzüge mit Fahrradbereich.",
+      "booking_provider": "sncf",
+      "geometry": [
+        [
+          6.1425,
+          46.2102
+        ],
+        [
+          6.23,
+          46.19
+        ],
+        [
+          6.18,
+          46.05
+        ],
+        [
+          6.1218,
+          45.9021
+        ]
+      ]
+    },
+    {
+      "id": "edge-geneve-lyon-rail",
+      "from": "geneve",
+      "to": "lyon-part-dieu",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "TER (Rhône-Tal)",
+      "operator": "SNCF Auvergne-Rhône-Alpes",
+      "frequency_min": 60,
+      "duration_min": 118,
+      "distance_km": 148,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "good",
+        "cost": "Velo kostenlos (Platzkapazität beachten)",
+        "notes": "Landschaftlich reizvolle Strecke entlang der Rhône bis Lyon Part-Dieu."
+      },
+      "accessibility": "Einstieg teils mit Stufe, Haken im TER.",
+      "booking_provider": "sncf",
+      "geometry": [
+        [
+          6.1425,
+          46.2102
+        ],
+        [
+          5.83,
+          46.11
+        ],
+        [
+          5.38,
+          45.92
+        ],
+        [
+          4.86,
+          45.7606
+        ]
+      ]
+    },
+    {
+      "id": "edge-bern-brig-rail",
+      "from": "bern",
+      "to": "brig",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "IC 6 / IC 8 (Lötschberg)",
+      "operator": "SBB CFF FFS",
+      "frequency_min": 30,
+      "duration_min": 64,
+      "distance_km": 113,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "good",
+        "cost": "SBB Velo-Tageskarte / IC-Reservation",
+        "notes": "Schnelle Nord–Süd-Querung durch den Lötschberg-Basistunnel ins Wallis."
+      },
+      "accessibility": "Gut ausgestattete IC-Wagen mit Veloabteil.",
+      "booking_provider": "sbb",
+      "geometry": [
+        [
+          7.4391,
+          46.9488
+        ],
+        [
+          7.63,
+          46.75
+        ],
+        [
+          7.84,
+          46.51
+        ],
+        [
+          7.9881,
+          46.3194
+        ]
+      ]
+    },
+    {
+      "id": "edge-brig-milano-rail",
+      "from": "brig",
+      "to": "milano-centrale",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "EC (Simplon)",
+      "operator": "SBB / Trenitalia",
+      "frequency_min": 120,
+      "duration_min": 120,
+      "distance_km": 155,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "caution",
+        "cost": "Internationale Velo-Reservation erforderlich",
+        "notes": "Direktverbindung über Domodossola an den Lago Maggiore nach Mailand."
+      },
+      "accessibility": "Begrenzte Radplätze im EC – frühzeitig buchen.",
+      "booking_provider": "trenitalia",
+      "geometry": [
+        [
+          7.9881,
+          46.3194
+        ],
+        [
+          8.3,
+          46.11
+        ],
+        [
+          8.62,
+          45.85
+        ],
+        [
+          9.2048,
+          45.4871
+        ]
+      ]
+    },
+    {
+      "id": "edge-zuerich-chur-rail",
+      "from": "zuerich-hb",
+      "to": "chur",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "IC 3 / IR 35",
+      "operator": "SBB CFF FFS",
+      "frequency_min": 30,
+      "duration_min": 75,
+      "distance_km": 118,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "good",
+        "cost": "SBB Velo-Tageskarte / Reservation",
+        "notes": "Entlang von Zürichsee & Walensee direkt nach Graubünden (RhB-Anschluss)."
+      },
+      "accessibility": "Großzügige Veloabteile in den Doppelstock-Zügen.",
+      "booking_provider": "sbb",
+      "geometry": [
+        [
+          8.5402,
+          47.3779
+        ],
+        [
+          8.85,
+          47.2
+        ],
+        [
+          9.22,
+          47.12
+        ],
+        [
+          9.5289,
+          46.8531
+        ]
+      ]
+    },
+    {
+      "id": "edge-zuerich-lugano-rail",
+      "from": "zuerich-hb",
+      "to": "lugano",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "IC 2 / IC 21 / EC (Gotthard)",
+      "operator": "SBB CFF FFS",
+      "frequency_min": 30,
+      "duration_min": 112,
+      "distance_km": 200,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "caution",
+        "cost": "Veloreservation im Gotthard-IC/EC nötig",
+        "notes": "Durch den Gotthard-Basistunnel in unter 2 Stunden ins Tessin."
+      },
+      "accessibility": "Barrierefreie Neige-/Doppelstockzüge; begrenzte Velohaken im EC.",
+      "booking_provider": "sbb",
+      "geometry": [
+        [
+          8.5402,
+          47.3779
+        ],
+        [
+          8.64,
+          46.88
+        ],
+        [
+          8.92,
+          46.32
+        ],
+        [
+          8.947,
+          46.0055
+        ]
+      ]
+    },
+    {
+      "id": "edge-lugano-milano-rail",
+      "from": "lugano",
+      "to": "milano-centrale",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "TILO RE 80 / EC",
+      "operator": "TILO / Trenord / SBB",
+      "frequency_min": 60,
+      "duration_min": 78,
+      "distance_km": 79,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "good",
+        "cost": "TILO/Regionale mit Velo-Billett · EC reservieren",
+        "notes": "Schneller Regionalexpress über Chiasso und Como direkt nach Milano Centrale."
+      },
+      "accessibility": "RE80-Flirt-Züge haben Niederflureinstieg.",
+      "booking_provider": "trenitalia",
+      "geometry": [
+        [
+          8.947,
+          46.0055
+        ],
+        [
+          9.02,
+          45.84
+        ],
+        [
+          9.14,
+          45.67
+        ],
+        [
+          9.2048,
+          45.4871
+        ]
+      ]
+    },
+    {
+      "id": "edge-zuerich-konstanz-rail",
+      "from": "zuerich-hb",
+      "to": "konstanz",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "IR 75 (Zürich – Konstanz)",
+      "operator": "SBB CFF FFS",
+      "frequency_min": 60,
+      "duration_min": 73,
+      "distance_km": 88,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "good",
+        "cost": "SBB Velo-Tageskarte / Reservation",
+        "notes": "Direktverbindung über Winterthur und Kreuzlingen an den Bodensee."
+      },
+      "accessibility": "Ebenerdiger Einstieg in den Niederflurbereichen.",
+      "booking_provider": "sbb",
+      "geometry": [
+        [
+          8.5402,
+          47.3779
+        ],
+        [
+          8.73,
+          47.5
+        ],
+        [
+          9.01,
+          47.58
+        ],
+        [
+          9.1773,
+          47.6588
+        ]
+      ]
+    },
+    {
+      "id": "edge-zuerich-bregenz-rail",
+      "from": "zuerich-hb",
+      "to": "bregenz",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "EC / IR 13 + REX",
+      "operator": "SBB / ÖBB",
+      "frequency_min": 60,
+      "duration_min": 88,
+      "distance_km": 128,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "caution",
+        "cost": "EC: Reservierung · IR13/REX: Velo-Tageskarte",
+        "notes": "Grenzüberschreitende Verbindung über St. Gallen und St. Margrethen nach Vorarlberg."
+      },
+      "accessibility": "Gute Barrierefreiheit auf den Hauptbahnhöfen.",
+      "booking_provider": "oebb",
+      "geometry": [
+        [
+          8.5402,
+          47.3779
+        ],
+        [
+          9.15,
+          47.42
+        ],
+        [
+          9.63,
+          47.45
+        ],
+        [
+          9.7396,
+          47.503
+        ]
+      ]
+    },
+    {
+      "id": "edge-bregenz-innsbruck-rail",
+      "from": "bregenz",
+      "to": "innsbruck-hbf",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "RJX / EC (Arlbergbahn)",
+      "operator": "ÖBB",
+      "frequency_min": 60,
+      "duration_min": 155,
+      "distance_km": 194,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "caution",
+        "cost": "Railjet/EC: Fahrradstellplatz reservierungspflichtig",
+        "notes": "Landschaftliche Alpenquerung über Feldkirch und St. Anton am Arlberg."
+      },
+      "accessibility": "Niederflur-Zugänge; Radplätze im RJ begrenzt.",
+      "booking_provider": "oebb",
+      "geometry": [
+        [
+          9.7396,
+          47.503
+        ],
+        [
+          9.61,
+          47.24
+        ],
+        [
+          10.27,
+          47.13
+        ],
+        [
+          10.88,
+          47.22
+        ],
+        [
+          11.4003,
+          47.2635
+        ]
+      ]
+    },
+    {
+      "id": "edge-innsbruck-salzburg-rail",
+      "from": "innsbruck-hbf",
+      "to": "salzburg-hbf",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "RJX / WB (Korridor)",
+      "operator": "ÖBB / Westbahn",
+      "frequency_min": 60,
+      "duration_min": 110,
+      "distance_km": 185,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "caution",
+        "cost": "Fernzug: Stellplatz reservieren",
+        "notes": "Schnelle Ost–West-Achse über Kufstein und das Deutsche Eck."
+      },
+      "accessibility": "Gut zugängliche Radbereiche bei frühzeitiger Buchung.",
+      "booking_provider": "oebb",
+      "geometry": [
+        [
+          11.4003,
+          47.2635
+        ],
+        [
+          12.17,
+          47.58
+        ],
+        [
+          12.64,
+          47.82
+        ],
+        [
+          13.0451,
+          47.8131
+        ]
+      ]
+    },
+    {
+      "id": "edge-innsbruck-bozen-rail",
+      "from": "innsbruck-hbf",
+      "to": "bozen-bolzano",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "EC / S3 + RV (Brenner)",
+      "operator": "ÖBB / Trenitalia",
+      "frequency_min": 60,
+      "duration_min": 122,
+      "distance_km": 126,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "good",
+        "cost": "EC reservierungspflichtig · S3+RV flexibel",
+        "notes": "Direkt über den Brennerpass von Nordtirol nach Südtirol."
+      },
+      "accessibility": "Regionalzüge am Brenner mit direktem Bahnsteiganschluss.",
+      "booking_provider": "oebb",
+      "geometry": [
+        [
+          11.4003,
+          47.2635
+        ],
+        [
+          11.5,
+          47.0
+        ],
+        [
+          11.65,
+          46.71
+        ],
+        [
+          11.3586,
+          46.4963
+        ]
+      ]
+    },
+    {
+      "id": "edge-bozen-verona-rail",
+      "from": "bozen-bolzano",
+      "to": "verona-pn",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "EC / Regionale Veloce",
+      "operator": "Trenitalia / ÖBB",
+      "frequency_min": 60,
+      "duration_min": 95,
+      "distance_km": 148,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "good",
+        "cost": "Regionale: Bici-Supplemento · EC reservieren",
+        "notes": "Entlang des Etschtals über Trient und Rovereto bis Verona."
+      },
+      "accessibility": "Gute Fahrradmitnahme in Regionalzügen mit Symbol.",
+      "booking_provider": "trenitalia",
+      "geometry": [
+        [
+          11.3586,
+          46.4963
+        ],
+        [
+          11.12,
+          46.07
+        ],
+        [
+          11.02,
+          45.77
+        ],
+        [
+          10.9827,
+          45.4287
+        ]
+      ]
+    },
+    {
+      "id": "edge-verona-milano-rail",
+      "from": "verona-pn",
+      "to": "milano-centrale",
+      "bidirectional": true,
+      "mode": "rail",
+      "line_name": "Regionale / EC",
+      "operator": "Trenitalia / Trenord",
+      "frequency_min": 60,
+      "duration_min": 105,
+      "distance_km": 148,
+      "elevation_gain_m": 0,
+      "bike_carriage": {
+        "allowed": true,
+        "rating": "good",
+        "cost": "Regionale: Bici-Ticket · Frecciarossa nur in Tasche",
+        "notes": "Verbindung durch die Lombardei über Brescia und den südlichen Gardasee."
+      },
+      "accessibility": "Stufenloses Ein-/Aussteigen je nach Zugtyp prüfen.",
+      "booking_provider": "trenitalia",
+      "geometry": [
+        [
+          10.9827,
+          45.4287
+        ],
+        [
+          10.21,
+          45.53
+        ],
+        [
+          9.68,
+          45.52
+        ],
+        [
+          9.2048,
+          45.4871
         ]
       ]
     }

@@ -1,4 +1,4 @@
-import type { CommentCategory, KnowledgeNode, NodeComment } from '../types/graph';
+import type { CountryCode, CommentCategory, KnowledgeNode, NodeComment } from '../types/graph';
 
 const STORAGE_KEY = 'spurwechsel_comments_v1';
 
@@ -7,7 +7,7 @@ export interface NewCommentInput {
   targetType: NodeComment['targetType'];
   targetName: string;
   targetCoordinates: [number, number];
-  targetCountry: 'DE' | 'FR' | 'CH';
+  targetCountry: CountryCode;
   category: CommentCategory;
   rating?: number;
   tags: string[];

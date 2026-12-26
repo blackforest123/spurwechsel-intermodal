@@ -32,6 +32,7 @@ interface MapViewProps {
   toEndpoint: RouteEndpoint;
   selectedNodeId: string | null;
   showKnowledgeOverlay: boolean;
+  isModalOpen?: boolean;
   mapPickMode: 'start' | 'end' | null;
   sequencePickLabel: string | null;
   onCancelMapPick: () => void;
@@ -284,6 +285,7 @@ export default function MapView({
   toEndpoint,
   selectedNodeId,
   showKnowledgeOverlay,
+  isModalOpen = false,
   mapPickMode,
   sequencePickLabel,
   onCancelMapPick,
@@ -309,6 +311,25 @@ export default function MapView({
   useEffect(() => {
     mapClickCbRef.current = onMapClickLocation;
   }, [onMapClickLocation]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (isModalOpen) {
+      setHoveredPin(null);
+      map.scrollZoom.disable();
+      map.dragPan.disable();
+      map.touchZoomRotate.disable();
+      map.doubleClickZoom.disable();
+      map.boxZoom.disable();
+    } else {
+      map.scrollZoom.enable();
+      map.dragPan.enable();
+      map.touchZoomRotate.enable();
+      map.doubleClickZoom.enable();
+      map.boxZoom.enable();
+    }
+  }, [isModalOpen, mapReady]);
 
   const cancelCloseHover = useCallback(() => {
     if (hoverCloseTimerRef.current !== null) {
@@ -976,7 +997,7 @@ export default function MapView({
     <section
       ref={stageRef}
       className="map-stage"
-      aria-label="Interaktive Karte Freiburg, Schwarzwald, Elsass und Schweiz"
+      aria-label="Interaktive Karte Alpen & Oberrhein (DE, CH, FR, AT, Norditalien)"
     >
       <div ref={containerRef} className="map-container" />
 

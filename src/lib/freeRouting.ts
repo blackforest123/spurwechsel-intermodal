@@ -1,4 +1,5 @@
 import type {
+  CountryCode,
   BikeSurfaceProfile,
   ComputedRoute,
   KnowledgeGraph,
@@ -10,11 +11,15 @@ import type {
 } from '../types/graph';
 import { findIntermodalRoutes, formatMinutes } from './router';
 
+/**
+ * Operating area: Alpen, Oberrhein & Westeuropa – southern/central Germany,
+ * all of Switzerland, all of France, Austria and Northern Italy (incl. Liechtenstein).
+ */
 export const REGION_BOUNDS = {
-  minLng: 6.5,
-  maxLng: 9.45,
-  minLat: 46.55,
-  maxLat: 48.8,
+  minLng: -5.5,
+  maxLng: 17.5,
+  minLat: 42.2,
+  maxLat: 51.5,
 };
 
 export function isWithinPilotRegion(lng: number, lat: number): boolean {
@@ -26,20 +31,135 @@ export function isWithinPilotRegion(lng: number, lat: number): boolean {
   );
 }
 
-export function inferCountryFromCoords(lng: number, lat: number, areas?: string[]): 'DE' | 'FR' | 'CH' {
-  const joined = (areas || []).join(' ').toLowerCase();
-  if (joined.includes('france') || joined.includes('grand est') || joined.includes('haut-rhin') || joined.includes('bas-rhin')) {
-    return 'FR';
+export const COUNTRY_LABELS: Record<CountryCode, string> = {
+  DE: 'Deutschland',
+  FR: 'Frankreich',
+  CH: 'Schweiz',
+  AT: 'Österreich',
+  IT: 'Italien',
+};
+
+const AREA_KEYWORDS: Array<[CountryCode, string[]]> = [
+  ['CH', ['schweiz', 'suisse', 'svizzera', 'svizra', 'switzerland', 'liechtenstein']],
+  [
+    'AT',
+    [
+      'österreich',
+      'osterreich',
+      'austria',
+      'autriche',
+      'tirol',
+      'vorarlberg',
+      'salzburg',
+      'kärnten',
+      'steiermark',
+      'oberösterreich',
+      'niederösterreich',
+      'burgenland',
+      'wien',
+    ],
+  ],
+  [
+    'IT',
+    [
+      'italia',
+      'italien',
+      'italy',
+      'lombardia',
+      'piemonte',
+      'trentino',
+      'südtirol',
+      'alto adige',
+      'veneto',
+      "valle d'aosta",
+      'liguria',
+      'emilia-romagna',
+      'emilia',
+      'toscana',
+      'friuli',
+    ],
+  ],
+  [
+    'FR',
+    [
+      'france',
+      'frankreich',
+      'grand est',
+      'haut-rhin',
+      'bas-rhin',
+      'bourgogne',
+      'auvergne',
+      'rhône',
+      'savoie',
+      'provence',
+      'franche-comté',
+      'alsace',
+      'ile-de-france',
+      'île-de-france',
+      'occitanie',
+      'nouvelle-aquitaine',
+      'bretagne',
+      'normandie',
+      'pays de la loire',
+      'centre-val',
+      'hauts-de-france',
+      'corse',
+    ],
+  ],
+  [
+    'DE',
+    [
+      'deutschland',
+      'germany',
+      'baden-württemberg',
+      'bayern',
+      'bavaria',
+      'rheinland-pfalz',
+      'saarland',
+      'hessen',
+      'nordrhein-westfalen',
+      'thüringen',
+      'sachsen',
+    ],
+  ],
+];
+
+/** Rough polygon-free fallback (bbox heuristics) when no reverse-geocode area names are available. */
+function countryFromBbox(lng: number, lat: number): CountryCode {
+  // Western / southern France
+  if (lng < 6.0) return 'FR';
+  if (lng < 7.56 && lat > 47.58) return 'FR';
+  if (lng < 7.1 && lat < 46.2) return 'FR';
+  // Austria (east of Rhine / north of Alpine main ridge)
+  if (lng > 9.53 && lat >= 46.37 && lat <= 49.05) {
+    if (lat > 47.55 && lng < 13.0) return 'DE'; // Bavaria / Allgäu
+    if (lat > 48.75 && lng < 14.0) return 'DE'; // Upper Palatinate / Lower Bavaria
+    return 'AT';
   }
-  if (joined.includes('schweiz') || joined.includes('suisse') || joined.includes('switzerland') || joined.includes('basel') || joined.includes('zürich') || joined.includes('aargau')) {
+  // Northern Italy
+  if (lat < 46.65 && lng >= 6.65 && lng <= 13.95) {
+    if (lat > 45.82 && lng >= 8.4 && lng <= 9.35) return 'CH'; // Ticino south tip
+    if (lat > 46.15 && lng >= 7.0 && lng <= 8.2) return 'CH'; // Valais south edge
+    return 'IT';
+  }
+  // Switzerland core
+  if (lat >= 45.82 && lat <= 47.78 && lng >= 5.95 && lng <= 10.49) {
+    if (lng > 9.6 && lat > 47.27) return 'AT';
+    if (lng < 6.95 && lat > 47.0 && lat < 47.5) return 'FR';
     return 'CH';
   }
-  if (joined.includes('deutschland') || joined.includes('baden-württemberg')) {
-    return 'DE';
-  }
-  if (lat < 47.57 && lng > 7.45) return 'CH';
-  if (lng < 7.56 && lat > 47.58) return 'FR';
   return 'DE';
+}
+
+export function inferCountryFromCoords(lng: number, lat: number, areas?: string[]): CountryCode {
+  const joined = (areas || []).join(' ').toLowerCase();
+  if (joined) {
+    for (const [code, words] of AREA_KEYWORDS) {
+      if (words.some((w) => joined.includes(w))) return code;
+    }
+    if (joined.includes('basel') || joined.includes('zürich') || joined.includes('aargau')) return 'CH';
+  }
+  return countryFromBbox(lng, lat);
 }
 
 export function nodeToEndpoint(node: KnowledgeNode): RouteEndpoint {
@@ -302,6 +422,61 @@ function findClosestHubs(coords: [number, number], graph: KnowledgeGraph, count:
     .map((x) => x.node);
 }
 
+function inferBookingProvider(
+  agencyName: string,
+  legCountry: CountryCode,
+  mode: RouteLeg['mode']
+): RouteLeg['bookingProvider'] {
+  if (mode === 'walk' || mode === 'bike') return 'none';
+  const a = agencyName.toLowerCase();
+  if (a.includes('flix')) return 'flix';
+  if (
+    a.includes('sbb') ||
+    a.includes('sob') ||
+    a.includes('bls') ||
+    a.includes('rhb') ||
+    a.includes('tilo') ||
+    a.includes('thurbo') ||
+    a.includes('postauto')
+  ) {
+    return 'sbb';
+  }
+  if (
+    a.includes('sncf') ||
+    a.includes('ter') ||
+    a.includes('tgv') ||
+    a.includes('ouigo') ||
+    a.includes('ratp') ||
+    a.includes('fluo')
+  ) {
+    return 'sncf';
+  }
+  if (
+    a.includes('oebb') ||
+    a.includes('öbb') ||
+    a.includes('westbahn') ||
+    a.includes('vvt') ||
+    a.includes('vmobil')
+  ) {
+    return 'oebb';
+  }
+  if (
+    a.includes('trenitalia') ||
+    a.includes('trenord') ||
+    a.includes('italo') ||
+    a.includes('sad') ||
+    a.includes('suedtirol') ||
+    a.includes('südtirol')
+  ) {
+    return 'trenitalia';
+  }
+  if (legCountry === 'CH') return 'sbb';
+  if (legCountry === 'FR') return 'sncf';
+  if (legCountry === 'AT') return 'oebb';
+  if (legCountry === 'IT') return 'trenitalia';
+  return 'db';
+}
+
 function findBestHubPair(
   from: RouteEndpoint,
   to: RouteEndpoint,
@@ -319,6 +494,7 @@ function findBestHubPair(
       ? graph.nodes.filter((n) => n.id === to.nodeId)
       : findClosestHubs(to.coordinates, graph, 2);
 
+  const directCrowKm = haversineKm(from.coordinates, to.coordinates);
   const minPerKm = profile === 'walk' ? 14 : 4.2;
   let bestPair: { entry: KnowledgeNode; exit: KnowledgeNode } | null = null;
   let bestScore = Infinity;
@@ -326,6 +502,12 @@ function findBestHubPair(
   for (const entry of entryCandidates) {
     for (const exit of exitCandidates) {
       if (entry.id === exit.id) continue;
+      const firstKm = from.kind === 'custom' ? haversineKm(from.coordinates, entry.coordinates) * 1.24 : 0;
+      const lastKm = to.kind === 'custom' ? haversineKm(exit.coordinates, to.coordinates) * 1.24 : 0;
+      if (from.kind === 'custom' && firstKm > 65) continue;
+      if (to.kind === 'custom' && lastKm > 65) continue;
+      if (firstKm + lastKm > directCrowKm * 0.92) continue;
+
       const backbone = findIntermodalRoutes(graph, {
         fromId: entry.id,
         toId: exit.id,
@@ -335,8 +517,6 @@ function findBestHubPair(
       })[0];
       if (!backbone) continue;
 
-      const firstKm = from.kind === 'custom' ? haversineKm(from.coordinates, entry.coordinates) * 1.24 : 0;
-      const lastKm = to.kind === 'custom' ? haversineKm(exit.coordinates, to.coordinates) * 1.24 : 0;
       const score = firstKm * minPerKm + backbone.totalDurationMin + lastKm * minPerKm;
       if (score < bestScore) {
         bestScore = score;
@@ -367,7 +547,7 @@ async function fetchDirectTransitousRoute(
     url.searchParams.set('numItineraries', '2');
     url.searchParams.set(
       'transitModes',
-      'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,SUBWAY,METRO,TRAM,BUS'
+      'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,HIGHSPEED_RAIL,SUBWAY,METRO,TRAM,BUS,COACH'
     );
 
     const res = await fetch(url.toString(), { signal: AbortSignal.timeout(10000) });
@@ -384,10 +564,12 @@ async function fetchDirectTransitousRoute(
     });
 
     const legs: RouteLeg[] = [];
+    const countriesSet = new Set<CountryCode>([from.country, to.country]);
     let railKm = 0;
     let busKm = 0;
     let walkKm = 0;
     let hasBus = false;
+    let hasFlix = false;
 
     for (let i = 0; i < itin.legs.length; i++) {
       const raw = itin.legs[i];
@@ -409,6 +591,19 @@ async function fetchDirectTransitousRoute(
 
       const fromCoord: [number, number] = [Number(raw.from?.lon), Number(raw.from?.lat)];
       const toCoord: [number, number] = [Number(raw.to?.lon), Number(raw.to?.lat)];
+      const fromCountry =
+        Number.isFinite(fromCoord[0]) && Number.isFinite(fromCoord[1])
+          ? inferCountryFromCoords(fromCoord[0], fromCoord[1])
+          : from.country;
+      const toCountry =
+        Number.isFinite(toCoord[0]) && Number.isFinite(toCoord[1])
+          ? inferCountryFromCoords(toCoord[0], toCoord[1])
+          : to.country;
+      if (mode !== 'walk') {
+        countriesSet.add(fromCountry);
+        countriesSet.add(toCountry);
+      }
+
       const geom: [number, number][] = raw.legGeometry?.points
         ? decodePolyline(raw.legGeometry.points, Number(raw.legGeometry.precision) || 7)
         : [fromCoord, toCoord];
@@ -426,9 +621,75 @@ async function fetchDirectTransitousRoute(
       }
       if (mode === 'walk') walkKm += distKm;
 
+      const agencyStr = String(raw.agencyName || '');
+      const agencyLower = agencyStr.toLowerCase();
+      const shortNameUpper = String(raw.routeShortName || '').toUpperCase();
+      const isFlixLeg = rawMode === 'COACH' || agencyLower.includes('flix');
+      if (isFlixLeg) hasFlix = true;
+
       const fromName =
         raw.from?.name === 'START' ? from.name : String(raw.from?.name || from.shortName);
       const toName = raw.to?.name === 'END' ? to.name : String(raw.to?.name || to.shortName);
+
+      const isNoBikeHsr =
+        shortNameUpper.includes('OUIGO') ||
+        shortNameUpper.includes('FRECCIAROSSA') ||
+        shortNameUpper.includes('FRECCIARGENTO') ||
+        shortNameUpper.includes('ITALO');
+      const isLongDistanceRail =
+        /\b(TGV|ICE|EC|IC|RJX|RJ|RAILJET)\b/.test(shortNameUpper) ||
+        shortNameUpper.startsWith('TGV') ||
+        shortNameUpper.startsWith('ICE') ||
+        shortNameUpper.startsWith('RJX') ||
+        shortNameUpper.startsWith('EC') ||
+        shortNameUpper.startsWith('IC') ||
+        rawMode === 'HIGHSPEED_RAIL' ||
+        rawMode === 'LONG_DISTANCE';
+
+      const bikeCarriage: RouteLeg['bikeCarriage'] = isFlixLeg
+        ? {
+            allowed: true,
+            rating: 'caution',
+            cost: 'FlixBus: Radplatz vorab buchen (ca. 9–15 €)',
+            notes:
+              'Standard-Rad am Heckträger (begrenzte Plätze) oder Faltrad im Gepäckraum; E-Bikes oft nur ohne Akku/Gewichtslimit, keine Cargo-Räder.',
+          }
+        : mode === 'bus'
+          ? {
+              allowed: false,
+              rating: 'restricted',
+              cost: 'Bus: Fahrradmitnahme vorab prüfen',
+              notes: 'In Regionalbussen ist die Fahrradmitnahme oft eingeschränkt oder nicht garantiert.',
+            }
+          : mode === 'walk'
+            ? {
+                allowed: true,
+                rating: 'excellent',
+                cost: 'Frei begehbar',
+                notes: 'Zugangsweg zur Haltestelle.',
+              }
+            : isNoBikeHsr
+              ? {
+                  allowed: false,
+                  rating: 'restricted',
+                  cost: 'Nur zerlegt in Tasche / Faltrad',
+                  notes:
+                    'Hochgeschwindigkeitszug ohne reguläre Radstellplätze – nur Faltrad oder verpacktes Rad (max. 130×90 cm).',
+                }
+              : isLongDistanceRail
+                ? {
+                    allowed: true,
+                    rating: 'caution',
+                    cost: 'Fernverkehr: Fahrradstellplatz reservierungspflichtig',
+                    notes:
+                      'Stellplatz vorab bei DB / SBB / SNCF / ÖBB reservieren; Haken-/Längenlimits für E-Bikes & Kompakt-Cargo prüfen.',
+                  }
+                : {
+                    allowed: true,
+                    rating: 'good',
+                    cost: 'Regionalverkehr (DE/CH/FR/AT/IT-Tarif)',
+                    notes: 'Live-ÖV-Verbindung aus europäischen Open-Data-Fahrplänen (Transitous).',
+                  };
 
       legs.push({
         edgeId: `live-${i}-${rawMode}`,
@@ -442,36 +703,18 @@ async function fetchDirectTransitousRoute(
             ? `${raw.routeShortName}${raw.from?.track ? ` (Gleis ${raw.from.track})` : ''}`
             : mode === 'walk'
               ? 'Fußweg / Zugang'
-              : 'Regionalverkehr',
-        operator: String(raw.agencyName || 'Live ÖPNV (DE/FR/CH)'),
+              : isFlixLeg
+                ? 'Fernbus (Flix / Coach)'
+                : 'Regionalverkehr',
+        operator: agencyStr || 'Live ÖV (Europa)',
         durationMin: durMin,
         distanceKm: distKm,
         elevationGainM: 0,
         departTime: berlinFmt.format(new Date(raw.startTime)),
         arriveTime: berlinFmt.format(new Date(raw.endTime)),
-        bikeCarriage:
-          mode === 'bus'
-            ? {
-                allowed: false,
-                rating: 'restricted',
-                cost: 'Bus: Fahrradmitnahme vorab prüfen',
-                notes: 'In Regionalbussen ist die Fahrradmitnahme oft eingeschränkt oder nicht garantiert.',
-              }
-            : mode === 'walk'
-              ? {
-                  allowed: true,
-                  rating: 'excellent',
-                  cost: 'Frei begehbar',
-                  notes: 'Zugangsweg zur Haltestelle.',
-                }
-              : {
-                  allowed: true,
-                  rating: 'good',
-                  cost: 'Regional-/Fernverkehr (DE/CH/FR-Tarif)',
-                  notes: 'Live-ÖPNV-Verbindung über DB/DELFI, SBB & SNCF.',
-                },
+        bikeCarriage,
         accessibility: 'Live-Fahrplandaten – lokale Aufzugs- und Umstiegshinweise prüfen.',
-        bookingProvider: from.country === 'CH' || to.country === 'CH' ? 'sbb' : 'db',
+        bookingProvider: inferBookingProvider(agencyStr, fromCountry, mode),
         geometry: geom,
         liveTransit: true,
       });
@@ -484,19 +727,24 @@ async function fetchDirectTransitousRoute(
     const co2CarKg = Number(((totalDistanceKm * 165) / 1000).toFixed(2));
     const co2TripKg = Number(((railKm * 28 + busKm * 75) / 1000).toFixed(2));
     const co2SavedKg = Number(Math.max(0, co2CarKg - co2TripKg).toFixed(2));
-    const countries = Array.from(new Set([from.country, to.country])) as Array<'DE' | 'FR' | 'CH'>;
+    const countries = Array.from(countriesSet) as Array<CountryCode>;
 
     const warnings: string[] = [];
-    if (profile === 'bike' && hasBus) {
+    if (profile === 'bike' && hasBus && !hasFlix) {
       warnings.push(
-        'Diese Live-ÖPNV-Verbindung nutzt mindestens einen Bus – für Fahrräder besser die Bahn+Rad-Option prüfen.'
+        'Diese Live-ÖV-Verbindung nutzt mindestens einen Bus – für Fahrräder besser die Bahn+Rad-Option prüfen.'
+      );
+    }
+    if (hasFlix) {
+      warnings.push(
+        'Enthält Fernbus (z. B. FlixBus): Radplatzkapazität am Heckträger und E-Bike-/Akku-Regeln direkt auf flixbus.de prüfen (kein Buchungs-API).'
       );
     }
 
     return {
       id: `live-free-${from.id}-${to.id}`,
-      label: 'Live-ÖPNV · Tür zu Tür (DE/FR/CH)',
-      subtitle: 'Direkt berechnete Echtzeit-Verbindung aus offenen Fahrplandaten',
+      label: 'Live-ÖV · Tür zu Tür (DE · CH · FR · AT · IT)',
+      subtitle: 'Direkt berechnete Echtzeit-Verbindung aus offenen europäischen Fahrplandaten',
       legs,
       totalDurationMin,
       totalDistanceKm,
@@ -692,7 +940,7 @@ export async function computeFreeIntermodalRoutes(
     shouldBuildHubBridge && exit && exit.node.id !== to.id
       ? fetchBikeOrWalkSegment(exit.node.coordinates, to.coordinates, activeMode, bikeSurfaceProfile)
       : Promise.resolve(null),
-    directCrowKm <= 115
+    directCrowKm <= 160
       ? fetchBikeOrWalkSegment(from.coordinates, to.coordinates, activeMode, bikeSurfaceProfile)
       : Promise.resolve(null),
     fetchDirectTransitousRoute(from, to, travelDate, departureTime, profile),
@@ -710,7 +958,7 @@ export async function computeFreeIntermodalRoutes(
     let cursorMin = startMin;
     const legs: RouteLeg[] = [];
     const warnings: string[] = [];
-    const countries = new Set<'DE' | 'FR' | 'CH'>([from.country, to.country]);
+    const countries = new Set<CountryCode>([from.country, to.country]);
 
     if (firstMileSeg) {
       const dep = formatMinutes(cursorMin);
@@ -893,7 +1141,7 @@ export async function computeFreeIntermodalRoutes(
     if (liveRailBikeRoute) results.push(liveRailBikeRoute);
   }
 
-  // 2. Live Door-to-Door ÖPNV option (DE / FR / CH)
+  // 2. Live Door-to-Door ÖV option (DE / CH / FR / AT / IT)
   if (liveTransitRoute) {
     results.push(liveTransitRoute);
   }
@@ -902,7 +1150,7 @@ export async function computeFreeIntermodalRoutes(
   if (directBikeSeg) {
     const arriveTime = formatMinutes(startMin + directBikeSeg.durationMin);
     const co2CarKg = Number(((directBikeSeg.distanceKm * 165) / 1000).toFixed(2));
-    const countries = Array.from(new Set([from.country, to.country])) as Array<'DE' | 'FR' | 'CH'>;
+    const countries = Array.from(new Set([from.country, to.country])) as Array<CountryCode>;
 
     results.push({
       id: `free-direct-${activeMode}-${from.id}-${to.id}`,

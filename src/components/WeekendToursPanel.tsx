@@ -100,7 +100,7 @@ export default function WeekendToursPanel({
 }: WeekendToursPanelProps) {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newTitle, setNewTitle] = useState('');
-  const [newRegion, setNewRegion] = useState('Schwarzwald · Elsass · Schweiz');
+  const [newRegion, setNewRegion] = useState('Alpen & Oberrhein (DE/CH/FR/AT/IT)');
   const [newDate, setNewDate] = useState(getNextFridayIso);
   const [newDifficulty, setNewDifficulty] = useState<WeekendTour['difficulty']>('Mittel');
   const [newBikeType, setNewBikeType] = useState('Gravel / Bikepacking');

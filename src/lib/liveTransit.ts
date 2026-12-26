@@ -112,18 +112,19 @@ async function queryDbTransitous(
   url.searchParams.set('numItineraries', '5');
   url.searchParams.set(
     'transitModes',
-    'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,SUBWAY,METRO,TRAM,BUS'
+    'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,HIGHSPEED_RAIL,SUBWAY,METRO,TRAM,BUS,COACH'
   );
 
   const res = await fetch(url.toString(), { signal: AbortSignal.timeout(7500) });
   if (!res.ok) {
-    throw new Error(`DB/DELFI Fahrplan-API antwortete mit HTTP ${res.status}`);
+    throw new Error(`Europa-ÖV Fahrplan-API (Transitous) antwortete mit HTTP ${res.status}`);
   }
 
   const data = await res.json();
   const rawItineraries = Array.isArray(data?.itineraries) ? data.itineraries : [];
 
-  const connections: LiveDepartureConnection[] = [];
+  const railConnections: LiveDepartureConnection[] = [];
+  const coachConnections: LiveDepartureConnection[] = [];
 
   for (let i = 0; i < rawItineraries.length; i++) {
     const itin = rawItineraries[i];
@@ -132,11 +133,11 @@ async function queryDbTransitous(
     );
     if (transitLegs.length === 0) continue;
 
-    // Prefer rail/regional transit over pure long-distance FlixBus coaches
-    const isCoachOnly = transitLegs.every((leg: Record<string, any>) =>
-      String(leg.agencyName || '').toLowerCase().includes('flixbus')
+    const isCoachOnly = transitLegs.every(
+      (leg: Record<string, any>) =>
+        String(leg.mode || '').toUpperCase() === 'COACH' ||
+        String(leg.agencyName || '').toLowerCase().includes('flix')
     );
-    if (isCoachOnly && rawItineraries.length > 1) continue;
 
     const firstLeg = transitLegs[0];
     const lastLeg = transitLegs[transitLegs.length - 1];
@@ -157,13 +158,18 @@ async function queryDbTransitous(
         : null;
 
     const products = transitLegs
-      .map((l: Record<string, any>) => l.routeShortName || l.mode)
+      .map((l: Record<string, any>) => {
+        const agency = String(l.agencyName || '').toLowerCase();
+        if (agency.includes('flixbus')) return 'FlixBus';
+        if (agency.includes('flixtrain')) return 'FlixTrain';
+        return l.routeShortName || l.mode;
+      })
       .filter(Boolean);
 
-    connections.push({
+    const entry: LiveDepartureConnection = {
       id: `db-${i}-${depIso}`,
       provider: 'db-transitous',
-      providerLabel: 'DB / DELFI & TER Live',
+      providerLabel: isCoachOnly ? 'Fernbus (Flix / Coach via Transitous)' : 'Europa-ÖV Live (Transitous)',
       fromName: firstLeg.from?.name || fromNode.short_name,
       toName: lastLeg.to?.name || toNode.short_name,
       departTime: formatIsoToCetHHMM(depIso),
@@ -174,15 +180,21 @@ async function queryDbTransitous(
       delayMin,
       products,
       realTime: Boolean(firstLeg.realTime),
-    });
+    };
 
-    if (connections.length >= 4) break;
+    if (isCoachOnly) {
+      coachConnections.push(entry);
+    } else {
+      railConnections.push(entry);
+    }
   }
+
+  const connections = [...railConnections, ...coachConnections].slice(0, 4);
 
   return {
     connections,
     sourceUsed: 'db-transitous',
-    sourceLabel: 'DB / DELFI & TER (Transitous MOTIS)',
+    sourceLabel: 'Europa-Bahn & Fernbus (DB · SBB · SNCF · ÖBB · Trenitalia · Flix)',
     fromStation: connections[0]?.fromName || fromNode.short_name,
     toStation: connections[0]?.toName || toNode.short_name,
   };
@@ -199,8 +211,8 @@ export async function fetchLiveRailDepartures(
   const touchesSwitzerland = fromNode.country === 'CH' || toNode.country === 'CH';
 
   // Pick optimal default provider:
-  // - SBB OpenData for Swiss & DE<->CH / Rheintal corridors with verified SBB Didok IDs
-  // - DB/DELFI Transitous for German regional lines (Höllentalbahn, Breisgau-S-Bahn) & French TER
+  // - SBB OpenData for Swiss & border-crossing CH corridors with verified SBB Didok IDs
+  // - Transitous MOTIS for DE, FR, AT, IT and pan-European routes (incl. Flix GTFS)
   const primary: 'sbb-opendata' | 'db-transitous' =
     preferredSource === 'sbb-opendata'
       ? 'sbb-opendata'
@@ -208,11 +220,7 @@ export async function fetchLiveRailDepartures(
         ? 'db-transitous'
         : touchesSwitzerland && bothHaveSbbId
           ? 'sbb-opendata'
-          : bothHaveSbbId &&
-              fromNode.id !== 'colmar' &&
-              toNode.id !== 'colmar'
-            ? 'sbb-opendata'
-            : 'db-transitous';
+          : 'db-transitous';
 
   const fallback: 'sbb-opendata' | 'db-transitous' =
     primary === 'sbb-opendata' ? 'db-transitous' : 'sbb-opendata';

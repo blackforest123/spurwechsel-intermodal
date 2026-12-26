@@ -1,3 +1,5 @@
+export type CountryCode = 'DE' | 'FR' | 'CH' | 'AT' | 'IT';
+
 export type TransportMode = 'rail' | 'sbahn' | 'bus' | 'tram' | 'bike' | 'walk';
 
 export type NodeType = 'hub' | 'region' | 'poi' | 'accommodation' | 'event' | 'custom_destination';
@@ -17,7 +19,7 @@ export interface KnowledgeNode {
   name: string;
   short_name: string;
   region_label: string;
-  country: 'DE' | 'FR' | 'CH';
+  country: CountryCode;
   coordinates: [number, number]; // [lng, lat]
   elevation_m: number;
   db_ibnr?: string;
@@ -108,7 +110,7 @@ export interface WeekendTour {
   id: string;
   title: string;
   region: string;
-  countries: Array<'DE' | 'FR' | 'CH'>;
+  countries: Array<CountryCode>;
   bike_type: string;
   difficulty: 'Mittel' | 'Sportlich' | 'Einsteigerfreundlich';
   summary: string;
@@ -119,14 +121,14 @@ export interface WeekendTour {
   start_station: {
     name: string;
     short_name: string;
-    country: 'DE' | 'FR' | 'CH';
+    country: CountryCode;
     coordinates: [number, number];
     node_id?: string;
   };
   end_station: {
     name: string;
     short_name: string;
-    country: 'DE' | 'FR' | 'CH';
+    country: CountryCode;
     coordinates: [number, number];
     node_id?: string;
   };
@@ -141,7 +143,7 @@ export interface RouteEndpoint {
   name: string;
   shortName: string;
   subtitle: string;
-  country: 'DE' | 'FR' | 'CH';
+  country: CountryCode;
   coordinates: [number, number]; // [lng, lat]
   nodeId?: string;
 }
@@ -152,7 +154,7 @@ export interface NodeComment {
   targetType: 'hub' | 'region' | 'poi' | 'custom_destination';
   targetName: string;
   targetCoordinates: [number, number];
-  targetCountry: 'DE' | 'FR' | 'CH';
+  targetCountry: CountryCode;
   category: CommentCategory;
   rating?: number; // 1..5 optional
   tags: string[];
@@ -164,7 +166,7 @@ export interface NodeComment {
 
 export interface BikeCarriagePolicy {
   allowed: boolean;
-  rating: 'excellent' | 'good' | 'restricted';
+  rating: 'excellent' | 'good' | 'caution' | 'restricted';
   cost: string;
   notes: string;
 }
@@ -183,7 +185,7 @@ export interface KnowledgeEdge {
   elevation_gain_m: number;
   bike_carriage: BikeCarriagePolicy;
   accessibility: string;
-  booking_provider: 'db' | 'sbb' | 'sncf' | 'none';
+  booking_provider: 'db' | 'sbb' | 'sncf' | 'oebb' | 'trenitalia' | 'flix' | 'none';
   geometry: [number, number][]; // [lng, lat][]
 }
 
@@ -252,7 +254,7 @@ export interface ComputedRoute {
   co2CarKg: number;
   co2SavedKg: number;
   crossBorder: boolean;
-  countries: Array<'DE' | 'FR' | 'CH'>;
+  countries: Array<CountryCode>;
   bikeFriendlyScore: 'hoch' | 'mittel' | 'eingeschränkt';
   warnings: string[];
   isFreeRoute?: boolean;

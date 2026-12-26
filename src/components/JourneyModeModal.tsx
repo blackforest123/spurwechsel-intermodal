@@ -136,8 +136,15 @@ export default function JourneyModeModal({
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Umstiegs-Modus">
-      <div className="modal-card">
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Umstiegs-Modus"
+      onClick={onClose}
+      onWheel={(e) => e.stopPropagation()}
+    >
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="inspector-header">
           <div>
             <span className="badge badge--walk">Reise- &amp; Umstiegs-Modus</span>

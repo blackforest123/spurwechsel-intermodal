@@ -68,6 +68,7 @@ export default function PersonalProfileModal({
       aria-modal="true"
       aria-label="Persönliches Mobilitätsprofil"
       onClick={onClose}
+      onWheel={(e) => e.stopPropagation()}
     >
       <div className="modal-sheet profile-modal" onClick={(e) => e.stopPropagation()}>
         <header className="modal-header">
@@ -79,7 +80,7 @@ export default function PersonalProfileModal({
               Steuert Bahn- &amp; Aufzugs-Hinweise, bevorzugten Fahrradanteil, realistische Fahrzeiten sowie Akku- &amp; Ladestopp-Prognosen.
             </p>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Schließen">
+          <button type="button" className="close-btn" onClick={onClose} aria-label="Schließen">
             <X size={16} />
           </button>
         </header>

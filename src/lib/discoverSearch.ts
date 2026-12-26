@@ -1,4 +1,5 @@
 import type {
+  CountryCode,
   KnowledgeGraph,
   KnowledgeNode,
   NodeComment,
@@ -12,7 +13,7 @@ import {
 } from './weekendTourStore';
 
 export type DiscoverCategory = 'all' | 'event' | 'region' | 'accommodation' | 'weekend';
-export type DiscoverCountryFilter = 'ALL' | 'DE' | 'FR' | 'CH';
+export type DiscoverCountryFilter = 'ALL' | CountryCode;
 
 export interface DiscoverItem {
   id: string;
@@ -20,7 +21,7 @@ export interface DiscoverItem {
   title: string;
   subtitle: string;
   description: string;
-  countries: Array<'DE' | 'FR' | 'CH'>;
+  countries: Array<CountryCode>;
   coordinates: [number, number];
   tags: string[];
   dateLabel?: string;
@@ -257,7 +258,7 @@ export function createWeekendTourFromDiscoverItem(
   const id = `wknd-discover-${Date.now().toString(36)}`;
   const primaryCountry = item.countries[0] || 'DE';
   const countries = Array.from(
-    new Set<'DE' | 'FR' | 'CH'>(['DE', nearestHub.country, primaryCountry])
+    new Set<CountryCode>(['DE', nearestHub.country, primaryCountry])
   );
 
   // Build an authentic second waypoint offset slightly from the main spot for Saturday loop

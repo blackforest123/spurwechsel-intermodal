@@ -104,7 +104,9 @@ import WeekendToursPanel from './components/WeekendToursPanel';
 import type { SequenceMapPickField } from './components/SequenceDetailEditor';
 import Events2027Panel from './components/Events2027Panel';
 import DiscoverSearchPanel from './components/DiscoverSearchPanel';
+import ModalPortal from './components/ModalPortal';
 import PersonalProfileModal from './components/PersonalProfileModal';
+import LegalModal, { type LegalTab } from './components/LegalModal';
 
 interface PresetTrip {
   id: string;
@@ -205,6 +207,14 @@ export default function App() {
   const [showJourneyMode, setShowJourneyMode] = useState(false);
   const [showGraphDrawer, setShowGraphDrawer] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState<LegalTab | null>(null);
+  const [legalAck, setLegalAck] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('spurwechsel_legal_ack_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [personalProfile, setPersonalProfile] = useState<PersonalProfile>(() =>
     loadPersonalProfile()
   );
@@ -327,6 +337,37 @@ export default function App() {
         label: 'Lörrach → Zürich HB (CH)',
         from: nodeToEndpoint(loerrach),
         to: nodeToEndpoint(zuerich),
+        profile: 'bike',
+      });
+    }
+    const milano = byId('milano-centrale');
+    const innsbruck = byId('innsbruck-hbf');
+    const bregenz = byId('bregenz');
+    const bozen = byId('bozen-bolzano');
+    if (basel && milano) {
+      list.push({
+        id: 'basel-milano',
+        label: 'Basel → Milano (CH/IT)',
+        from: nodeToEndpoint(basel),
+        to: nodeToEndpoint(milano),
+        profile: 'bike',
+      });
+    }
+    if (fr && innsbruck) {
+      list.push({
+        id: 'fr-innsbruck',
+        label: 'Freiburg → Innsbruck (DE/AT)',
+        from: nodeToEndpoint(fr),
+        to: nodeToEndpoint(innsbruck),
+        profile: 'bike',
+      });
+    }
+    if (bregenz && bozen) {
+      list.push({
+        id: 'bregenz-bozen',
+        label: 'Bregenz → Bozen (AT/IT)',
+        from: nodeToEndpoint(bregenz),
+        to: nodeToEndpoint(bozen),
         profile: 'bike',
       });
     }
@@ -727,11 +768,40 @@ export default function App() {
     setComments(updated);
   }, []);
 
+  const handleAcknowledgeLegal = useCallback(() => {
+    setLegalAck(true);
+    try {
+      window.localStorage.setItem('spurwechsel_legal_ack_v1', '1');
+    } catch {
+      // Ignore storage failures in private browsing modes
+    }
+  }, []);
+
+  const handleClearLocalData = useCallback(() => {
+    try {
+      [
+        'spurwechsel_personal_profile_v1',
+        'spurwechsel_comments_v1',
+        'spurwechsel_weekend_overrides_v1',
+        'spurwechsel_weekend_custom_v1',
+        'spurwechsel_legal_ack_v1',
+      ].forEach((k) => window.localStorage.removeItem(k));
+    } catch {
+      // Ignore storage errors
+    }
+    setComments([]);
+    setPersonalProfile(loadPersonalProfile());
+    setWeekendStoreVersion((v) => v + 1);
+    setActiveWeekendTourId(null);
+    setSelectedSequenceId(null);
+    setLegalAck(false);
+  }, []);
+
   const handleMapClickLocation = useCallback(
     async (lng: number, lat: number) => {
       if (!isWithinPilotRegion(lng, lat)) {
         setMapNotice(
-          'Bitte wähle einen Punkt innerhalb der Region Freiburg, Schwarzwald, Elsass oder Nordschweiz.'
+          'Bitte wähle einen Punkt innerhalb von DE (Süd/Mitte), Schweiz, Frankreich, Österreich oder Norditalien.'
         );
         return;
       }
@@ -888,7 +958,7 @@ export default function App() {
           fontWeight: 600,
         }}
       >
-        Lade Region Freiburg · Schwarzwald · Elsass · Schweiz …
+        Lade Region Alpen &amp; Oberrhein (DE · CH · FR · AT · Nord-IT) …
       </main>
     );
   }
@@ -991,6 +1061,34 @@ export default function App() {
             <span>Events ({eventNodes2027.length})</span>
           </button>
         </nav>
+
+        {!legalAck && (
+          <div className="legal-banner" role="note" aria-label="Hinweis zum Prototyp und Datenschutz">
+            <span>
+              <strong>Prototyp ohne Gewähr:</strong> Fahrpläne, Radrouten &amp; Akku-Werte sind
+              unverbindlich. Die Karte/Suche ruft offene Dritt-APIs direkt auf (Daten bleiben sonst
+              lokal).
+            </span>
+            <div className="legal-banner-actions">
+              <button
+                type="button"
+                className="btn btn--secondary"
+                style={{ padding: '4px 9px', fontSize: '0.72rem' }}
+                onClick={() => setLegalModalTab('privacy')}
+              >
+                DSGVO &amp; Haftung
+              </button>
+              <button
+                type="button"
+                className="btn btn--primary"
+                style={{ padding: '4px 9px', fontSize: '0.72rem' }}
+                onClick={handleAcknowledgeLegal}
+              >
+                Verstanden
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="sidebar-scroll">
           {sidebarTab === 'discover' ? (
@@ -1775,6 +1873,51 @@ export default function App() {
             </>
           )}
         </div>
+
+        <footer className="legal-footer" aria-label="Rechtliche Hinweise">
+          <div className="legal-footer-links">
+            <button
+              type="button"
+              className="legal-footer-link"
+              onClick={() => setLegalModalTab('disclaimer')}
+            >
+              Haftung
+            </button>
+            <span>·</span>
+            <button
+              type="button"
+              className="legal-footer-link"
+              onClick={() => setLegalModalTab('privacy')}
+            >
+              Datenschutz
+            </button>
+            <span>·</span>
+            <button
+              type="button"
+              className="legal-footer-link"
+              onClick={() => setLegalModalTab('rules')}
+            >
+              Regeln
+            </button>
+            <span>·</span>
+            <button
+              type="button"
+              className="legal-footer-link"
+              onClick={() => setLegalModalTab('imprint')}
+            >
+              Impressum
+            </button>
+          </div>
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noreferrer"
+            className="legal-footer-link"
+            title="OpenStreetMap-Mitwirkende (ODbL)"
+          >
+            © OSM
+          </a>
+        </footer>
       </aside>
 
       <MapView
@@ -1788,6 +1931,7 @@ export default function App() {
         toEndpoint={toEndpoint}
         selectedNodeId={inspectedNode?.id || null}
         showKnowledgeOverlay={showKnowledgeOverlay}
+        isModalOpen={showProfileModal || showJourneyMode || showGraphDrawer || legalModalTab !== null}
         mapPickMode={mapPickMode}
         sequencePickLabel={
           sequencePickTarget
@@ -1927,32 +2071,50 @@ export default function App() {
           }}
           onAddComment={handleAddComment}
           onDeleteComment={handleDeleteComment}
+          onOpenLegalRules={() => setLegalModalTab('rules')}
         />
       )}
 
       {showJourneyMode && activeRoute && (
-        <JourneyModeModal
-          route={activeRoute}
-          nodeMap={nodeMap}
-          onClose={() => setShowJourneyMode(false)}
-          onAddComment={handleAddComment}
-        />
+        <ModalPortal onClose={() => setShowJourneyMode(false)}>
+          <JourneyModeModal
+            route={activeRoute}
+            nodeMap={nodeMap}
+            onClose={() => setShowJourneyMode(false)}
+            onAddComment={handleAddComment}
+          />
+        </ModalPortal>
       )}
 
       {showGraphDrawer && (
-        <GraphDataDrawer
-          graph={graph}
-          comments={comments}
-          onClose={() => setShowGraphDrawer(false)}
-        />
+        <ModalPortal onClose={() => setShowGraphDrawer(false)}>
+          <GraphDataDrawer
+            graph={graph}
+            comments={comments}
+            onClose={() => setShowGraphDrawer(false)}
+          />
+        </ModalPortal>
       )}
 
       {showProfileModal && (
-        <PersonalProfileModal
-          profile={personalProfile}
-          onChange={handleUpdatePersonalProfile}
-          onClose={() => setShowProfileModal(false)}
-        />
+        <ModalPortal onClose={() => setShowProfileModal(false)}>
+          <PersonalProfileModal
+            profile={personalProfile}
+            onChange={handleUpdatePersonalProfile}
+            onClose={() => setShowProfileModal(false)}
+          />
+        </ModalPortal>
+      )}
+
+      {legalModalTab && (
+        <ModalPortal onClose={() => setLegalModalTab(null)}>
+          <LegalModal
+            initialTab={legalModalTab}
+            onClose={() => setLegalModalTab(null)}
+            onClearLocalData={handleClearLocalData}
+            schemaVersion={graph.schema_version}
+          />
+        </ModalPortal>
       )}
 
       <button

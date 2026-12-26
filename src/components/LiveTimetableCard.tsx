@@ -53,11 +53,11 @@ export default function LiveTimetableCard({
   };
 
   return (
-    <div className="live-panel" aria-label="Live-Fahrplan DB und SBB">
+    <div className="live-panel" aria-label="Live-Fahrplan Europa und SBB">
       <div className="live-panel-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Radio size={14} color="var(--pine-600)" />
-          <strong style={{ fontSize: '0.82rem' }}>Live-Fahrplan (DB &amp; SBB)</strong>
+          <strong style={{ fontSize: '0.82rem' }}>Live-Fahrplan (Europa &amp; SBB)</strong>
         </div>
         <button
           type="button"
@@ -76,12 +76,12 @@ export default function LiveTimetableCard({
         <span style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
           {fromNode.short_name} → {toNode.short_name}
         </span>
-        <div style={{ display: 'flex', gap: 4 }}>
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
           {(
             [
               { id: 'auto', label: 'Auto' },
               { id: 'sbb-opendata', label: 'SBB (CH)' },
-              { id: 'db-transitous', label: 'DB / DELFI' },
+              { id: 'db-transitous', label: 'Europa-ÖV (Transitous)' },
             ] as const
           ).map((opt) => (
             <button
@@ -107,7 +107,7 @@ export default function LiveTimetableCard({
       {!loading && result && !result.error && result.connections.length === 0 && (
         <div className="leg-note">
           Keine Live-Zugabfahrten für diese Quelle gefunden – wechsle oben auf „SBB (CH)“ oder
-          „DB / DELFI“.
+          „Europa-ÖV (Transitous)“.
         </div>
       )}
 
