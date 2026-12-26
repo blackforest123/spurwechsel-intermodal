@@ -105,6 +105,7 @@ import {
   fetchResilientOsmRoute,
   mapBikeProfileToBrouter,
 } from './lib/osmBikeRouting';
+import { fetchBikeInfraAlongRoute, type OsmBikeInfraPoint } from './lib/osmBikePlaces';
 import {
   computeFreeIntermodalRoutes,
   inferCountryFromCoords,
@@ -353,6 +354,13 @@ export default function App() {
   const userOverrodeEndRef = useRef(false);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [inspireCycle, setInspireCycle] = useState(0);
+  const [showBikeInfra, setShowBikeInfra] = useState(false);
+  const [bikeInfraState, setBikeInfraState] = useState<{
+    key: string;
+    points: OsmBikeInfraPoint[];
+    loading: boolean;
+    error: string | null;
+  }>({ key: '', points: [], loading: false, error: null });
 
   useEffect(() => {
     let cancelled = false;
@@ -726,6 +734,47 @@ export default function App() {
   }, [baseRoutes, osmOverrides, personalProfile, preference, routeRatings]);
 
   const activeRoute = routes[selectedRouteIndex] || routes[0] || null;
+
+  const activeBikeLegs = useMemo(
+    () => (activeRoute ? activeRoute.legs.filter((l) => l.mode === 'bike' && l.geometry.length >= 2) : []),
+    [activeRoute]
+  );
+  const bikeInfraKey =
+    activeRoute && activeBikeLegs.length > 0
+      ? `${activeRoute.id}|${activeBikeLegs.map((l) => `${l.distanceKm}:${l.geometry.length}`).join(',')}`
+      : '';
+
+  useEffect(() => {
+    if (!showBikeInfra || !bikeInfraKey || activeBikeLegs.length === 0) return;
+    let cancelled = false;
+    setBikeInfraState((prev) =>
+      prev.key === bikeInfraKey && prev.points.length > 0
+        ? prev
+        : { key: bikeInfraKey, points: [], loading: true, error: null }
+    );
+    fetchBikeInfraAlongRoute(activeBikeLegs, 650)
+      .then((points) => {
+        if (!cancelled) {
+          setBikeInfraState({ key: bikeInfraKey, points, loading: false, error: null });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBikeInfraState({
+            key: bikeInfraKey,
+            points: [],
+            loading: false,
+            error: 'OpenStreetMap Overpass ist aktuell nicht erreichbar.',
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showBikeInfra, bikeInfraKey, activeBikeLegs]);
+
+  const activeBikeInfraPoints =
+    showBikeInfra && bikeInfraState.key === bikeInfraKey ? bikeInfraState.points : [];
 
   // Resolve official DB / SBB station IDs (static European index + live fallback) for prefilled booking links
   const bookingRouteKey = activeRoute
@@ -2207,6 +2256,40 @@ export default function App() {
                 );
               })()}
 
+              {activeBikeLegs.length > 0 && (() => {
+                const chargingCount = activeBikeInfraPoints.filter((p) => p.kind === 'charging').length;
+                const repairCount = activeBikeInfraPoints.filter((p) => p.kind === 'repair').length;
+                const waterCount = activeBikeInfraPoints.filter((p) => p.kind === 'water').length;
+                const isLoadingInfra = showBikeInfra && bikeInfraState.key === bikeInfraKey && bikeInfraState.loading;
+                const infraError = showBikeInfra && bikeInfraState.key === bikeInfraKey ? bikeInfraState.error : null;
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    <button
+                      id="btn-toggle-bike-infra"
+                      type="button"
+                      className={`regio-toggle${showBikeInfra ? ' regio-toggle--active' : ''}`}
+                      style={{ marginTop: 0, width: '100%' }}
+                      aria-pressed={showBikeInfra}
+                      onClick={() => setShowBikeInfra((v) => !v)}
+                    >
+                      <Zap size={14} />
+                      <span>
+                        {isLoadingInfra
+                          ? 'Lade Rad-POIs (OSM) …'
+                          : showBikeInfra
+                            ? `Rad-POIs aktiv · ⚡ ${chargingCount} · 🔧 ${repairCount} · 💧 ${waterCount}`
+                            : 'Rad-POIs auf Karte (Laden · Reparatur · Wasser)'}
+                      </span>
+                    </button>
+                    {infraError && (
+                      <div role="status" className="alert-banner alert-banner--warning">
+                        <span>{infraError}</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               {routeProfileAssessment && (
                 <div
                   className={`profile-check-card${
@@ -2782,6 +2865,7 @@ export default function App() {
         customDestinationNodes={customDestinationNodes}
         commentCountsByTarget={commentCountsByTarget}
         activeRoute={activeRoute}
+        bikeInfraPoints={activeBikeInfraPoints}
         activeWeekendTour={activeWeekendTour}
         selectedSequenceId={selectedSequenceId}
         fromEndpoint={fromEndpoint}

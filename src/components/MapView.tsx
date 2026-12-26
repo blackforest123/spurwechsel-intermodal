@@ -22,12 +22,14 @@ import type {
   ViaStop,
   WeekendTour,
 } from '../types/graph';
+import type { OsmBikeInfraPoint } from '../lib/osmBikePlaces';
 
 interface MapViewProps {
   graph: KnowledgeGraph;
   customDestinationNodes: KnowledgeNode[];
   commentCountsByTarget: Record<string, number>;
   activeRoute: ComputedRoute | null;
+  bikeInfraPoints?: OsmBikeInfraPoint[];
   activeWeekendTour: WeekendTour | null;
   selectedSequenceId: string | null;
   fromEndpoint: RouteEndpoint;
@@ -280,6 +282,7 @@ export default function MapView({
   customDestinationNodes,
   commentCountsByTarget,
   activeRoute,
+  bikeInfraPoints = [],
   activeWeekendTour,
   selectedSequenceId,
   fromEndpoint,
@@ -461,16 +464,83 @@ export default function MapView({
         });
       }
 
+      if (!map.getSource('bike-infra')) {
+        map.addSource('bike-infra', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] },
+        });
+      }
+
+      if (!map.getLayer('bike-infra-layer')) {
+        const t = getDesignTokens();
+        map.addLayer({
+          id: 'bike-infra-layer',
+          type: 'circle',
+          source: 'bike-infra',
+          paint: {
+            'circle-radius': 6.5,
+            'circle-color': [
+              'match',
+              ['get', 'kind'],
+              'charging',
+              t.hubAmber,
+              'repair',
+              t.ecoEmerald,
+              t.transitCyan,
+            ],
+            'circle-stroke-width': 2,
+            'circle-stroke-color': t.surfaceWhite,
+            'circle-opacity': 0.95,
+          },
+        });
+      }
+
       setMapReady(true);
     };
 
     map.on('style.load', attachLayers);
+
+    map.on('mouseenter', 'bike-infra-layer', () => {
+      map.getCanvas().style.cursor = 'pointer';
+    });
+    map.on('mouseleave', 'bike-infra-layer', () => {
+      map.getCanvas().style.cursor = '';
+    });
 
     map.on('movestart', () => {
       setHoveredPin(null);
     });
 
     map.on('click', (evt) => {
+      if (map.getLayer('bike-infra-layer')) {
+        const hits = map.queryRenderedFeatures(evt.point, { layers: ['bike-infra-layer'] });
+        if (hits.length > 0) {
+          const props = hits[0].properties || {};
+          const icon =
+            props.kind === 'charging' ? '⚡' : props.kind === 'repair' ? '🔧' : '💧';
+          const safeName = String(props.name || props.kindLabel || 'Rad-POI')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+          const safeLabel = String(props.kindLabel || '');
+          const safeDetails = props.details
+            ? `<div style="font-size:11px;opacity:0.85;margin-top:2px;">${String(props.details)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')}</div>`
+            : '';
+          const safeUrl = /^https:\/\/www\.openstreetmap\.org\//.test(String(props.osmUrl || ''))
+            ? `<a href="${String(props.osmUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:4px;font-size:11px;font-weight:700;">In OpenStreetMap öffnen ↗</a>`
+            : '';
+          new maplibregl.Popup({ offset: 10, closeButton: true })
+            .setLngLat(evt.lngLat)
+            .setHTML(
+              `<div style="font-family:inherit;font-size:12px;line-height:1.35;max-width:220px;"><strong>${icon} ${safeName}</strong><div style="font-size:11px;opacity:0.75;">${safeLabel} · ${props.distanceToRouteM} m ab Route</div>${safeDetails}${safeUrl}</div>`
+            )
+            .addTo(map);
+          return;
+        }
+      }
       setHoveredPin(null);
       mapClickCbRef.current(evt.lngLat.lng, evt.lngLat.lat);
     });
@@ -502,6 +572,30 @@ export default function MapView({
     if (!canvas) return;
     canvas.style.cursor = mapPickMode || sequencePickLabel ? 'crosshair' : '';
   }, [mapPickMode, sequencePickLabel]);
+
+  // Update live OSM bike infrastructure POIs (charging, repair, drinking water) along bike legs
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const source = map.getSource('bike-infra') as maplibregl.GeoJSONSource | undefined;
+    if (!source) return;
+    source.setData({
+      type: 'FeatureCollection',
+      features: bikeInfraPoints.map((pt) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [pt.lon, pt.lat] },
+        properties: {
+          id: pt.id,
+          name: pt.name,
+          kind: pt.kind,
+          kindLabel: pt.kindLabel,
+          distanceToRouteM: pt.distanceToRouteM,
+          details: pt.details || '',
+          osmUrl: pt.osmUrl,
+        },
+      })),
+    });
+  }, [bikeInfraPoints, mapReady]);
 
   // Update active route / weekend tour geometry and frame bounds
   useEffect(() => {
