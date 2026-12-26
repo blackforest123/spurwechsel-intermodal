@@ -1,4 +1,5 @@
 import type {
+  BikeSurfaceProfile,
   ComputedRoute,
   KnowledgeGraph,
   KnowledgeNode,
@@ -242,7 +243,8 @@ interface OsmBikeSegment {
 async function fetchBikeOrWalkSegment(
   from: [number, number],
   to: [number, number],
-  mode: 'bike' | 'walk'
+  mode: 'bike' | 'walk',
+  bikeSurfaceProfile: BikeSurfaceProfile = 'trekking'
 ): Promise<OsmBikeSegment> {
   const crowKm = haversineKm(from, to);
   const estKm = Number(Math.max(0.4, crowKm * 1.28).toFixed(1));
@@ -266,8 +268,9 @@ async function fetchBikeOrWalkSegment(
   }
 
   try {
-    const { fetchResilientOsmRoute } = await import('./osmBikeRouting');
-    const resolved = await fetchResilientOsmRoute(from, to, mode);
+    const { fetchResilientOsmRoute, mapBikeProfileToBrouter } = await import('./osmBikeRouting');
+    const brouterProfile = mode === 'bike' ? mapBikeProfileToBrouter(bikeSurfaceProfile) : 'shortest';
+    const resolved = await fetchResilientOsmRoute(from, to, mode, brouterProfile);
     if (!resolved) return fallback;
     return {
       coordinates: resolved.coordinates,
@@ -522,7 +525,8 @@ async function fetchDirectTransitousRoute(
 async function buildLiveRailPlusBikeLastMile(
   liveTransitRoute: ComputedRoute | null,
   to: RouteEndpoint,
-  profile: TravelProfile
+  profile: TravelProfile,
+  bikeSurfaceProfile: BikeSurfaceProfile = 'trekking'
 ): Promise<ComputedRoute | null> {
   if (!liveTransitRoute || profile === 'walk') return null;
 
@@ -549,7 +553,7 @@ async function buildLiveRailPlusBikeLastMile(
   const crowKm = haversineKm(exitCoords, to.coordinates);
   if (crowKm < 0.4 || crowKm > 45) return null;
 
-  const bikeSeg = await fetchBikeOrWalkSegment(exitCoords, to.coordinates, 'bike');
+  const bikeSeg = await fetchBikeOrWalkSegment(exitCoords, to.coordinates, 'bike', bikeSurfaceProfile);
   const keptLegs = liveTransitRoute.legs.slice(0, lastRailIdx + 1);
   const exitStationName = lastRailLeg.toLabelOverride || 'Zielbahnhof';
 
@@ -648,7 +652,8 @@ export async function computeFreeIntermodalRoutes(
   departureTime: string,
   travelDate: string,
   profile: TravelProfile,
-  preference: RoutePreference
+  preference: RoutePreference,
+  bikeSurfaceProfile: BikeSurfaceProfile = 'trekking'
 ): Promise<ComputedRoute[]> {
   if (from.id === to.id) return [];
 
@@ -682,18 +687,23 @@ export async function computeFreeIntermodalRoutes(
   // Run resilient OSM segments + Direct Bike + Live Door-to-Door Transit in parallel!
   const [firstMileSeg, lastMileSeg, directBikeSeg, liveTransitRoute] = await Promise.all([
     shouldBuildHubBridge && entry && entry.node.id !== from.id
-      ? fetchBikeOrWalkSegment(from.coordinates, entry.node.coordinates, activeMode)
+      ? fetchBikeOrWalkSegment(from.coordinates, entry.node.coordinates, activeMode, bikeSurfaceProfile)
       : Promise.resolve(null),
     shouldBuildHubBridge && exit && exit.node.id !== to.id
-      ? fetchBikeOrWalkSegment(exit.node.coordinates, to.coordinates, activeMode)
+      ? fetchBikeOrWalkSegment(exit.node.coordinates, to.coordinates, activeMode, bikeSurfaceProfile)
       : Promise.resolve(null),
     directCrowKm <= 115
-      ? fetchBikeOrWalkSegment(from.coordinates, to.coordinates, activeMode)
+      ? fetchBikeOrWalkSegment(from.coordinates, to.coordinates, activeMode, bikeSurfaceProfile)
       : Promise.resolve(null),
     fetchDirectTransitousRoute(from, to, travelDate, departureTime, profile),
   ]);
 
-  const liveRailBikeRoute = await buildLiveRailPlusBikeLastMile(liveTransitRoute, to, profile);
+  const liveRailBikeRoute = await buildLiveRailPlusBikeLastMile(
+    liveTransitRoute,
+    to,
+    profile,
+    bikeSurfaceProfile
+  );
   let hubBridgeRoute: ComputedRoute | null = null;
 
   if (shouldBuildHubBridge && entry && exit) {

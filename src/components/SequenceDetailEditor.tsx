@@ -608,9 +608,10 @@ export default function SequenceDetailEditor({
                   update({ bike_profile: e.target.value as BikeSurfaceProfile })
                 }
               >
-                <option value="trekking">Trekking / Radweg</option>
+                <option value="trekking">Trekking / Allround</option>
                 <option value="gravel">Gravel / Forstweg</option>
                 <option value="fastbike">Rennrad / Asphalt</option>
+                <option value="safety">Ruhige Radwege</option>
               </select>
             </label>
             <label className="seq-field">
@@ -648,8 +649,9 @@ export default function SequenceDetailEditor({
               type="button"
               className="btn"
               onClick={() => onDownloadSequenceGpx(sequence)}
+              title="Reine Radetappe als GPX teilen (z. B. direkt in OsmAnd Plus öffnen)"
             >
-              <Download size={13} /> Etappen-GPX
+              <Download size={13} /> OsmAnd / GPX
             </button>
           </div>
 

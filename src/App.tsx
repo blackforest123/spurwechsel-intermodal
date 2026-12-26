@@ -19,6 +19,7 @@ import {
   RefreshCw,
   Route,
   Search,
+  Share2,
   SlidersHorizontal,
   Tent,
   TrainFront,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react';
 import type {
   AssistLevel,
+  BikeSurfaceProfile,
   ComputedRoute,
   KnowledgeGraph,
   KnowledgeNode,
@@ -44,6 +46,8 @@ import {
   downloadWeekendTourGpx,
   downloadWeekendTourIcs,
   downloadWeekendTourJson,
+  exportBikeOnlyGpx,
+  exportSingleBikeLegGpx,
   getBookingLinks,
 } from './lib/exporters';
 import {
@@ -77,7 +81,11 @@ import {
   savePersonalProfile,
   VEHICLE_SPECS,
 } from './lib/personalProfile';
-import { fetchResilientOsmRoute } from './lib/osmBikeRouting';
+import {
+  BIKE_ROUTING_PROFILES,
+  fetchResilientOsmRoute,
+  mapBikeProfileToBrouter,
+} from './lib/osmBikeRouting';
 import {
   computeFreeIntermodalRoutes,
   inferCountryFromCoords,
@@ -171,6 +179,7 @@ export default function App() {
   const [toEndpoint, setToEndpoint] = useState<RouteEndpoint | null>(null);
   const [profile, setProfile] = useState<TravelProfile>('bike');
   const [preference, setPreference] = useState<RoutePreference>('balanced');
+  const [bikeRoutingProfile, setBikeRoutingProfile] = useState<BikeSurfaceProfile>('trekking');
   const [departureTime, setDepartureTime] = useState('09:15');
   const [travelDate, setTravelDate] = useState(todayIso);
 
@@ -367,7 +376,8 @@ export default function App() {
       departureTime,
       travelDate,
       profile,
-      preference
+      preference,
+      bikeRoutingProfile
     ).then((computed) => {
       if (!cancelled) {
         setBaseRoutes(computed);
@@ -380,7 +390,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [graph, fromEndpoint, toEndpoint, departureTime, travelDate, profile, preference]);
+  }, [graph, fromEndpoint, toEndpoint, departureTime, travelDate, profile, preference, bikeRoutingProfile]);
 
   // Apply optional manual OSM refinements, personal profile speeds/buffers, AND bike-share ranking
   const routes: ComputedRoute[] = useMemo(() => {
@@ -791,7 +801,7 @@ export default function App() {
 
   const handleEnrichBikeLegsWithOsm = async () => {
     if (!activeRoute) return;
-    const bikeLegs = activeRoute.legs.filter((l) => l.mode === 'bike' && !l.osmEnriched);
+    const bikeLegs = activeRoute.legs.filter((l) => l.mode === 'bike');
     if (bikeLegs.length === 0) return;
 
     setOsmLoading(true);
@@ -800,6 +810,7 @@ export default function App() {
     let enrichedCount = 0;
     let lastError = '';
     const nextOverrides: typeof osmOverrides = {};
+    const brouterProfile = mapBikeProfileToBrouter(bikeRoutingProfile);
 
     for (const leg of bikeLegs) {
       const fromCoords: [number, number] | undefined =
@@ -815,7 +826,7 @@ export default function App() {
       if (!fromCoords || !toCoords) continue;
 
       try {
-        const resolved = await fetchResilientOsmRoute(fromCoords, toCoords, 'bike', 'trekking');
+        const resolved = await fetchResilientOsmRoute(fromCoords, toCoords, 'bike', brouterProfile);
         if (resolved) {
           const key = `${leg.edgeId}:${leg.fromNodeId}->${leg.toNodeId}`;
           nextOverrides[key] = {
@@ -837,7 +848,7 @@ export default function App() {
       setOsmOverrides((prev) => ({ ...prev, ...nextOverrides }));
       setOsmMessage({
         kind: 'info',
-        text: `${enrichedCount} Rad-Etappe(n) mit metergenauer OpenStreetMap-Streckenführung & Höhenmetern aktualisiert.`,
+        text: `${enrichedCount} Rad-Etappe(n) im Profil „${BIKE_ROUTING_PROFILES[bikeRoutingProfile].shortLabel}“ mit OSM-Streckenführung & Höhenmetern aktualisiert.`,
       });
     } else {
       setOsmMessage({
@@ -1143,6 +1154,31 @@ export default function App() {
                 </select>
               </label>
             </div>
+
+            {profile === 'bike' && (
+              <div>
+                <div className="field-label" style={{ marginBottom: 5 }}>
+                  Rad-Routing (BRouter OSM)
+                </div>
+                <div className="presets-bar" role="group" aria-label="Rad-Routing-Profil">
+                  {(['trekking', 'gravel', 'fastbike', 'safety'] as BikeSurfaceProfile[]).map(
+                    (bp) => (
+                      <button
+                        key={bp}
+                        type="button"
+                        className={`preset-chip${bikeRoutingProfile === bp ? ' preset-chip--active' : ''}`}
+                        onClick={() => {
+                          setBikeRoutingProfile(bp);
+                          setOsmOverrides({});
+                        }}
+                      >
+                        {BIKE_ROUTING_PROFILES[bp].shortLabel}
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+            )}
 
             <div>
               <div className="field-label" style={{ marginBottom: 6 }}>
@@ -1520,6 +1556,19 @@ export default function App() {
                             {leg.bikeCarriage.notes}
                           </div>
 
+                          {leg.mode === 'bike' && leg.geometry.length >= 2 && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+                              <button
+                                type="button"
+                                className="preset-chip"
+                                onClick={() => exportSingleBikeLegGpx(leg, nodeMap, 'share')}
+                                title="Nur diese Rad-Etappe (ohne Zug) als GPX direkt in OsmAnd Plus teilen oder laden"
+                              >
+                                <Share2 size={11} /> In OsmAnd / GPX öffnen
+                              </button>
+                            </div>
+                          )}
+
                           <button
                             type="button"
                             className="leg-station-btn"
@@ -1575,7 +1624,7 @@ export default function App() {
                 </button>
               </div>
 
-              {hasUnenrichedBikeLegs && (
+              {(hasUnenrichedBikeLegs || activeRoute.bikeDistanceKm > 0) && (
                 <button
                   id="btn-enrich-osm"
                   type="button"
@@ -1585,16 +1634,28 @@ export default function App() {
                 >
                   <RefreshCw size={14} />
                   {osmLoading
-                    ? 'Lade OpenStreetMap-Radstrecke …'
-                    : 'Rad-Etappe per OSM (BRouter) verfeinern'}
+                    ? `Berechne Radstrecke (${BIKE_ROUTING_PROFILES[bikeRoutingProfile].shortLabel}) …`
+                    : `Rad-Etappe per OSM (${BIKE_ROUTING_PROFILES[bikeRoutingProfile].shortLabel}) berechnen`}
                 </button>
               )}
 
-              {/* Hub Exports */}
+              {/* Hub Exports & OsmAnd Plus Share */}
               <div>
                 <div className="field-label" style={{ marginBottom: 6 }}>
-                  Hub-Exporte &amp; Kalender
+                  Navigation (OsmAnd Plus) · GPX &amp; Kalender
                 </div>
+                {activeRoute.bikeDistanceKm > 0 && (
+                  <button
+                    id="btn-share-osmand-bike-gpx"
+                    type="button"
+                    className="btn btn--primary btn--full"
+                    style={{ marginBottom: 6 }}
+                    onClick={() => exportBikeOnlyGpx(activeRoute, nodeMap, 'share')}
+                    title="Exportiert ausschließlich die Rad-Etappe(n) ohne Zugstrecke – auf dem iPhone direkt über Teilen → OsmAnd Maps"
+                  >
+                    <Share2 size={14} /> Reines Rad-GPX → OsmAnd teilen
+                  </button>
+                )}
                 <div className="action-row">
                   <button
                     id="btn-export-gpx"
@@ -1602,7 +1663,7 @@ export default function App() {
                     className="btn"
                     onClick={() => downloadRouteGpx(activeRoute, nodeMap)}
                   >
-                    <Download size={14} /> GPX-Datei
+                    <Download size={14} /> Gesamt-GPX
                   </button>
                   <button
                     id="btn-export-ics"

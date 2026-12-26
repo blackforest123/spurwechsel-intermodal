@@ -5,6 +5,22 @@
  *    + Open-Meteo Elevation API for realistic elevation gain if BRouter times out or fails.
  */
 
+import type { BikeSurfaceProfile } from '../types/graph';
+
+export const BIKE_ROUTING_PROFILES: Record<
+  BikeSurfaceProfile,
+  { id: BikeSurfaceProfile; label: string; shortLabel: string; brouter: string }
+> = {
+  trekking: { id: 'trekking', label: 'Trekking / Allround', shortLabel: 'Trekking', brouter: 'trekking' },
+  gravel: { id: 'gravel', label: 'Gravel / Forstweg', shortLabel: 'Gravel', brouter: 'mtb' },
+  fastbike: { id: 'fastbike', label: 'Rennrad / Asphalt', shortLabel: 'Rennrad', brouter: 'fastbike' },
+  safety: { id: 'safety', label: 'Ruhige Radwege', shortLabel: 'Ruhig', brouter: 'safety' },
+};
+
+export function mapBikeProfileToBrouter(profile: BikeSurfaceProfile = 'trekking'): string {
+  return BIKE_ROUTING_PROFILES[profile]?.brouter || 'trekking';
+}
+
 export interface OsmRouteSegmentResult {
   coordinates: [number, number][];
   distanceKm: number;

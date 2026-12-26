@@ -61,7 +61,7 @@ export interface WeekendTourDay {
 
 export type SequenceKind = 'transit' | 'bike_stage' | 'overnight';
 export type SequenceStatus = 'planned' | 'requested' | 'booked' | 'verified';
-export type BikeSurfaceProfile = 'trekking' | 'gravel' | 'fastbike';
+export type BikeSurfaceProfile = 'trekking' | 'gravel' | 'fastbike' | 'safety';
 
 export interface TourSequence {
   id: string;

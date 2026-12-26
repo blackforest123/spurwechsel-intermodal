@@ -483,9 +483,8 @@ export async function computeOsmRouteForSequence(
   elevation_gain_m: number;
   bike_duration_h: number;
 }> {
-  const { fetchResilientOsmRoute } = await import('./osmBikeRouting');
-  const brouterProfile =
-    profile === 'fastbike' ? 'fastbike' : profile === 'gravel' ? 'trekking' : 'trekking';
+  const { fetchResilientOsmRoute, mapBikeProfileToBrouter } = await import('./osmBikeRouting');
+  const brouterProfile = mapBikeProfileToBrouter(profile);
 
   const result = await fetchResilientOsmRoute(fromCoords, toCoords, 'bike', brouterProfile);
   if (!result) {

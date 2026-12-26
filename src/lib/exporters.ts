@@ -1,4 +1,4 @@
-import type { ComputedRoute, KnowledgeNode } from '../types/graph';
+import type { ComputedRoute, KnowledgeNode, RouteLeg } from '../types/graph';
 
 function escapeXml(value: string): string {
   return value
@@ -30,6 +30,138 @@ function triggerDownload(filename: string, content: string, mimeType: string) {
   anchor.click();
   anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Opens the native iOS / Android Share Sheet (e.g. "In OsmAnd Maps öffnen") when supported,
+ * and falls back smoothly to a standard .gpx file download on desktop browsers.
+ */
+export async function shareOrDownloadGpx(
+  filename: string,
+  xml: string,
+  title: string,
+  mode: 'share' | 'download' = 'share'
+): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  if (mode === 'share' && typeof navigator !== 'undefined' && typeof File !== 'undefined') {
+    try {
+      const file = new File([xml], filename, { type: 'application/gpx+xml' });
+      const canShareFiles =
+        typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+      if (canShareFiles && typeof navigator.share === 'function') {
+        await navigator.share({
+          title,
+          text: `${title} – GPX-Track für OsmAnd Plus / Rad-Navigation`,
+          files: [file],
+        });
+        return 'shared';
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return 'cancelled';
+      }
+      // Fall through to standard download if share failed
+    }
+  }
+
+  triggerDownload(filename, xml, 'application/gpx+xml;charset=utf-8');
+  return 'downloaded';
+}
+
+export function buildBikeLegsGpxString(
+  bikeLegs: RouteLeg[],
+  nodeMap: Map<string, KnowledgeNode>,
+  title: string
+): string {
+  const waypoints: string[] = [];
+  const tracks: string[] = [];
+
+  bikeLegs.forEach((leg, idx) => {
+    const fromName =
+      leg.fromLabelOverride || nodeMap.get(leg.fromNodeId)?.name || leg.fromNodeId;
+    const toName =
+      leg.toLabelOverride || nodeMap.get(leg.toNodeId)?.name || leg.toNodeId;
+
+    const firstPt = leg.geometry[0];
+    const lastPt = leg.geometry[leg.geometry.length - 1];
+    if (firstPt) {
+      waypoints.push(
+        `  <wpt lat="${firstPt[1].toFixed(6)}" lon="${firstPt[0].toFixed(6)}">\n` +
+          `    <name>${escapeXml(`Start Rad: ${fromName}`)}</name>\n` +
+          `    <sym>Flag, Green</sym>\n` +
+          `  </wpt>`
+      );
+    }
+    if (lastPt) {
+      waypoints.push(
+        `  <wpt lat="${lastPt[1].toFixed(6)}" lon="${lastPt[0].toFixed(6)}">\n` +
+          `    <name>${escapeXml(`Ziel Rad: ${toName}`)}</name>\n` +
+          `    <sym>Flag, Red</sym>\n` +
+          `  </wpt>`
+      );
+    }
+
+    const points = leg.geometry
+      .map((pt) => `      <trkpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}"></trkpt>`)
+      .join('\n');
+
+    tracks.push(
+      `  <trk>\n` +
+        `    <name>${escapeXml(
+          bikeLegs.length === 1
+            ? `Rad: ${fromName} → ${toName}`
+            : `Rad-Etappe ${idx + 1}: ${fromName} → ${toName}`
+        )}</name>\n` +
+        `    <type>cycling</type>\n` +
+        `    <desc>${escapeXml(`${leg.distanceKm} km, +${leg.elevationGainM} hm, ~${leg.durationMin} Min. (${leg.operator})`)}</desc>\n` +
+        `    <trkseg>\n${points}\n    </trkseg>\n` +
+        `  </trk>`
+    );
+  });
+
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<gpx version="1.1" creator="Spurwechsel (OsmAnd Bike Export)" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+    `  <metadata>\n` +
+    `    <name>${escapeXml(title)}</name>\n` +
+    `    <desc>${escapeXml('Reiner Fahrrad-Track ohne Bahnabschnitte – optimiert für OsmAnd Plus / Komoot / Garmin.')}</desc>\n` +
+    `    <time>${new Date().toISOString()}</time>\n` +
+    `  </metadata>\n` +
+    `${waypoints.join('\n')}\n` +
+    `${tracks.join('\n')}\n` +
+    `</gpx>\n`
+  );
+}
+
+export async function exportBikeOnlyGpx(
+  route: ComputedRoute,
+  nodeMap: Map<string, KnowledgeNode>,
+  mode: 'share' | 'download' = 'share'
+) {
+  const bikeLegs = route.legs.filter((l) => l.mode === 'bike' && l.geometry.length >= 2);
+  if (bikeLegs.length === 0) return 'cancelled' as const;
+
+  const first = bikeLegs[0];
+  const last = bikeLegs[bikeLegs.length - 1];
+  const start =
+    first.fromLabelOverride || nodeMap.get(first.fromNodeId)?.short_name || 'start';
+  const end =
+    last.toLabelOverride || nodeMap.get(last.toNodeId)?.short_name || 'ziel';
+  const title = `Radroute ${start} → ${end}`;
+  const xml = buildBikeLegsGpxString(bikeLegs, nodeMap, title);
+  return shareOrDownloadGpx(`spurwechsel-rad-${slugify(start)}-${slugify(end)}.gpx`, xml, title, mode);
+}
+
+export async function exportSingleBikeLegGpx(
+  leg: RouteLeg,
+  nodeMap: Map<string, KnowledgeNode>,
+  mode: 'share' | 'download' = 'share'
+) {
+  if (leg.geometry.length < 2) return 'cancelled' as const;
+  const start = leg.fromLabelOverride || nodeMap.get(leg.fromNodeId)?.short_name || 'start';
+  const end = leg.toLabelOverride || nodeMap.get(leg.toNodeId)?.short_name || 'ziel';
+  const title = `Rad-Etappe ${start} → ${end}`;
+  const xml = buildBikeLegsGpxString([leg], nodeMap, title);
+  return shareOrDownloadGpx(`spurwechsel-rad-${slugify(start)}-${slugify(end)}.gpx`, xml, title, mode);
 }
 
 export function buildGpxString(route: ComputedRoute, nodeMap: Map<string, KnowledgeNode>): string {
@@ -192,10 +324,11 @@ export function downloadWeekendTourGpx(tour: import('../types/graph').WeekendTou
     `${tracks.join('\n')}\n` +
     `</gpx>\n`;
 
-  triggerDownload(
+  return shareOrDownloadGpx(
     `spurwechsel-wochenende-${slugify(tour.id)}.gpx`,
     xml,
-    'application/gpx+xml;charset=utf-8'
+    `Wochenendtour: ${tour.title}`,
+    'share'
   );
 }
 
@@ -217,6 +350,7 @@ export function downloadSequenceGpx(
     waypoints.push(
       `  <wpt lat="${seq.from_coordinates[1].toFixed(6)}" lon="${seq.from_coordinates[0].toFixed(6)}">\n` +
         `    <name>${escapeXml(`Start: ${seq.from_name || 'Etappenstart'}`)}</name>\n` +
+        `    <sym>Flag, Green</sym>\n` +
         `  </wpt>`
     );
   }
@@ -224,6 +358,7 @@ export function downloadSequenceGpx(
     waypoints.push(
       `  <wpt lat="${seq.to_coordinates[1].toFixed(6)}" lon="${seq.to_coordinates[0].toFixed(6)}">\n` +
         `    <name>${escapeXml(`Ziel: ${seq.to_name || 'Etappenziel'}`)}</name>\n` +
+        `    <sym>Flag, Red</sym>\n` +
         `  </wpt>`
     );
   }
@@ -232,6 +367,7 @@ export function downloadSequenceGpx(
       `  <wpt lat="${seq.location_coordinates[1].toFixed(6)}" lon="${seq.location_coordinates[0].toFixed(6)}">\n` +
         `    <name>${escapeXml(seq.location_name || seq.title)}</name>\n` +
         `    <desc>${escapeXml(`${seq.summary}${seq.notes ? ` | ${seq.notes}` : ''}`)}</desc>\n` +
+        `    <sym>Campground</sym>\n` +
         `  </wpt>`
     );
   }
@@ -240,6 +376,7 @@ export function downloadSequenceGpx(
     pts.length >= 2
       ? `  <trk>\n` +
         `    <name>${escapeXml(`${tour.title} – Sequenz ${seq.order}: ${seq.title}`)}</name>\n` +
+        `    <type>cycling</type>\n` +
         `    <trkseg>\n` +
         pts.map((pt) => `      <trkpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}"></trkpt>`).join('\n') +
         `\n    </trkseg>\n` +
@@ -258,10 +395,11 @@ export function downloadSequenceGpx(
     trkXml +
     `</gpx>\n`;
 
-  triggerDownload(
+  return shareOrDownloadGpx(
     `spurwechsel-${slugify(tour.id)}-seq-${seq.order}-${slugify(seq.day_label)}.gpx`,
     xml,
-    'application/gpx+xml;charset=utf-8'
+    `${seq.day_label} · ${seq.title}`,
+    'share'
   );
 }
 
