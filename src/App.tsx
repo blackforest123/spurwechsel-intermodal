@@ -20,6 +20,7 @@ import {
   ExternalLink,
   Footprints,
   Leaf,
+  LocateFixed,
   Map as MapIcon,
   MoreHorizontal,
   MessageSquarePlus,
@@ -30,6 +31,7 @@ import {
   Search,
   Share2,
   SlidersHorizontal,
+  Sparkles,
   Star,
   Tent,
   ThumbsDown,
@@ -128,6 +130,7 @@ import {
   type EventInput,
 } from './lib/customEventStore';
 import { loadEventsStays2027 } from './lib/eventsStaysLoader';
+import { getBrowserLiveLocation, pickInspiringDestination } from './lib/liveLocation';
 import {
   resolveRouteBookingStations,
   type ResolvedRouteBookingStations,
@@ -346,6 +349,10 @@ export default function App() {
   const [bookingCopied, setBookingCopied] = useState(false);
 
   const [eventsStaysNodes, setEventsStaysNodes] = useState<KnowledgeNode[]>([]);
+  const userOverrodeStartRef = useRef(false);
+  const userOverrodeEndRef = useRef(false);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [inspireCycle, setInspireCycle] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -457,9 +464,27 @@ export default function App() {
           if (!cancelled) {
             setGraph(data);
             const fr = data.nodes.find((n) => n.id === 'freiburg-hbf');
-            const colmar = data.nodes.find((n) => n.id === 'colmar');
-            if (fr) setFromEndpoint(nodeToEndpoint(fr));
-            if (colmar) setToEndpoint(nodeToEndpoint(colmar));
+            const fallbackOrigin = fr ? nodeToEndpoint(fr) : null;
+            if (fallbackOrigin && !userOverrodeStartRef.current) {
+              setFromEndpoint(fallbackOrigin);
+              if (!userOverrodeEndRef.current) {
+                const pick = pickInspiringDestination(fallbackOrigin, data.nodes, 0);
+                if (pick) setToEndpoint(pick);
+              }
+            }
+            // Attempt automatic live GPS start (unless user picks an alternative start manually)
+            setGpsLoading(true);
+            getBrowserLiveLocation().then((liveEp) => {
+              if (cancelled) return;
+              setGpsLoading(false);
+              if (liveEp && !userOverrodeStartRef.current) {
+                setFromEndpoint(liveEp);
+                if (!userOverrodeEndRef.current) {
+                  const pick = pickInspiringDestination(liveEp, data.nodes, 0);
+                  if (pick) setToEndpoint(pick);
+                }
+              }
+            });
           }
           return;
         } catch (err) {
@@ -1036,6 +1061,8 @@ export default function App() {
 
   const handleSwap = () => {
     if (!fromEndpoint || !toEndpoint) return;
+    userOverrodeStartRef.current = true;
+    userOverrodeEndRef.current = true;
     setFromEndpoint(toEndpoint);
     setToEndpoint(fromEndpoint);
     setViaStops((prev) => (prev.length > 1 ? [...prev].reverse() : prev));
@@ -1665,6 +1692,7 @@ export default function App() {
                   customNodes={customDestinationNodes}
                   pickingOnMap={mapPickMode === 'start'}
                   onSelect={(ep) => {
+                    userOverrodeStartRef.current = true;
                     setFromEndpoint(ep);
                     setMapPickMode(null);
                   }}
@@ -1683,6 +1711,7 @@ export default function App() {
                   customNodes={customDestinationNodes}
                   pickingOnMap={mapPickMode === 'end'}
                   onSelect={(ep) => {
+                    userOverrodeEndRef.current = true;
                     setToEndpoint(ep);
                     setMapPickMode(null);
                     // Picking an event as destination jumps to its date (future dates only)
@@ -1785,6 +1814,50 @@ export default function App() {
               <span>Ohne Fernverkehr</span>
               <span className="regio-toggle-hint">nur Regio · meist ohne Reservierung</span>
             </label>
+
+            <div className="location-quick-row">
+              <button
+                id="btn-use-live-location"
+                type="button"
+                className="location-quick-btn"
+                disabled={gpsLoading}
+                onClick={async () => {
+                  userOverrodeStartRef.current = false;
+                  setGpsLoading(true);
+                  const liveEp = await getBrowserLiveLocation();
+                  setGpsLoading(false);
+                  if (liveEp) {
+                    setFromEndpoint(liveEp);
+                    setMapNotice(null);
+                  } else {
+                    setMapNotice(
+                      'Live-Standort nicht verfügbar oder außerhalb DE/CH/FR/AT/Nord-IT – du kannst Start frei eingeben.'
+                    );
+                  }
+                }}
+              >
+                <LocateFixed size={13} />
+                <span>{gpsLoading ? 'Standort …' : 'Live-Standort'}</span>
+              </button>
+              <button
+                id="btn-inspire-under-3h"
+                type="button"
+                className="location-quick-btn"
+                onClick={() => {
+                  if (!graph || !fromEndpoint) return;
+                  const nextCycle = inspireCycle + 1;
+                  setInspireCycle(nextCycle);
+                  userOverrodeEndRef.current = false;
+                  const pool = [...graph.nodes, ...eventsStaysNodes];
+                  const pick = pickInspiringDestination(fromEndpoint, pool, nextCycle);
+                  if (pick) setToEndpoint(pick);
+                }}
+                title="Ein spannendes Ziel vorschlagen, das per Zug & Rad gut in unter 3 Std. erreichbar ist"
+              >
+                <Sparkles size={13} />
+                <span>Anderes &lt; 3 h Ziel</span>
+              </button>
+            </div>
 
             {viaStops.length > 0 && (
               <div className="via-active-strip" role="region" aria-label="Aktive Zwischenstationen">

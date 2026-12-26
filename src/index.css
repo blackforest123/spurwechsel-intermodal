@@ -653,6 +653,43 @@ select {
   color: var(--pine-700);
 }
 
+.location-quick-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.location-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-elevated);
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.location-quick-btn:hover:not(:disabled) {
+  border-color: var(--rail-500);
+  background: var(--rail-100);
+  color: var(--rail-700);
+}
+
+.location-quick-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .timeline {
   display: flex;
   flex-direction: column;
