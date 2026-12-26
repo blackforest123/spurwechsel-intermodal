@@ -39,6 +39,8 @@ export interface KnowledgeNode {
   event_date_label?: string;
   event_url?: string;
   event_category?: string;
+  /** Optional link to the nearest rail backbone hub ID (used by slim event/stay records) */
+  nearest_hub_id?: string;
   placeholders: {
     community_feedback_count: number;
     linked_accommodations: string[];

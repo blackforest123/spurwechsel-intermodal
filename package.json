@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && mkdir -p dist/data && cp data/knowledge-graph.json dist/data/knowledge-graph.json",
+    "build": "tsc --noEmit && vite build && mkdir -p dist/data && cp data/knowledge-graph.json dist/data/knowledge-graph.json && cp data/events_stays_2027.json dist/data/events_stays_2027.json",
     "preview": "vite preview",
     "start": "node server.js"
   },

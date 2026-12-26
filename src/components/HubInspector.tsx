@@ -41,6 +41,9 @@ interface HubInspectorProps {
   onAddComment: (input: NewCommentInput) => void;
   onDeleteComment: (commentId: string) => void;
   onOpenLegalRules?: () => void;
+  linkedEvents?: KnowledgeNode[];
+  linkedAccommodations?: KnowledgeNode[];
+  onSelectNode?: (node: KnowledgeNode) => void;
 }
 
 const ELEVATOR_LABELS: Record<ElevatorStatus, { label: string; badgeClass: string }> = {
@@ -82,6 +85,9 @@ export default function HubInspector({
   onAddComment,
   onDeleteComment,
   onOpenLegalRules,
+  linkedEvents = [],
+  linkedAccommodations = [],
+  onSelectNode,
 }: HubInspectorProps) {
   const [detailsOpen, setDetailsOpen] = useState(node.type === 'custom_destination');
   const [composerOpen, setComposerOpen] = useState(node.type === 'custom_destination');
@@ -347,6 +353,66 @@ export default function HubInspector({
                   </div>
                 )}
               </>
+            )}
+
+            {/* Linked Events & Bike-Friendly Accommodations (via nearest_hub_id / placeholders) */}
+            {linkedEvents.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <h3 className="inspector-section-title" style={{ margin: 0 }}>
+                  Events ab diesem Hub ({linkedEvents.length})
+                </h3>
+                <div className="deeplink-list">
+                  {linkedEvents.map((evt) => (
+                    <button
+                      key={evt.id}
+                      type="button"
+                      className="deeplink-item"
+                      style={{ width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit' }}
+                      onClick={() => onSelectNode?.(evt)}
+                    >
+                      <div>
+                        <strong>{evt.name}</strong>
+                        <span className="deeplink-scope">
+                          {evt.event_date_label || evt.event_date || ''}
+                          {evt.event_category ? ` · ${evt.event_category}` : ''}
+                          {evt.elevator_notes ? ` · ${evt.elevator_notes}` : ''}
+                        </span>
+                      </div>
+                      <ArrowRight size={13} color="var(--rail-700)" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {linkedAccommodations.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <h3 className="inspector-section-title" style={{ margin: 0 }}>
+                  Radfreundliche Unterkünfte ({linkedAccommodations.length})
+                </h3>
+                <div className="deeplink-list">
+                  {linkedAccommodations.map((stay) => (
+                    <button
+                      key={stay.id}
+                      type="button"
+                      className="deeplink-item"
+                      style={{ width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit' }}
+                      onClick={() => onSelectNode?.(stay)}
+                    >
+                      <div>
+                        <strong>{stay.name}</strong>
+                        <span className="deeplink-scope">
+                          {stay.region_label}
+                          {stay.bike_infrastructure.length > 0
+                            ? ` · ${stay.bike_infrastructure.join(' · ')}`
+                            : ''}
+                        </span>
+                      </div>
+                      <ArrowRight size={13} color="var(--rail-700)" />
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
 
             {/* Live OpenStreetMap search for bike repair stations, shops, campsites, huts & bike hotels */}

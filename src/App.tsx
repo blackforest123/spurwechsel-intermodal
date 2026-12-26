@@ -127,6 +127,7 @@ import {
   loadStaticExtraEvents,
   type EventInput,
 } from './lib/customEventStore';
+import { loadEventsStays2027 } from './lib/eventsStaysLoader';
 import {
   resolveRouteBookingStations,
   type ResolvedRouteBookingStations,
@@ -344,10 +345,15 @@ export default function App() {
   } | null>(null);
   const [bookingCopied, setBookingCopied] = useState(false);
 
+  const [eventsStaysNodes, setEventsStaysNodes] = useState<KnowledgeNode[]>([]);
+
   useEffect(() => {
     let cancelled = false;
     loadStaticExtraEvents().then((events) => {
       if (!cancelled) setStaticExtraEvents(events);
+    });
+    loadEventsStays2027().then((nodes) => {
+      if (!cancelled) setEventsStaysNodes(nodes);
     });
     return () => {
       cancelled = true;
@@ -493,10 +499,16 @@ export default function App() {
     return nodes;
   }, [staticExtraEvents, customEvents, existingNodeIds]);
 
-  const customDestinationNodes = useMemo(
-    () => [...commentDestinationNodes, ...customEventNodes],
-    [commentDestinationNodes, customEventNodes]
-  );
+  const customDestinationNodes = useMemo(() => {
+    const seen = new Set(existingNodeIds);
+    const merged: KnowledgeNode[] = [];
+    for (const n of [...commentDestinationNodes, ...customEventNodes, ...eventsStaysNodes]) {
+      if (seen.has(n.id)) continue;
+      seen.add(n.id);
+      merged.push(n);
+    }
+    return merged;
+  }, [commentDestinationNodes, customEventNodes, eventsStaysNodes, existingNodeIds]);
 
   const nodeMap = useMemo(() => {
     const map = new Map<string, KnowledgeNode>();
@@ -506,6 +518,49 @@ export default function App() {
     for (const c of customDestinationNodes) map.set(c.id, c);
     return map;
   }, [graph, customDestinationNodes]);
+
+  // Index events & bike-friendly stays by nearest_hub_id (plus existing placeholders.linked_*)
+  const linkedByHub = useMemo(() => {
+    const map = new Map<string, { events: KnowledgeNode[]; accommodations: KnowledgeNode[] }>();
+    const ensure = (hubId: string) => {
+      let bucket = map.get(hubId);
+      if (!bucket) {
+        bucket = { events: [], accommodations: [] };
+        map.set(hubId, bucket);
+      }
+      return bucket;
+    };
+    const pushUnique = (list: KnowledgeNode[], item: KnowledgeNode) => {
+      if (!list.some((x) => x.id === item.id)) list.push(item);
+    };
+
+    for (const node of nodeMap.values()) {
+      if (node.nearest_hub_id) {
+        const bucket = ensure(node.nearest_hub_id);
+        if (node.type === 'event') pushUnique(bucket.events, node);
+        else if (node.type === 'accommodation') pushUnique(bucket.accommodations, node);
+      }
+      if (node.placeholders?.linked_events?.length) {
+        const bucket = ensure(node.id);
+        for (const eid of node.placeholders.linked_events) {
+          const target = nodeMap.get(eid);
+          if (target) pushUnique(bucket.events, target);
+        }
+      }
+      if (node.placeholders?.linked_accommodations?.length) {
+        const bucket = ensure(node.id);
+        for (const aid of node.placeholders.linked_accommodations) {
+          const target = nodeMap.get(aid);
+          if (target) pushUnique(bucket.accommodations, target);
+        }
+      }
+    }
+
+    for (const bucket of map.values()) {
+      bucket.events.sort((a, b) => (a.event_date || '').localeCompare(b.event_date || ''));
+    }
+    return map;
+  }, [nodeMap]);
 
   const commentCountsByTarget = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -753,8 +808,9 @@ export default function App() {
     () => [
       ...(graph ? graph.nodes.filter((n) => n.type === 'event') : []),
       ...customEventNodes,
+      ...eventsStaysNodes.filter((n) => n.type === 'event'),
     ],
-    [graph, customEventNodes]
+    [graph, customEventNodes, eventsStaysNodes]
   );
 
   const discoverCatalog = useMemo(
@@ -2787,6 +2843,9 @@ export default function App() {
         <HubInspector
           node={inspectedNode}
           comments={inspectedComments}
+          linkedEvents={linkedByHub.get(inspectedNode.id)?.events || []}
+          linkedAccommodations={linkedByHub.get(inspectedNode.id)?.accommodations || []}
+          onSelectNode={(target) => setInspectedNode(target)}
           onClose={() => setInspectedNode(null)}
           onSetStart={(node) => {
             setFromEndpoint(nodeToEndpoint(node));
