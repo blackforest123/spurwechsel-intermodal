@@ -7,10 +7,10 @@ import {
   CheckCircle2,
   Compass,
   Crosshair,
-  Download,
   ExternalLink,
   RefreshCw,
   Route,
+  Share2,
   Tent,
   TrainFront,
   Trash2,
@@ -31,6 +31,7 @@ import {
 } from '../lib/weekendTourStore';
 import { fetchLiveRailDepartures } from '../lib/liveTransit';
 import { inferCountryFromCoords } from '../lib/freeRouting';
+import { getOsmAndDirectUrl } from '../lib/exporters';
 import {
   ASSIST_SPECS,
   getTotalSystemMassKg,
@@ -649,11 +650,25 @@ export default function SequenceDetailEditor({
               type="button"
               className="btn"
               onClick={() => onDownloadSequenceGpx(sequence)}
-              title="Reine Radetappe als GPX teilen (z. B. direkt in OsmAnd Plus öffnen)"
+              title="Reine Radetappe als GPX über das Teilen-Menü an OsmAnd Plus senden"
             >
-              <Download size={13} /> OsmAnd / GPX
+              <Share2 size={13} /> GPX → OsmAnd
             </button>
           </div>
+          {sequence.to_coordinates && (
+            <a
+              className="btn btn--full"
+              href={getOsmAndDirectUrl(
+                sequence.to_coordinates[1],
+                sequence.to_coordinates[0],
+                sequence.to_name || sequence.title,
+                'navigate'
+              )}
+              title="Öffnet OsmAnd Maps mit 1 Tipp direkt am Etappenziel (ohne GPX-Datei)"
+            >
+              <ExternalLink size={13} /> Etappenziel direkt in OsmAnd öffnen
+            </a>
+          )}
 
           {osmNotice && (
             <div

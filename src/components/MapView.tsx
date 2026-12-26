@@ -1,11 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
-import { AlertTriangle, Compass, Crosshair, Layers, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Compass,
+  Crosshair,
+  ExternalLink,
+  Flag,
+  Info,
+  Layers,
+  MapPin,
+  Share2,
+  X,
+} from 'lucide-react';
 import type {
   ComputedRoute,
   KnowledgeGraph,
   KnowledgeNode,
   RouteEndpoint,
+  TourSequence,
   WeekendTour,
 } from '../types/graph';
 
@@ -25,8 +37,100 @@ interface MapViewProps {
   onCancelMapPick: () => void;
   onToggleKnowledgeOverlay: () => void;
   onSelectNode: (node: KnowledgeNode) => void;
+  onSetStartNode: (node: KnowledgeNode) => void;
+  onSetEndNode: (node: KnowledgeNode) => void;
   onSelectSequence: (sequenceId: string | null) => void;
+  onShareSequenceGpx?: (sequence: TourSequence) => void;
   onMapClickLocation: (lng: number, lat: number) => void;
+}
+
+interface HoveredPin {
+  id: string;
+  x: number;
+  y: number;
+  placeBelow: boolean;
+  badge: string;
+  badgeTone:
+    | 'start'
+    | 'end'
+    | 'rail'
+    | 'bike'
+    | 'overnight'
+    | 'region'
+    | 'event'
+    | 'accommodation';
+  title: string;
+  subtitle: string;
+  infoLine?: string;
+  commentCount?: number;
+  coordinates: [number, number];
+  node?: KnowledgeNode;
+  isStart?: boolean;
+  isEnd?: boolean;
+  sequence?: TourSequence;
+}
+
+const NODE_INITIALS: Record<string, string> = {
+  'freiburg-hbf': 'FR',
+  offenburg: 'OG',
+  'basel-sbb': 'BS',
+  'zuerich-hb': 'ZH',
+  colmar: 'CO',
+  breisach: 'BR',
+  titisee: 'TI',
+  loerrach: 'LÖ',
+  mulhouse: 'ML',
+  'feldberg-pass': 'FB',
+  kaiserstuhl: 'KS',
+  'neuf-brisach': 'NB',
+  markgraeflerland: 'MG',
+  'elsass-weinstrasse': 'EW',
+  'jura-doubs': 'JD',
+  glottertal: 'GL',
+};
+
+function getNodeInitials(node: KnowledgeNode): string {
+  if (node.type === 'accommodation') return '⌂';
+  if (node.type === 'event') return '★';
+  if (node.type === 'custom_destination') return '✦';
+  if (NODE_INITIALS[node.id]) return NODE_INITIALS[node.id];
+
+  const clean = (node.short_name || node.name)
+    .replace(/[^A-Za-zÄÖÜäöüß\s-]/g, ' ')
+    .trim();
+  const words = clean.split(/[\s-]+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  }
+  return clean.slice(0, 2).toUpperCase() || '•';
+}
+
+function endpointAsVirtualNode(ep: RouteEndpoint): KnowledgeNode {
+  return {
+    id: ep.id,
+    type: 'custom_destination',
+    is_core_hub: false,
+    name: ep.name,
+    short_name: ep.shortName,
+    region_label: ep.subtitle,
+    country: ep.country,
+    coordinates: ep.coordinates,
+    elevation_m: 300,
+    available_modes: ['bike', 'walk'],
+    accessibility_notes: 'Frei gewählter Punkt in der Region Freiburg / Elsass / Schweiz.',
+    elevator_status: 'step_free',
+    elevator_notes: 'Eigene Tipps zu Radwegen, Einkehr oder ÖPNV-Anbindung ergänzen.',
+    bike_transfer_rating: 4.5,
+    recommended_transfer_min: { walk: 3, bike: 5, accessible: 5 },
+    bike_infrastructure: ['Freie intermodale Anreise über nahegelegene Hubs'],
+    community_notes: [],
+    last_verified_at: new Date().toISOString().slice(0, 10),
+    placeholders: {
+      community_feedback_count: 0,
+      linked_accommodations: [],
+      linked_events: [],
+    },
+  };
 }
 
 const MODE_COLORS: Record<string, string> = {
@@ -185,20 +289,68 @@ export default function MapView({
   onCancelMapPick,
   onToggleKnowledgeOverlay,
   onSelectNode,
+  onSetStartNode,
+  onSetEndNode,
   onSelectSequence,
+  onShareSequenceGpx,
   onMapClickLocation,
 }: MapViewProps) {
+  const stageRef = useRef<HTMLElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const fallbackAppliedRef = useRef(false);
   const mapClickCbRef = useRef(onMapClickLocation);
+  const hoverCloseTimerRef = useRef<number | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [hoveredPin, setHoveredPin] = useState<HoveredPin | null>(null);
 
   useEffect(() => {
     mapClickCbRef.current = onMapClickLocation;
   }, [onMapClickLocation]);
+
+  const cancelCloseHover = useCallback(() => {
+    if (hoverCloseTimerRef.current !== null) {
+      window.clearTimeout(hoverCloseTimerRef.current);
+      hoverCloseTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleCloseHover = useCallback(
+    (delayMs = 200) => {
+      cancelCloseHover();
+      hoverCloseTimerRef.current = window.setTimeout(() => {
+        setHoveredPin(null);
+        hoverCloseTimerRef.current = null;
+      }, delayMs);
+    },
+    [cancelCloseHover]
+  );
+
+  const openHoverForCoords = useCallback(
+    (pin: Omit<HoveredPin, 'x' | 'y' | 'placeBelow'>) => {
+      const map = mapRef.current;
+      const stage = stageRef.current;
+      if (!map || !stage) return;
+      cancelCloseHover();
+      const projected = map.project(pin.coordinates);
+      const width = stage.clientWidth || 640;
+      const clampedX = Math.max(132, Math.min(width - 132, projected.x));
+      const placeBelow = projected.y < 165;
+      setHoveredPin({
+        ...pin,
+        x: clampedX,
+        y: projected.y,
+        placeBelow,
+      });
+    },
+    [cancelCloseHover]
+  );
+
+  useEffect(() => {
+    return () => cancelCloseHover();
+  }, [cancelCloseHover]);
 
   // Initialize MapLibre instance once
   useEffect(() => {
@@ -230,8 +382,8 @@ export default function MapView({
           filter: ['in', ['get', 'mode'], ['literal', ['rail', 'sbahn', 'bus']]],
           paint: {
             'line-color': ['get', 'color'],
-            'line-width': 2.4,
-            'line-opacity': 0.28,
+            'line-width': 2.1,
+            'line-opacity': 0.22,
           },
         });
       }
@@ -244,8 +396,8 @@ export default function MapView({
           filter: ['in', ['get', 'mode'], ['literal', ['bike', 'walk']]],
           paint: {
             'line-color': ['get', 'color'],
-            'line-width': 2.1,
-            'line-opacity': 0.3,
+            'line-width': 1.9,
+            'line-opacity': 0.22,
             'line-dasharray': [2.5, 2],
           },
         });
@@ -291,7 +443,12 @@ export default function MapView({
 
     map.on('style.load', attachLayers);
 
+    map.on('movestart', () => {
+      setHoveredPin(null);
+    });
+
     map.on('click', (evt) => {
+      setHoveredPin(null);
       mapClickCbRef.current(evt.lngLat.lng, evt.lngLat.lat);
     });
 
@@ -327,6 +484,8 @@ export default function MapView({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
+
+    setHoveredPin(null);
 
     const source = map.getSource('active-route') as maplibregl.GeoJSONSource | undefined;
     if (source) {
@@ -435,7 +594,7 @@ export default function MapView({
     });
   }, [selectedNodeId, mapReady, activeWeekendTour, graph, customDestinationNodes]);
 
-  // Render interactive markers for hubs, regions, custom community destinations, weekend sequences, and free start/end pins
+  // Render compact trip-relevant initial+color circular pins with interactive mouseover popovers
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -443,64 +602,125 @@ export default function MapView({
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = [];
 
-    const visibleNodes: KnowledgeNode[] = [
-      ...graph.nodes.filter((node) => {
-        if (node.type === 'accommodation' || node.type === 'event') {
-          return showKnowledgeOverlay;
-        }
-        return true;
-      }),
-      ...customDestinationNodes,
-    ];
+    const allNodes: KnowledgeNode[] = [...graph.nodes, ...customDestinationNodes];
+    const nodeById = new Map<string, KnowledgeNode>(allNodes.map((n) => [n.id, n]));
 
-    for (const node of visibleNodes) {
+    const buildPinButton = (opts: {
+      text: string;
+      className: string;
+      ariaLabel: string;
+      commentCount?: number;
+      onClick: () => void;
+      hoverPin: Omit<HoveredPin, 'x' | 'y' | 'placeBelow'>;
+    }) => {
       const el = document.createElement('button');
       el.type = 'button';
-      el.className = `map-marker map-marker--${node.type}${
-        selectedNodeId === node.id ? ' map-marker--selected' : ''
-      }`;
-      el.setAttribute('aria-label', `${node.name} (${node.region_label}) öffnen`);
+      el.className = `map-pin ${opts.className}`;
+      el.setAttribute('aria-label', opts.ariaLabel);
 
-      const prefix =
-        node.type === 'hub'
-          ? '●'
-          : node.type === 'accommodation'
-            ? '⌂'
-            : node.type === 'event'
-              ? '★'
-              : node.type === 'custom_destination'
-                ? '✦'
-                : '▲';
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'map-pin-label';
+      labelSpan.textContent = opts.text;
+      el.appendChild(labelSpan);
 
-      const nameSpan = document.createElement('span');
-      nameSpan.textContent = `${prefix} ${node.short_name}`;
-      el.appendChild(nameSpan);
-
-      const commentCount = commentCountsByTarget[node.id] || 0;
-      if (commentCount > 0) {
-        const cmtSpan = document.createElement('span');
-        cmtSpan.className = 'marker-comment-count';
-        cmtSpan.textContent = `${commentCount}`;
-        el.appendChild(cmtSpan);
-      } else if (node.is_core_hub) {
-        const countrySpan = document.createElement('span');
-        countrySpan.className = 'marker-country';
-        countrySpan.textContent = node.country;
-        el.appendChild(countrySpan);
+      if (opts.commentCount && opts.commentCount > 0) {
+        const dot = document.createElement('span');
+        dot.className = 'map-pin-dot';
+        dot.title = `${opts.commentCount} Community-Notiz(en)`;
+        el.appendChild(dot);
       }
 
+      el.addEventListener('mouseenter', () => {
+        openHoverForCoords(opts.hoverPin);
+      });
+      el.addEventListener('mouseleave', () => {
+        scheduleCloseHover(200);
+      });
+      el.addEventListener('focus', () => {
+        openHoverForCoords(opts.hoverPin);
+      });
       el.addEventListener('click', (evt) => {
         evt.stopPropagation();
-        onSelectNode(node);
+        setHoveredPin(null);
+        opts.onClick();
       });
 
-      const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
-        .setLngLat(node.coordinates)
-        .addTo(map);
-      markersRef.current.push(marker);
+      return el;
+    };
+
+    const nodeBadgeMeta = (
+      node: KnowledgeNode,
+      role?: 'start' | 'end' | 'transfer'
+    ): { badge: string; tone: HoveredPin['badgeTone'] } => {
+      if (role === 'start') return { badge: `Start · A (${node.country})`, tone: 'start' };
+      if (role === 'end') return { badge: `Ziel · B (${node.country})`, tone: 'end' };
+      if (role === 'transfer') return { badge: `Umstieg · ${node.country}`, tone: 'rail' };
+      if (node.type === 'hub') return { badge: `Bahn-Hub · ${node.country}`, tone: 'rail' };
+      if (node.type === 'accommodation') return { badge: `Unterkunft · ${node.country}`, tone: 'accommodation' };
+      if (node.type === 'event') return { badge: `Event 2027 · ${node.country}`, tone: 'event' };
+      if (node.type === 'custom_destination') return { badge: `Notiz-Ort · ${node.country}`, tone: 'bike' };
+      return { badge: `Zielregion · ${node.country}`, tone: 'region' };
+    };
+
+    const nodeInfoLine = (node: KnowledgeNode): string => {
+      if (node.type === 'event' && node.event_date) {
+        return `Termin: ${node.event_date} · ${node.accessibility_notes}`;
+      }
+      if (node.type === 'hub') {
+        return `Rad-Umstieg ${node.bike_transfer_rating.toFixed(1)}/5 · ${node.elevator_notes}`;
+      }
+      return node.accessibility_notes;
+    };
+
+    const renderedIds = new Set<string>();
+
+    // 1. Optional background overlay pins (ONLY when explicitly toggled ON)
+    if (showKnowledgeOverlay) {
+      const routeRelevantIds = new Set<string>();
+      if (!activeWeekendTour) {
+        routeRelevantIds.add(fromEndpoint.id);
+        routeRelevantIds.add(toEndpoint.id);
+        activeRoute?.legs.forEach((leg) => {
+          routeRelevantIds.add(leg.fromNodeId);
+          routeRelevantIds.add(leg.toNodeId);
+        });
+      }
+
+      for (const node of allNodes) {
+        if (!activeWeekendTour && routeRelevantIds.has(node.id)) continue;
+        const cCount = commentCountsByTarget[node.id] || 0;
+        const meta = nodeBadgeMeta(node);
+        const isSelected = selectedNodeId === node.id;
+
+        const el = buildPinButton({
+          text: getNodeInitials(node),
+          className: `map-pin--sm map-pin--${node.type}${isSelected ? ' map-pin--selected' : ''}`,
+          ariaLabel: `${node.name} (${node.region_label})`,
+          commentCount: cCount,
+          onClick: () => onSelectNode(node),
+          hoverPin: {
+            id: node.id,
+            badge: meta.badge,
+            badgeTone: meta.tone,
+            title: node.name,
+            subtitle: `${node.region_label} · ${node.elevation_m} m`,
+            infoLine: nodeInfoLine(node),
+            commentCount: cCount,
+            coordinates: node.coordinates,
+            node,
+          },
+        });
+
+        markersRef.current.push(
+          new maplibregl.Marker({ element: el, anchor: 'center' })
+            .setLngLat(node.coordinates)
+            .addTo(map)
+        );
+        renderedIds.add(node.id);
+      }
     }
 
-    // Weekend tour interactive sequence markers
+    // 2. Weekend Tour mode -> ONLY compact numbered sequence pins (1..7)
     if (activeWeekendTour) {
       const sequences =
         activeWeekendTour.sequences && activeWeekendTour.sequences.length > 0
@@ -510,15 +730,28 @@ export default function MapView({
       if (sequences) {
         for (const seq of sequences) {
           let coords: [number, number] | undefined;
-          let label = '';
+          let subtitle: string = seq.day_label;
+          let badge = `Sequenz ${seq.order}`;
+          let badgeTone: HoveredPin['badgeTone'] = 'bike';
+          let pinVariant = 'map-pin--seq-bike';
+
           if (seq.kind === 'overnight') {
             coords = seq.location_coordinates;
-            label = `${seq.order} · ⌂ ${(seq.location_name || seq.title).slice(0, 26)}`;
+            badge = `Sequenz ${seq.order} · Übernachtung`;
+            badgeTone = 'overnight';
+            pinVariant = 'map-pin--seq-overnight';
+            subtitle = `${seq.day_label} · ${seq.overnight_type || 'Unterkunft'}`;
           } else if (seq.kind === 'transit') {
-            coords = seq.order === 1 ? seq.to_coordinates : seq.from_coordinates || seq.to_coordinates;
-            const stName =
-              seq.order === 1 ? seq.to_name || 'Start-Bf' : seq.from_name || 'Rück-Bf';
-            label = `${seq.order} · 🚆 ${stName.split('(')[0].trim().slice(0, 22)}`;
+            coords =
+              seq.order === 1
+                ? seq.to_coordinates
+                : seq.from_coordinates || seq.to_coordinates;
+            badge = `Sequenz ${seq.order} · Bahn`;
+            badgeTone = 'rail';
+            pinVariant = 'map-pin--seq-transit';
+            subtitle = `${seq.day_label}${seq.departure_time ? ` · ab ${seq.departure_time} Uhr` : ''}${
+              seq.train_duration_h ? ` · ~${seq.train_duration_h} Std.` : ''
+            }`;
           } else if (seq.kind === 'bike_stage') {
             const geom = seq.geometry;
             if (geom && geom.length >= 2) {
@@ -529,70 +762,193 @@ export default function MapView({
                 (seq.from_coordinates[1] + seq.to_coordinates[1]) / 2,
               ];
             }
-            label = `${seq.order} · 🚲 ${seq.day_label.slice(0, 2)} (${seq.distance_km ?? '?'} km)`;
+            badge = `Sequenz ${seq.order} · Radetappe`;
+            badgeTone = 'bike';
+            pinVariant = 'map-pin--seq-bike';
+            subtitle = `${seq.day_label} · ${seq.distance_km ?? '?'} km · +${seq.elevation_gain_m ?? 0} hm`;
           }
 
           if (!coords) continue;
 
           const isSeqSelected = selectedSequenceId === seq.id;
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = `map-marker map-marker--weekend-day${
-            isSeqSelected ? ' map-marker--weekend-active' : ''
-          }`;
-          btn.textContent = label;
-          btn.addEventListener('click', (evt) => {
-            evt.stopPropagation();
-            onSelectSequence(isSeqSelected ? null : seq.id);
+          const el = buildPinButton({
+            text: `${seq.order}`,
+            className: `${pinVariant}${isSeqSelected ? ' map-pin--selected' : ''}`,
+            ariaLabel: `Sequenz ${seq.order}: ${seq.title}`,
+            onClick: () => onSelectSequence(isSeqSelected ? null : seq.id),
+            hoverPin: {
+              id: seq.id,
+              badge,
+              badgeTone,
+              title: seq.location_name || seq.title,
+              subtitle,
+              infoLine: seq.summary,
+              coordinates: coords,
+              sequence: seq,
+            },
           });
 
           markersRef.current.push(
-            new maplibregl.Marker({ element: btn, anchor: 'center' })
+            new maplibregl.Marker({ element: el, anchor: 'center' })
               .setLngLat(coords)
               .addTo(map)
           );
         }
       } else {
-        const startEl = document.createElement('div');
-        startEl.className = 'map-marker map-marker--weekend-day';
-        startEl.textContent = `Start · ${activeWeekendTour.start_station.short_name}`;
+        const el = buildPinButton({
+          text: 'S',
+          className: 'map-pin--start',
+          ariaLabel: `Start: ${activeWeekendTour.start_station.name}`,
+          onClick: () => {},
+          hoverPin: {
+            id: `wknd-start-${activeWeekendTour.id}`,
+            badge: 'Tour-Startbahnhof',
+            badgeTone: 'start',
+            title: activeWeekendTour.start_station.name,
+            subtitle: activeWeekendTour.region,
+            infoLine: activeWeekendTour.rail_tip,
+            coordinates: activeWeekendTour.start_station.coordinates,
+          },
+        });
         markersRef.current.push(
-          new maplibregl.Marker({ element: startEl, anchor: 'center' })
+          new maplibregl.Marker({ element: el, anchor: 'center' })
             .setLngLat(activeWeekendTour.start_station.coordinates)
             .addTo(map)
         );
       }
-    } else {
-      // Add distinct A / B pins for free custom endpoints not already shown as custom_destination pins
-      const renderedIds = new Set(visibleNodes.map((n) => n.id));
-      const freeEndpoints: Array<{ ep: RouteEndpoint; badge: 'A' | 'B' }> = [];
-      if (fromEndpoint.kind === 'custom' && !renderedIds.has(fromEndpoint.id)) {
-        freeEndpoints.push({ ep: fromEndpoint, badge: 'A' });
-      }
-      if (toEndpoint.kind === 'custom' && !renderedIds.has(toEndpoint.id)) {
-        freeEndpoints.push({ ep: toEndpoint, badge: 'B' });
-      }
+      return;
+    }
 
-      for (const { ep, badge } of freeEndpoints) {
-        const el = document.createElement('button');
-        el.type = 'button';
-        el.className = `map-marker map-marker--free-${badge.toLowerCase()}`;
-        el.textContent = `${badge} · ${ep.shortName}`;
-        el.addEventListener('click', (evt) => {
-          evt.stopPropagation();
-          onMapClickLocation(ep.coordinates[0], ep.coordinates[1]);
+    // 3. Planner mode -> ONLY trip-relevant pins: intermediate route hubs + Start (A) + End (B)
+    const intermediateIds = new Set<string>();
+    if (activeRoute) {
+      for (const leg of activeRoute.legs) {
+        if (leg.fromNodeId !== fromEndpoint.id && leg.fromNodeId !== toEndpoint.id) {
+          intermediateIds.add(leg.fromNodeId);
+        }
+        if (leg.toNodeId !== fromEndpoint.id && leg.toNodeId !== toEndpoint.id) {
+          intermediateIds.add(leg.toNodeId);
+        }
+      }
+    }
+
+    // Render intermediate transfer / hub pins along the active trip
+    for (const id of intermediateIds) {
+      const node = nodeById.get(id);
+      if (!node) continue;
+      const cCount = commentCountsByTarget[node.id] || 0;
+      const meta = nodeBadgeMeta(node, 'transfer');
+      const isSelected = selectedNodeId === node.id;
+
+      const el = buildPinButton({
+        text: getNodeInitials(node),
+        className: `map-pin--transfer${isSelected ? ' map-pin--selected' : ''}`,
+        ariaLabel: `Umstieg ${node.name}`,
+        commentCount: cCount,
+        onClick: () => onSelectNode(node),
+        hoverPin: {
+          id: node.id,
+          badge: meta.badge,
+          badgeTone: meta.tone,
+          title: node.name,
+          subtitle: `${node.region_label} · ${node.elevation_m} m`,
+          infoLine: nodeInfoLine(node),
+          commentCount: cCount,
+          coordinates: node.coordinates,
+          node,
+        },
+      });
+
+      markersRef.current.push(
+        new maplibregl.Marker({ element: el, anchor: 'center' })
+          .setLngLat(node.coordinates)
+          .addTo(map)
+      );
+      renderedIds.add(node.id);
+    }
+
+    // If user explicitly inspected a node not currently on the route, keep its pin visible
+    if (
+      selectedNodeId &&
+      !renderedIds.has(selectedNodeId) &&
+      selectedNodeId !== fromEndpoint.id &&
+      selectedNodeId !== toEndpoint.id
+    ) {
+      const inspected = nodeById.get(selectedNodeId);
+      if (inspected) {
+        const cCount = commentCountsByTarget[inspected.id] || 0;
+        const meta = nodeBadgeMeta(inspected);
+        const el = buildPinButton({
+          text: getNodeInitials(inspected),
+          className: `map-pin--${inspected.type} map-pin--selected`,
+          ariaLabel: inspected.name,
+          commentCount: cCount,
+          onClick: () => onSelectNode(inspected),
+          hoverPin: {
+            id: inspected.id,
+            badge: meta.badge,
+            badgeTone: meta.tone,
+            title: inspected.name,
+            subtitle: `${inspected.region_label} · ${inspected.elevation_m} m`,
+            infoLine: nodeInfoLine(inspected),
+            commentCount: cCount,
+            coordinates: inspected.coordinates,
+            node: inspected,
+          },
         });
-
-        const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
-          .setLngLat(ep.coordinates)
-          .addTo(map);
-        markersRef.current.push(marker);
+        markersRef.current.push(
+          new maplibregl.Marker({ element: el, anchor: 'center' })
+            .setLngLat(inspected.coordinates)
+            .addTo(map)
+        );
+        renderedIds.add(inspected.id);
       }
+    }
+
+    // Always render Start (A) and End (B) on top as crisp color-coded circles
+    const endpoints: Array<{ ep: RouteEndpoint; badge: 'A' | 'B'; role: 'start' | 'end' }> = [
+      { ep: fromEndpoint, badge: 'A', role: 'start' },
+      { ep: toEndpoint, badge: 'B', role: 'end' },
+    ];
+
+    for (const { ep, badge, role } of endpoints) {
+      const resolvedNode = nodeById.get(ep.id) || endpointAsVirtualNode(ep);
+      const cCount = commentCountsByTarget[ep.id] || 0;
+      const meta = nodeBadgeMeta(resolvedNode, role);
+      const isSelected = selectedNodeId === ep.id;
+
+      const el = buildPinButton({
+        text: badge,
+        className: `map-pin--${role}${isSelected ? ' map-pin--selected' : ''}`,
+        ariaLabel: `${role === 'start' ? 'Start' : 'Ziel'}: ${ep.name}`,
+        commentCount: cCount,
+        onClick: () => onSelectNode(resolvedNode),
+        hoverPin: {
+          id: `${role}:${ep.id}`,
+          badge: meta.badge,
+          badgeTone: meta.tone,
+          title: ep.name,
+          subtitle: ep.subtitle,
+          infoLine: nodeInfoLine(resolvedNode),
+          commentCount: cCount,
+          coordinates: ep.coordinates,
+          node: resolvedNode,
+          isStart: role === 'start',
+          isEnd: role === 'end',
+        },
+      });
+
+      markersRef.current.push(
+        new maplibregl.Marker({ element: el, anchor: 'center' })
+          .setLngLat(ep.coordinates)
+          .addTo(map)
+      );
     }
   }, [
     graph,
     customDestinationNodes,
     commentCountsByTarget,
+    activeRoute,
     activeWeekendTour,
     selectedSequenceId,
     fromEndpoint,
@@ -601,7 +957,8 @@ export default function MapView({
     showKnowledgeOverlay,
     onSelectNode,
     onSelectSequence,
-    onMapClickLocation,
+    openHoverForCoords,
+    scheduleCloseHover,
   ]);
 
   const handleResetView = () => {
@@ -617,6 +974,7 @@ export default function MapView({
 
   return (
     <section
+      ref={stageRef}
       className="map-stage"
       aria-label="Interaktive Karte Freiburg, Schwarzwald, Elsass und Schweiz"
     >
@@ -628,10 +986,11 @@ export default function MapView({
           type="button"
           className={`map-pill${showKnowledgeOverlay ? ' map-pill--active' : ''}`}
           onClick={onToggleKnowledgeOverlay}
+          title="Standardmäßig zeigt die Karte nur die für deine Fahrt relevanten Punkte"
         >
           <Layers size={15} />
           <span>
-            Unterkünfte &amp; Events {showKnowledgeOverlay ? 'aktiv' : 'aus'}
+            Alle Orte &amp; Events {showKnowledgeOverlay ? 'aktiv' : 'aus'}
           </span>
         </button>
 
@@ -673,6 +1032,104 @@ export default function MapView({
         )}
       </div>
 
+      {/* Interactive Mouseover Popover for Compact Pins */}
+      {hoveredPin && (
+        <div
+          className={`map-hover-card${hoveredPin.placeBelow ? ' map-hover-card--below' : ''}`}
+          style={{ left: hoveredPin.x, top: hoveredPin.y }}
+          role="dialog"
+          aria-label={`Details und Aktionen für ${hoveredPin.title}`}
+          onMouseEnter={cancelCloseHover}
+          onMouseLeave={() => scheduleCloseHover(150)}
+        >
+          <div className="map-hover-top">
+            <span className={`map-hover-badge map-hover-badge--${hoveredPin.badgeTone}`}>
+              {hoveredPin.badge}
+            </span>
+            {hoveredPin.commentCount ? (
+              <span className="map-hover-comments">{hoveredPin.commentCount} Notiz(en)</span>
+            ) : null}
+          </div>
+
+          <strong className="map-hover-title">{hoveredPin.title}</strong>
+          <span className="map-hover-sub">{hoveredPin.subtitle}</span>
+
+          {hoveredPin.infoLine && (
+            <p className="map-hover-info">{hoveredPin.infoLine}</p>
+          )}
+
+          <div className="map-hover-actions">
+            {hoveredPin.node && !hoveredPin.isStart && (
+              <button
+                type="button"
+                className="map-hover-btn"
+                onClick={() => {
+                  onSetStartNode(hoveredPin.node!);
+                  setHoveredPin(null);
+                }}
+              >
+                <MapPin size={11} /> Start
+              </button>
+            )}
+            {hoveredPin.node && !hoveredPin.isEnd && (
+              <button
+                type="button"
+                className="map-hover-btn"
+                onClick={() => {
+                  onSetEndNode(hoveredPin.node!);
+                  setHoveredPin(null);
+                }}
+              >
+                <Flag size={11} /> Ziel
+              </button>
+            )}
+            {hoveredPin.node && (
+              <button
+                type="button"
+                className="map-hover-btn map-hover-btn--primary"
+                onClick={() => {
+                  onSelectNode(hoveredPin.node!);
+                  setHoveredPin(null);
+                }}
+              >
+                <Info size={11} /> Details
+              </button>
+            )}
+            {hoveredPin.sequence && (
+              <button
+                type="button"
+                className="map-hover-btn map-hover-btn--primary"
+                onClick={() => {
+                  onSelectSequence(hoveredPin.sequence!.id);
+                  setHoveredPin(null);
+                }}
+              >
+                <Info size={11} /> Sequenz öffnen
+              </button>
+            )}
+            {hoveredPin.sequence?.kind === 'bike_stage' && onShareSequenceGpx && (
+              <button
+                type="button"
+                className="map-hover-btn"
+                onClick={() => {
+                  onShareSequenceGpx(hoveredPin.sequence!);
+                  setHoveredPin(null);
+                }}
+              >
+                <Share2 size={11} /> OsmAnd GPX
+              </button>
+            )}
+            <a
+              className="map-hover-btn"
+              href={`osmandmaps://?lat=${hoveredPin.coordinates[1].toFixed(6)}&lon=${hoveredPin.coordinates[0].toFixed(6)}&z=14&title=${encodeURIComponent(hoveredPin.title)}`}
+              title="Punkt direkt in OsmAnd Maps auf dem Smartphone öffnen"
+            >
+              <ExternalLink size={11} /> OsmAnd
+            </a>
+          </div>
+        </div>
+      )}
+
       {mapError && (
         <div role="alert" className="alert-banner alert-banner--warning map-error-toast">
           <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
@@ -683,22 +1140,22 @@ export default function MapView({
       <div className="map-legend" aria-label="Kartenlegende">
         <span className="legend-item">
           <span className="legend-swatch" style={{ background: '#1d4e78' }} />
-          Bahn / S-Bahn
+          Bahn
         </span>
         <span className="legend-item">
           <span className="legend-swatch" style={{ background: '#c05a2b' }} />
-          Radroute
+          Rad
         </span>
         <span className="legend-item">
           <span className="legend-swatch" style={{ background: '#2d6a4f' }} />
-          Fußweg
+          Fuß
         </span>
         <span className="legend-item">
           <span className="legend-swatch" style={{ background: '#9a6116' }} />
           Bus
         </span>
         <span style={{ color: 'var(--ink-muted)', fontWeight: 500 }}>
-          · Tipp: Beliebigen Punkt auf der Karte anklicken für freie Route &amp; Kommentar
+          · Pin-Hover: Infos &amp; Schnellaktionen · Kartenklick: freier Punkt
         </span>
       </div>
     </section>

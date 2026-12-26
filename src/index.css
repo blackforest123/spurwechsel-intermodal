@@ -841,74 +841,279 @@ select {
   z-index: 8;
 }
 
-/* Custom Map Markers */
-.map-marker {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
+/* Compact Circular Map Pins (Initial + Color) */
+.map-pin {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  padding: 0;
   border-radius: 999px;
   border: 2px solid #ffffff;
+  display: grid;
+  place-items: center;
   font-family: var(--font-sans);
-  font-size: 0.73rem;
-  font-weight: 700;
-  white-space: nowrap;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
   cursor: pointer;
-  box-shadow: 0 3px 10px rgba(24, 35, 29, 0.24);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 2px 7px rgba(24, 35, 29, 0.28);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
 }
 
-.map-marker:hover {
-  transform: translateY(-2px) scale(1.04);
-  z-index: 20;
+.map-pin:hover,
+.map-pin:focus-visible {
+  transform: scale(1.16);
+  box-shadow: 0 4px 12px rgba(24, 35, 29, 0.36);
+  z-index: 25;
+  outline: none;
 }
 
-.map-marker--hub {
+.map-pin-label {
+  pointer-events: none;
+}
+
+.map-pin-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #f59e0b;
+  border: 1.5px solid #ffffff;
+}
+
+.map-pin--start {
+  width: 28px;
+  height: 28px;
+  font-size: 0.74rem;
   background: var(--pine-700);
+  color: #ffffff;
+  z-index: 12;
+}
+
+.map-pin--end {
+  width: 28px;
+  height: 28px;
+  font-size: 0.74rem;
+  background: var(--trail-600);
+  color: #ffffff;
+  z-index: 12;
+}
+
+.map-pin--transfer {
+  width: 25px;
+  height: 25px;
+  font-size: 0.66rem;
+  background: var(--rail-700);
+  color: #ffffff;
+  z-index: 10;
+}
+
+.map-pin--sm {
+  width: 21px;
+  height: 21px;
+  font-size: 0.6rem;
+  opacity: 0.88;
+}
+
+.map-pin--sm:hover {
+  opacity: 1;
+}
+
+.map-pin--hub {
+  background: var(--rail-700);
   color: #ffffff;
 }
 
-.map-marker--region {
+.map-pin--region {
   background: #ffffff;
   color: var(--pine-800);
   border-color: var(--pine-600);
 }
 
-.map-marker--poi {
+.map-pin--poi {
   background: #ffffff;
   color: var(--trail-700);
   border-color: var(--trail-600);
 }
 
-.map-marker--accommodation {
+.map-pin--accommodation {
   background: #fdf6ec;
   color: var(--bus-700);
   border-color: #d79c3f;
 }
 
-.map-marker--event {
+.map-pin--event {
   background: #eaf1f8;
   color: var(--rail-700);
   border-color: var(--rail-500);
 }
 
-.map-marker--selected {
-  transform: scale(1.1);
-  box-shadow: 0 0 0 3px rgba(27, 67, 50, 0.28), 0 6px 16px rgba(24, 35, 29, 0.3);
+.map-pin--custom_destination {
+  background: #fff6ec;
+  color: var(--trail-700);
+  border-color: var(--trail-600);
 }
 
-.marker-country {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.22);
+.map-pin--seq-transit {
+  background: var(--rail-700);
+  color: #ffffff;
+  z-index: 10;
 }
 
-.map-marker--region .marker-country,
-.map-marker--poi .marker-country {
-  background: var(--surface-subtle);
+.map-pin--seq-bike {
+  background: var(--trail-600);
+  color: #ffffff;
+  z-index: 10;
+}
+
+.map-pin--seq-overnight {
+  background: var(--pine-700);
+  color: #ffffff;
+  z-index: 11;
+}
+
+.map-pin--selected {
+  transform: scale(1.2);
+  box-shadow: 0 0 0 3px rgba(27, 67, 50, 0.3), 0 5px 14px rgba(24, 35, 29, 0.34);
+  z-index: 20;
+  opacity: 1;
+}
+
+/* Interactive Pin Hover Popover */
+.map-hover-card {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 16px));
+  z-index: 30;
+  width: 252px;
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.map-hover-card--below {
+  transform: translate(-50%, 16px);
+}
+
+.map-hover-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.map-hover-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.map-hover-badge--start,
+.map-hover-badge--overnight,
+.map-hover-badge--region {
+  background: var(--pine-100);
+  color: var(--pine-800);
+}
+
+.map-hover-badge--end,
+.map-hover-badge--bike {
+  background: var(--trail-100);
+  color: var(--trail-700);
+}
+
+.map-hover-badge--rail,
+.map-hover-badge--event {
+  background: var(--rail-100);
+  color: var(--rail-700);
+}
+
+.map-hover-badge--accommodation {
+  background: var(--bus-100);
+  color: var(--bus-700);
+}
+
+.map-hover-comments {
+  font-size: 0.67rem;
+  font-weight: 700;
+  color: var(--bus-700);
+}
+
+.map-hover-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  line-height: 1.25;
+}
+
+.map-hover-sub {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  line-height: 1.3;
+}
+
+.map-hover-info {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
   color: var(--ink-secondary);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.map-hover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.map-hover-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-elevated);
+  color: var(--ink-primary);
+  font-size: 0.71rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.map-hover-btn:hover {
+  background: var(--surface-subtle);
+  border-color: var(--border-strong);
+}
+
+.map-hover-btn--primary {
+  background: var(--pine-700);
+  border-color: var(--pine-700);
+  color: #ffffff;
+}
+
+.map-hover-btn--primary:hover {
+  background: var(--pine-800);
+  border-color: var(--pine-800);
 }
 
 /* Hub Inspector Floating Panel */

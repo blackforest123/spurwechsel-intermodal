@@ -33,33 +33,65 @@ function triggerDownload(filename: string, content: string, mimeType: string) {
 }
 
 /**
- * Opens the native iOS / Android Share Sheet (e.g. "In OsmAnd Maps öffnen") when supported,
+ * Builds an official OsmAnd iOS / Android URL scheme link to jump directly into
+ * OsmAnd Maps at a destination coordinate (1-tap launch without file dialog).
+ */
+export function getOsmAndDirectUrl(
+  lat: number,
+  lng: number,
+  title: string,
+  mode: 'navigate' | 'show' = 'navigate'
+): string {
+  const path = mode === 'navigate' ? 'navigate' : '';
+  return `osmandmaps://${path}?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}&z=14&title=${encodeURIComponent(title)}`;
+}
+
+/**
+ * Opens the native iOS / Android Share Sheet (e.g. "OsmAnd Maps") when supported,
  * and falls back smoothly to a standard .gpx file download on desktop browsers.
+ *
+ * iOS Safari notes:
+ * 1. WebKit's navigator.canShare({ files }) rejects 'application/gpx+xml' on iOS,
+ *    so we probe compatible XML/text MIME types while keeping the '.gpx' extension
+ *    (which iOS uses to match OsmAnd's GPX document UTI).
+ * 2. We intentionally pass ONLY `{ files: [file] }` (no `text`/`url` fields),
+ *    because passing text alongside a file on iOS causes GPX-only apps like OsmAnd
+ *    to be filtered out of the iOS Share Sheet.
  */
 export async function shareOrDownloadGpx(
   filename: string,
   xml: string,
-  title: string,
+  _title: string,
   mode: 'share' | 'download' = 'share'
 ): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  if (mode === 'share' && typeof navigator !== 'undefined' && typeof File !== 'undefined') {
-    try {
-      const file = new File([xml], filename, { type: 'application/gpx+xml' });
-      const canShareFiles =
-        typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
-      if (canShareFiles && typeof navigator.share === 'function') {
-        await navigator.share({
-          title,
-          text: `${title} – GPX-Track für OsmAnd Plus / Rad-Navigation`,
-          files: [file],
-        });
+  if (
+    mode === 'share' &&
+    typeof navigator !== 'undefined' &&
+    typeof File !== 'undefined' &&
+    typeof navigator.share === 'function'
+  ) {
+    const mimeCandidates = [
+      'application/gpx+xml',
+      'text/xml',
+      'text/plain',
+      'application/octet-stream',
+    ];
+
+    for (const mime of mimeCandidates) {
+      const file = new File([xml], filename, { type: mime });
+      const canShare =
+        typeof navigator.canShare === 'function' ? navigator.canShare({ files: [file] }) : true;
+      if (!canShare) continue;
+
+      try {
+        await navigator.share({ files: [file] });
         return 'shared';
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return 'cancelled';
+        }
+        // Try next compatible MIME type or fall through to download
       }
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
-        return 'cancelled';
-      }
-      // Fall through to standard download if share failed
     }
   }
 

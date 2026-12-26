@@ -49,6 +49,7 @@ import {
   exportBikeOnlyGpx,
   exportSingleBikeLegGpx,
   getBookingLinks,
+  getOsmAndDirectUrl,
 } from './lib/exporters';
 import {
   addComment,
@@ -514,8 +515,10 @@ export default function App() {
     if (tab === 'planner') {
       setActiveWeekendTourId(null);
       setSelectedSequenceId(null);
+      setShowKnowledgeOverlay(false);
     } else if (tab === 'weekends') {
       setActiveWeekendTourId((prev) => prev || weekendTours[0]?.id || null);
+      setShowKnowledgeOverlay(false);
     } else if (tab === 'events' || tab === 'discover') {
       setActiveWeekendTourId(null);
       setSelectedSequenceId(null);
@@ -563,7 +566,7 @@ export default function App() {
       setTravelDate(item.dateIso);
     }
     setProfile('bike');
-    setShowKnowledgeOverlay(true);
+    setShowKnowledgeOverlay(false);
     setActiveWeekendTourId(null);
     setSelectedSequenceId(null);
     setSequencePickTarget(null);
@@ -699,7 +702,7 @@ export default function App() {
       setTravelDate(eventNode.event_date);
     }
     setProfile('bike');
-    setShowKnowledgeOverlay(true);
+    setShowKnowledgeOverlay(false);
     setActiveWeekendTourId(null);
     setSelectedSequenceId(null);
     setSequencePickTarget(null);
@@ -1562,10 +1565,23 @@ export default function App() {
                                 type="button"
                                 className="preset-chip"
                                 onClick={() => exportSingleBikeLegGpx(leg, nodeMap, 'share')}
-                                title="Nur diese Rad-Etappe (ohne Zug) als GPX direkt in OsmAnd Plus teilen oder laden"
+                                title="Nur diese Rad-Etappe (ohne Zug) als GPX über das Teilen-Menü an OsmAnd Plus senden"
                               >
-                                <Share2 size={11} /> In OsmAnd / GPX öffnen
+                                <Share2 size={11} /> GPX → OsmAnd teilen
                               </button>
+                              <a
+                                className="preset-chip"
+                                href={getOsmAndDirectUrl(
+                                  leg.geometry[leg.geometry.length - 1][1],
+                                  leg.geometry[leg.geometry.length - 1][0],
+                                  toLabel,
+                                  'navigate'
+                                )}
+                                style={{ textDecoration: 'none' }}
+                                title="Öffnet OsmAnd Maps mit 1 Tipp direkt am Etappenziel (ohne GPX-Datei)"
+                              >
+                                <ExternalLink size={11} /> Ziel in OsmAnd
+                              </a>
                             </div>
                           )}
 
@@ -1645,16 +1661,30 @@ export default function App() {
                   Navigation (OsmAnd Plus) · GPX &amp; Kalender
                 </div>
                 {activeRoute.bikeDistanceKm > 0 && (
-                  <button
-                    id="btn-share-osmand-bike-gpx"
-                    type="button"
-                    className="btn btn--primary btn--full"
-                    style={{ marginBottom: 6 }}
-                    onClick={() => exportBikeOnlyGpx(activeRoute, nodeMap, 'share')}
-                    title="Exportiert ausschließlich die Rad-Etappe(n) ohne Zugstrecke – auf dem iPhone direkt über Teilen → OsmAnd Maps"
-                  >
-                    <Share2 size={14} /> Reines Rad-GPX → OsmAnd teilen
-                  </button>
+                  <div className="action-row" style={{ marginBottom: 6 }}>
+                    <button
+                      id="btn-share-osmand-bike-gpx"
+                      type="button"
+                      className="btn btn--primary"
+                      onClick={() => exportBikeOnlyGpx(activeRoute, nodeMap, 'share')}
+                      title="Exportiert ausschließlich die Rad-Etappe(n) ohne Zugstrecke – auf dem iPhone direkt im Teilen-Menü OsmAnd Maps antippen"
+                    >
+                      <Share2 size={14} /> Rad-GPX teilen
+                    </button>
+                    <a
+                      id="btn-open-osmand-direct"
+                      className="btn"
+                      href={getOsmAndDirectUrl(
+                        toEndpoint.coordinates[1],
+                        toEndpoint.coordinates[0],
+                        toEndpoint.name,
+                        'navigate'
+                      )}
+                      title="Öffnet OsmAnd Maps mit 1 Tipp direkt für die Navigation zum Ziel (ohne Dateidialog)"
+                    >
+                      <ExternalLink size={14} /> Ziel in OsmAnd
+                    </a>
+                  </div>
                 )}
                 <div className="action-row">
                   <button
@@ -1674,6 +1704,19 @@ export default function App() {
                     <CalendarPlus size={14} /> Kalender (.ics)
                   </button>
                 </div>
+                {activeRoute.bikeDistanceKm > 0 && (
+                  <div
+                    style={{
+                      marginTop: 5,
+                      fontSize: '0.69rem',
+                      color: 'var(--ink-muted)',
+                      lineHeight: 1.38,
+                    }}
+                  >
+                    iPhone-Tipp: Im Teilen-Menü ganz rechts „Mehr → Bearbeiten“ antippen und{' '}
+                    <strong>OsmAnd Maps</strong> als Favorit nach oben pinnen.
+                  </div>
+                )}
                 <label
                   htmlFor="input-travel-date"
                   style={{
@@ -1764,6 +1807,33 @@ export default function App() {
           setSelectedSequenceId(seqId);
           setSequencePickTarget(null);
           if (seqId) setMobileView('planner');
+        }}
+        onShareSequenceGpx={(seq) => {
+          if (activeWeekendTour) {
+            downloadSequenceGpx(activeWeekendTour, seq);
+          }
+        }}
+        onSetStartNode={(node) => {
+          setFromEndpoint(nodeToEndpoint(node));
+          setInspectedNode(null);
+          setActiveWeekendTourId(null);
+          setSelectedSequenceId(null);
+          setShowKnowledgeOverlay(false);
+          setSidebarTab('planner');
+          setMobileView('planner');
+        }}
+        onSetEndNode={(node) => {
+          if (node.type === 'event') {
+            handlePlanEventArrival(node);
+            return;
+          }
+          setToEndpoint(nodeToEndpoint(node));
+          setInspectedNode(null);
+          setActiveWeekendTourId(null);
+          setSelectedSequenceId(null);
+          setShowKnowledgeOverlay(false);
+          setSidebarTab('planner');
+          setMobileView('planner');
         }}
         onSelectNode={(node) => {
           if (sequencePickTarget && activeWeekendTour) {
