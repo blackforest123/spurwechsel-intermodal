@@ -9,8 +9,10 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  ExternalLink,
   MapPin,
   MessageSquarePlus,
+  RefreshCw,
   Star,
   Trash2,
   TrainFront,
@@ -28,6 +30,7 @@ import {
   type NewCommentInput,
 } from '../lib/commentStore';
 import { getHubPrimaryStatus } from '../lib/transferContext';
+import { fetchNearbyOsmBikePlaces, type OsmBikePlace } from '../lib/osmBikePlaces';
 
 interface HubInspectorProps {
   node: KnowledgeNode;
@@ -89,6 +92,22 @@ export default function HubInspector({
   const [rating, setRating] = useState<number>(0);
   const [text, setText] = useState('');
   const [authorLabel, setAuthorLabel] = useState('');
+  const [nearbyPlaces, setNearbyPlaces] = useState<OsmBikePlace[] | null>(null);
+  const [nearbyLoading, setNearbyLoading] = useState(false);
+  const [nearbyError, setNearbyError] = useState<string | null>(null);
+
+  const handleLoadNearbyPlaces = async () => {
+    setNearbyLoading(true);
+    setNearbyError(null);
+    try {
+      const found = await fetchNearbyOsmBikePlaces(node.coordinates, 5000);
+      setNearbyPlaces(found);
+    } catch {
+      setNearbyError('OpenStreetMap Overpass ist gerade nicht erreichbar – bitte später erneut versuchen.');
+    } finally {
+      setNearbyLoading(false);
+    }
+  };
 
   const elevatorMeta = ELEVATOR_LABELS[node.elevator_status];
   const isRoutable =
@@ -329,6 +348,54 @@ export default function HubInspector({
                 )}
               </>
             )}
+
+            {/* Live OpenStreetMap search for bike repair stations, shops, campsites, huts & bike hotels */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <button
+                id="btn-load-nearby-bike-places"
+                type="button"
+                className="btn btn--full"
+                style={{ minHeight: 44 }}
+                disabled={nearbyLoading}
+                onClick={handleLoadNearbyPlaces}
+              >
+                <RefreshCw size={14} />
+                {nearbyLoading
+                  ? 'Suche in OpenStreetMap …'
+                  : 'Rad-Werkstätten & Unterkünfte live (5 km)'}
+              </button>
+              {nearbyError && (
+                <div role="status" className="alert-banner alert-banner--warning">
+                  <span>{nearbyError}</span>
+                </div>
+              )}
+              {nearbyPlaces && nearbyPlaces.length === 0 && (
+                <div style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>
+                  Keine Einträge im Umkreis von 5 km gefunden.
+                </div>
+              )}
+              {nearbyPlaces && nearbyPlaces.length > 0 && (
+                <div className="deeplink-list">
+                  {nearbyPlaces.map((p) => (
+                    <a
+                      key={p.id}
+                      href={p.website || p.osmUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="deeplink-item"
+                    >
+                      <div>
+                        <strong>{p.name}</strong>
+                        <span className="deeplink-scope">
+                          {p.kindLabel} · {p.distanceKm} km
+                        </span>
+                      </div>
+                      <ExternalLink size={13} color="var(--rail-700)" />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
 
             {/* Community Comments Section */}
             <div className="comment-section">

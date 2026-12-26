@@ -1,1 +1,112 @@
-[]
+[
+  {
+    "id": "evt-slowup-schaffhausen-2027",
+    "name": "slowUp Schaffhausen-Hegau 2027",
+    "date": "2027-05-09",
+    "category": "Autofreier Radtag",
+    "url": "https://www.slowup.ch/schaffhausen-hegau/de.html",
+    "notes": "Grenzüberschreitender autofreier Erlebnistag (10–17 Uhr) zwischen Schaffhausen und Hegau – ideale Bahnanreise bis Schaffhausen oder Singen.",
+    "coordinates": [8.6349, 47.6973],
+    "country": "CH",
+    "region_label": "Schaffhausen · Hegau (CH/DE)"
+  },
+  {
+    "id": "evt-slowup-alsace-2027",
+    "name": "slowUp Alsace 2027",
+    "date": "2027-06-06",
+    "category": "Autofreier Radtag",
+    "url": "https://www.selestat-haut-koenigsbourg.com/de/Geschehen/die-Verlangsamung/",
+    "notes": "Autofreie Elsässische Weinstraße rund um Sélestat & Haut-Koenigsbourg. Bahnanreise via TER nach Sélestat (Velo kostenlos).",
+    "coordinates": [7.454, 48.2597],
+    "country": "FR",
+    "region_label": "Sélestat · Elsass (FR)"
+  },
+  {
+    "id": "evt-dolomites-bikeday-2027",
+    "name": "Dolomites Bike Day 2027",
+    "date": "2027-06-19",
+    "category": "Autofreier Radtag",
+    "url": "https://www.dolomitesbikeday.it/de/programm",
+    "notes": "Autofreie Runde (51 km / ca. 1.370 Hm, 09–15 Uhr) über Campolongo-, Falzarego- und Valparola-Pass. Kostenlos & ohne Anmeldung.",
+    "coordinates": [11.8842, 46.5356],
+    "country": "IT",
+    "region_label": "Alta Badia · Dolomiten (IT)"
+  },
+  {
+    "id": "evt-slowup-hochrhein-2027",
+    "name": "slowUp Hochrhein 2027",
+    "date": "2027-06-20",
+    "category": "Autofreier Radtag",
+    "url": "https://slowup.ch/hochrhein/de.html",
+    "notes": "Autofreier Rundkurs beidseits des Hochrheins (10–17 Uhr) zwischen Bad Säckingen und Laufenburg. Sehr gut per Hochrheinbahn & SBB erreichbar.",
+    "coordinates": [7.949, 47.5541],
+    "country": "CH",
+    "region_label": "Bad Säckingen · Hochrhein (DE/CH)"
+  },
+  {
+    "id": "evt-maratona-dolomites-2027",
+    "name": "40. Maratona dles Dolomites 2027",
+    "date": "2027-07-04",
+    "category": "Radevent",
+    "url": "https://www.maratona.it/de/termine2027",
+    "notes": "40. Jubiläumsausgabe über bis zu 8 Dolomitenpässe (55 / 106 / 138 km). Startplatz per Verlosung / Tour-Operator.",
+    "coordinates": [11.8744, 46.5499],
+    "country": "IT",
+    "region_label": "Corvara · Alta Badia (IT)"
+  },
+  {
+    "id": "evt-stelvio-bikeday-2027",
+    "name": "Stelvio Bike Day 2027 (Radtag Stilfserjoch)",
+    "date": "2027-08-28",
+    "category": "Autofreier Radtag",
+    "url": "https://www.nationalpark-stelvio.it/de/erleben/radfahren-mountainbiken/radtag-stilfserjoch.html",
+    "notes": "25. Ausgabe: 48 Kehren / 1.869 Hm bis zum Stilfserjoch (2.758 m), 08–16 Uhr autofrei ab Prad. Bahnanreise bis Spondinig/Mals (Vinschgaubahn).",
+    "coordinates": [10.4533, 46.5292],
+    "country": "IT",
+    "region_label": "Stilfserjoch · Vinschgau (IT)"
+  },
+  {
+    "id": "evt-slowup-bodensee-2027",
+    "name": "slowUp Bodensee Schweiz 2027",
+    "date": "2027-08-29",
+    "category": "Autofreier Radtag",
+    "url": "https://www.slowup.ch/bodensee/de.html",
+    "notes": "Autofreier Radtag (10–17 Uhr) entlang dem Schweizer Bodenseeufer und durch den Thurgau. Direkte SBB-Anbindung (Kreuzlingen / Romanshorn).",
+    "coordinates": [9.3788, 47.5653],
+    "country": "CH",
+    "region_label": "Bodensee · Thurgau (CH)"
+  },
+  {
+    "id": "evt-sellaronda-autumn-2027",
+    "name": "Sellaronda Bike Day II 2027 (Herbst)",
+    "date": "2027-09-11",
+    "category": "Autofreier Radtag",
+    "url": "https://www.sellarondabikeday.com/",
+    "notes": "Herbstausgabe des autofreien Radtags (09–16 Uhr) über Sella-, Grödner-, Pordoi- und Campolongo-Pass.",
+    "coordinates": [11.869, 46.548],
+    "country": "IT",
+    "region_label": "Dolomiten · Südtirol (IT)"
+  },
+  {
+    "id": "evt-mendelpass-2027",
+    "name": "Autofreier Radtag Mendelpass 2027",
+    "date": "2027-09-18",
+    "category": "Autofreier Radtag",
+    "url": "https://www.bikehotels.it/de/suedtirol-wir/events/24-autofreier-radtag-auf-den-mendelpass-2027.html",
+    "notes": "Mendelpassstraße (09–16:30 Uhr) von Kaltern bis zur Passhöhe autofrei. Bahnanreise bis Bozen oder Auer/Ora.",
+    "coordinates": [11.2072, 46.4167],
+    "country": "IT",
+    "region_label": "Kaltern · Südtirols Süden (IT)"
+  },
+  {
+    "id": "evt-slowup-basel-dreiland-2027",
+    "name": "slowUp Basel-Dreiland 2027",
+    "date": "2027-09-19",
+    "category": "Autofreier Radtag",
+    "url": "https://www.slowup.ch/basel-dreiland/de.html",
+    "notes": "Drei-Länder-Erlebnistag (10–17 Uhr) durch CH, DE und FR rund um Basel. Perfekt per Bahn bis Basel SBB / Basel Bad Bf / Weil am Rhein.",
+    "coordinates": [7.5896, 47.5596],
+    "country": "CH",
+    "region_label": "Basel · Dreiländereck (CH/DE/FR)"
+  }
+]

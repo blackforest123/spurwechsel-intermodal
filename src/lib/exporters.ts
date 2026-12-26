@@ -917,11 +917,11 @@ export function getBookingLinks(
 
   if (hasOebb) {
     links.push({
-      label: 'ÖBB Scotty Fahrplan',
+      label: 'ÖBB Scotty WebApp',
       provider: 'ÖBB (AT)',
-      url: buildOebbScottyDeepLink(firstFromLabel, lastToLabel, travelDateIso, effectiveTime),
-      scope: `${scopeLabel} · ${effectiveTime} Uhr · Railjet/IC Radplatz reservierungspflichtig`,
-      prefilled: true,
+      url: buildOebbScottyDeepLink(),
+      scope: `${scopeLabel} · Moderne SCOTTY-App · Verbindung oben kopieren & einfügen (Radplatz reservierungspflichtig)`,
+      prefilled: false,
     });
   }
 
@@ -969,22 +969,11 @@ export function getBookingLinks(
 }
 
 /**
- * ÖBB Scotty (HAFAS) deep link with prefilled stations, date and time.
+ * Modern ÖBB SCOTTY WebApp entry URL.
+ * Note: The old `/bin/query.exe/dn` interface is legacy desktop HTML, while the modern
+ * `/webapp/?language=de_DE#!P|TP!H|<id>` URL uses server-generated shortlink handles (`H|...`)
+ * that cannot be synthesized client-side.
  */
-function buildOebbScottyDeepLink(
-  fromName: string,
-  toName: string,
-  travelDateIso: string,
-  departureTime: string
-): string {
-  const [y, m, d] = travelDateIso.split('-');
-  const params = new URLSearchParams({
-    S: fromName,
-    Z: toName,
-    date: d && m && y ? `${d}.${m}.${y}` : '',
-    time: departureTime,
-    timesel: 'depart',
-    start: '1',
-  });
-  return `https://fahrplan.oebb.at/bin/query.exe/dn?${params.toString()}`;
+function buildOebbScottyDeepLink(): string {
+  return 'https://fahrplan.oebb.at/webapp/?language=de_DE#!P|TP!';
 }

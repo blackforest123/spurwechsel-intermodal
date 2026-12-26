@@ -2313,7 +2313,7 @@
       "id": "evt-sellaronda-2027",
       "type": "event",
       "is_core_hub": false,
-      "name": "Sellaronda Bike Day 2027 (Richtwert)",
+      "name": "Sellaronda Bike Day 2027",
       "short_name": "Sellaronda Bike Day",
       "region_label": "Dolomiten · Südtirol",
       "country": "IT",
@@ -2342,11 +2342,11 @@
         "Bahnanreise über Innsbruck – Brenner – Bozen"
       ],
       "community_notes": [
-        "Frühjahr/Herbst-Termin wird jährlich bestätigt – Datum vor Buchung auf sellarondabikeday.com prüfen."
+        "Bestätigte Termine 2027: 05.06.2027 und Herbstausgabe 11.09.2027 (je 09–16 Uhr autofrei)."
       ],
       "last_verified_at": "2026-12-26",
-      "event_date": "2027-06-12",
-      "event_date_label": "Juni 2027 (Richtwert)",
+      "event_date": "2027-06-05",
+      "event_date_label": "05. Juni 2027",
       "event_url": "https://www.sellarondabikeday.com/",
       "event_category": "Autofreier Radtag",
       "placeholders": {
@@ -2443,6 +2443,180 @@
         "community_feedback_count": 0,
         "linked_accommodations": [],
         "linked_events": []
+      }
+    },
+    {
+      "id": "acc-canazei-planber",
+      "type": "accommodation",
+      "is_core_hub": false,
+      "name": "Planber Mountain View Bike Hotel (Canazei)",
+      "short_name": "Planber Bike Hotel",
+      "region_label": "Canazei · Dolomiten (IT)",
+      "country": "IT",
+      "coordinates": [
+        11.7712,
+        46.4767
+      ],
+      "elevation_m": 1465,
+      "available_modes": [
+        "bus",
+        "bike"
+      ],
+      "accessibility_notes": "Fahrradfreundliches Hotel & B&B direkt in Canazei – ideal für Sellaronda & Dolomites Bike Day.",
+      "elevator_status": "operational",
+      "elevator_notes": "Videoüberwachter Fahrradraum mit Alarm, E-Bike-Ladestation, Wasch- & Wartungsplatz.",
+      "bike_transfer_rating": 4.8,
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "Videoüberwachter Fahrradraum",
+        "E-Bike-Lademöglichkeit",
+        "Reinigungs- & Schrauberplatz"
+      ],
+      "community_notes": [
+        "Bietet B&B-Zimmer und Apartments; gute Basis für autofreie Dolomitenpässe."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": [
+          "evt-sellaronda-2027"
+        ]
+      }
+    },
+    {
+      "id": "acc-konstanz-jh",
+      "type": "accommodation",
+      "is_core_hub": false,
+      "name": "Jugendherberge Konstanz (Bett+Bike)",
+      "short_name": "JH Konstanz",
+      "region_label": "Konstanz · Bodensee (DE)",
+      "country": "DE",
+      "coordinates": [
+        9.1932,
+        47.6691
+      ],
+      "elevation_m": 405,
+      "available_modes": [
+        "rail",
+        "bus",
+        "bike"
+      ],
+      "accessibility_notes": "Beliebte radfreundliche Unterkunft nahe Bodensee-Radweg & Bahnhof Konstanz.",
+      "elevator_status": "operational",
+      "elevator_notes": "Abgeschlossene Fahrradgarage & Lademöglichkeit für E-Bikes (Verfügbarkeit vorab prüfen).",
+      "bike_transfer_rating": 4.5,
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "Abschließbarer Fahrradraum",
+        "E-Bike-Steckdosen",
+        "Direkt am Bodensee-Radweg"
+      ],
+      "community_notes": [
+        "Sehr guter Start-/Zielpunkt für Bodensee-Touren und slowUp Bodensee."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": [
+          "evt-slowup-bodensee-2027"
+        ]
+      }
+    },
+    {
+      "id": "acc-innsbruck-kranebitten",
+      "type": "accommodation",
+      "is_core_hub": false,
+      "name": "Camping Kranebitten Innsbruck (Inntalradweg)",
+      "short_name": "Camping Kranebitten",
+      "region_label": "Innsbruck · Tirol (AT)",
+      "country": "AT",
+      "coordinates": [
+        11.3347,
+        47.2662
+      ],
+      "elevation_m": 580,
+      "available_modes": [
+        "bus",
+        "bike"
+      ],
+      "accessibility_notes": "Zelt- & Campingplatz im Westen Innsbrucks mit gutem Anschluss an Inntalradweg und Stadtbus.",
+      "elevator_status": "operational",
+      "elevator_notes": "Ebene Zufahrt für Reiseräder & Cargo-Bikes, wenige Kilometer zum Innsbruck Hbf.",
+      "bike_transfer_rating": 4.3,
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "Zeltwiese für Radreisende",
+        "Anschluss Inntalradweg",
+        "Stadtbus nach Innsbruck Hbf"
+      ],
+      "community_notes": [
+        "Praktischer Etappenstopp auf Bahn+Rad-Touren zwischen Vorarlberg, Tirol und Brenner."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": [
+          "evt-arlberg-giro-2027"
+        ]
+      }
+    },
+    {
+      "id": "acc-basel-jh-stalban",
+      "type": "accommodation",
+      "is_core_hub": false,
+      "name": "Jugendherberge Basel St. Alban",
+      "short_name": "JH Basel St. Alban",
+      "region_label": "Basel · St. Alban (CH)",
+      "country": "CH",
+      "coordinates": [
+        7.6004,
+        47.5542
+      ],
+      "elevation_m": 256,
+      "available_modes": [
+        "rail",
+        "tram",
+        "bike"
+      ],
+      "accessibility_notes": "Zentral am Rhein gelegen, ca. 10 Min. per Rad ab Basel SBB oder Basel Bad Bf.",
+      "elevator_status": "operational",
+      "elevator_notes": "Abgeschlossener Velokeller; ideal für Dreiländer-Touren (DE/CH/FR) & EuroVelo 15.",
+      "bike_transfer_rating": 4.6,
+      "recommended_transfer_min": {
+        "walk": 0,
+        "bike": 0,
+        "accessible": 0
+      },
+      "bike_infrastructure": [
+        "Abgeschlossener Velokeller",
+        "Nähe Basel SBB & Rheinradweg",
+        "Perfekt für slowUp Basel-Dreiland"
+      ],
+      "community_notes": [
+        "Guter Übernachtungspunkt vor Weiterfahrt mit SBB nach Zürich, Bern oder Mailand."
+      ],
+      "last_verified_at": "2026-12-26",
+      "placeholders": {
+        "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": [
+          "evt-slowup-basel-dreiland-2027"
+        ]
       }
     }
   ],
