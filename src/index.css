@@ -1040,6 +1040,44 @@ select {
   max-width: 760px;
 }
 
+.modal-sheet {
+  width: 100%;
+  max-width: 600px;
+  max-height: 90dvh;
+  background: var(--surface-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+}
+
+.modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 14px 18px;
+}
+
+.modal-footer {
+  flex-shrink: 0;
+  background: var(--surface-card);
+}
+
 .journey-focus-box {
   background: var(--pine-700);
   color: #ffffff;
