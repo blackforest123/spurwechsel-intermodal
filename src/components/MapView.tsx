@@ -1006,12 +1006,10 @@ export default function MapView({
           type="button"
           className={`map-pill${showKnowledgeOverlay ? ' map-pill--active' : ''}`}
           onClick={onToggleKnowledgeOverlay}
-          title="Standardmäßig zeigt die Karte nur die für deine Fahrt relevanten Punkte"
+          title="Alle Orte, Unterkünfte und Events auf der Karte ein- oder ausblenden"
         >
           <Layers size={15} />
-          <span>
-            Alle Orte &amp; Events {showKnowledgeOverlay ? 'aktiv' : 'aus'}
-          </span>
+          <span>Orte &amp; Events</span>
         </button>
 
         <button
@@ -1019,9 +1017,10 @@ export default function MapView({
           type="button"
           className="map-pill"
           onClick={handleResetView}
+          title="Karte wieder auf die Region zentrieren"
         >
           <Compass size={15} />
-          <span>Region zentrieren</span>
+          <span>Zentrieren</span>
         </button>
 
         {activePickText && (

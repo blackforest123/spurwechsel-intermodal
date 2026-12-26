@@ -306,7 +306,7 @@ export default function HubInspector({
           {feedbackStatus === 'answered' ? (
             <div className="micro-feedback-done">
               <CheckCircle2 size={16} color="var(--color-eco-emerald)" style={{ flexShrink: 0 }} />
-              <span>Danke! Hinweis lokal im Wissensgraphen gespeichert.</span>
+              <span>Danke! Dein Hinweis wurde gespeichert.</span>
             </div>
           ) : (
             <>
@@ -515,8 +515,8 @@ export default function HubInspector({
               </button>
             </div>
             <span style={{ fontSize: '0.68rem', color: 'var(--ink-muted)' }}>
-              Lokal im Browser gespeichert (als JSON exportierbar · gemeinsamer Cloud-Sync folgt in
-              Sprint 2). Bitte sachlich bleiben &amp; keine Daten Dritter posten
+              Wird lokal in deinem Browser gespeichert · Bitte sachlich bleiben &amp; keine Daten
+              Dritter posten
               {onOpenLegalRules ? (
                 <>
                   {' · '}

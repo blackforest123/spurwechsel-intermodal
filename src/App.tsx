@@ -11,12 +11,12 @@ import {
   Calendar,
   CalendarPlus,
   Compass,
-  Database,
   Download,
   ExternalLink,
   Footprints,
   Leaf,
   Map as MapIcon,
+  MoreHorizontal,
   MessageSquarePlus,
   Navigation,
   RefreshCw,
@@ -100,7 +100,6 @@ import {
 import MapView from './components/MapView';
 import HubInspector from './components/HubInspector';
 import JourneyModeModal from './components/JourneyModeModal';
-import GraphDataDrawer from './components/GraphDataDrawer';
 import LiveTimetableCard from './components/LiveTimetableCard';
 import PlaceSearchInput from './components/PlaceSearchInput';
 import WeekendToursPanel from './components/WeekendToursPanel';
@@ -209,7 +208,8 @@ export default function App() {
   } | null>(null);
   const [showKnowledgeOverlay, setShowKnowledgeOverlay] = useState(false);
   const [showJourneyMode, setShowJourneyMode] = useState(false);
-  const [showGraphDrawer, setShowGraphDrawer] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showMoreRouteOptions, setShowMoreRouteOptions] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showQuickTripsModal, setShowQuickTripsModal] = useState(false);
   const [showPlannerOptions, setShowPlannerOptions] = useState(false);
@@ -876,7 +876,7 @@ export default function App() {
           fontWeight: 600,
         }}
       >
-        Lade Region Alpen &amp; Oberrhein (DE · CH · FR · AT · Nord-IT) …
+        Lade MODUM …
       </main>
     );
   }
@@ -906,94 +906,170 @@ export default function App() {
             <div style={{ minWidth: 0 }}>
               <h1>MODUM</h1>
               <p className="brand-subtitle" title={graph.pilot_region.name}>
-                Intermodale Mobilität · DE · CH · FR · AT · IT
+                Intermodale Mobilität
               </p>
             </div>
           </div>
 
           <button
-            id="btn-open-graph-drawer"
+            id="btn-open-profile"
             type="button"
-            className="icon-btn"
-            style={{ flexShrink: 0 }}
-            onClick={() => setShowGraphDrawer(true)}
-            title="Wissensgraph & eigene Kommentare ansehen"
+            className="header-profile-btn"
+            onClick={() => {
+              setShowMoreMenu(false);
+              setShowProfileModal(true);
+            }}
+            title={`${VEHICLE_SPECS[personalProfile.vehicleType].shortLabel} · ${
+              BIKE_SHARE_SPECS[personalProfile.bikeSharePreference || 'balanced'].shortLabel
+            }${
+              personalProfile.isElectric
+                ? ` · ${getUsableBatteryWh(personalProfile)} Wh (${ASSIST_SPECS[personalProfile.assistMode].label})`
+                : ` · ${personalProfile.humanPowerW} W`
+            } – Profil anpassen`}
           >
-            <Database size={14} />
-            <span>Graph{comments.length > 0 ? ` (${comments.length})` : ''}</span>
-          </button>
-        </header>
-
-        <button
-          id="btn-open-profile"
-          type="button"
-          className="profile-strip-bar"
-          onClick={() => setShowProfileModal(true)}
-          title="Persönliches Fahrzeug-, Fitness- & Akku-Profil anpassen"
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
             {personalProfile.isElectric ? (
               <Zap size={13} color="var(--pine-700)" style={{ flexShrink: 0 }} />
             ) : (
               <SlidersHorizontal size={13} color="var(--pine-700)" style={{ flexShrink: 0 }} />
             )}
-            <span className="profile-strip-text">
-              <strong>{VEHICLE_SPECS[personalProfile.vehicleType].shortLabel}</strong>
-              {' · '}
-              {BIKE_SHARE_SPECS[personalProfile.bikeSharePreference || 'balanced'].shortLabel}
-              {personalProfile.isElectric
-                ? ` · ${getUsableBatteryWh(personalProfile)} Wh (${ASSIST_SPECS[personalProfile.assistMode].label})`
-                : ` · ${personalProfile.humanPowerW} W`}
+            <span className="header-profile-label">
+              {VEHICLE_SPECS[personalProfile.vehicleType].shortLabel}
             </span>
-          </span>
-          <span className="profile-strip-action">Profil ändern</span>
-        </button>
-
-        <nav className="sidebar-tabs" aria-label="Bereiche">
-          <button
-            id="tab-discover"
-            type="button"
-            className={`sidebar-tab${sidebarTab === 'discover' ? ' sidebar-tab--active' : ''}`}
-            onClick={() => handleSelectSidebarTab('discover')}
-          >
-            <Search size={12} />
-            <span>Entdecken</span>
           </button>
+        </header>
+
+        <nav className="sidebar-tabs sidebar-tabs--clean" aria-label="Bereiche">
           <button
             id="tab-planner"
             type="button"
             className={`sidebar-tab${sidebarTab === 'planner' ? ' sidebar-tab--active' : ''}`}
-            onClick={() => handleSelectSidebarTab('planner')}
+            onClick={() => {
+              setShowMoreMenu(false);
+              handleSelectSidebarTab('planner');
+            }}
           >
-            <Route size={12} />
+            <Route size={13} />
             <span>Planer</span>
           </button>
           <button
-            id="tab-weekends"
+            id="tab-discover"
             type="button"
-            className={`sidebar-tab${sidebarTab === 'weekends' ? ' sidebar-tab--active' : ''}`}
-            onClick={() => handleSelectSidebarTab('weekends')}
+            className={`sidebar-tab${sidebarTab === 'discover' ? ' sidebar-tab--active' : ''}`}
+            onClick={() => {
+              setShowMoreMenu(false);
+              handleSelectSidebarTab('discover');
+            }}
           >
-            <Tent size={12} />
-            <span>Touren ({weekendTours.length})</span>
+            <Search size={13} />
+            <span>Entdecken</span>
           </button>
-          <button
-            id="tab-events-2027"
-            type="button"
-            className={`sidebar-tab${sidebarTab === 'events' ? ' sidebar-tab--active' : ''}`}
-            onClick={() => handleSelectSidebarTab('events')}
-          >
-            <Calendar size={12} />
-            <span>Events ({eventNodes2027.length})</span>
-          </button>
+          <div className="more-menu-wrap">
+            <button
+              id="tab-more-menu"
+              type="button"
+              className={`sidebar-tab sidebar-tab--subtle${
+                sidebarTab === 'weekends' || sidebarTab === 'events' || showMoreMenu
+                  ? ' sidebar-tab--active'
+                  : ''
+              }`}
+              aria-expanded={showMoreMenu}
+              aria-haspopup="menu"
+              onClick={() => setShowMoreMenu((v) => !v)}
+            >
+              {sidebarTab === 'weekends' ? (
+                <>
+                  <Tent size={12} />
+                  <span>Mehrtagestour</span>
+                </>
+              ) : sidebarTab === 'events' ? (
+                <>
+                  <Calendar size={12} />
+                  <span>Events</span>
+                </>
+              ) : (
+                <>
+                  <MoreHorizontal size={13} />
+                  <span>Mehr</span>
+                </>
+              )}
+              <ChevronDown size={11} />
+            </button>
+
+            {showMoreMenu && (
+              <div className="more-menu-popover" role="menu" aria-label="Weitere Bereiche">
+                <button
+                  id="tab-weekends"
+                  type="button"
+                  role="menuitem"
+                  className={`more-menu-item${sidebarTab === 'weekends' ? ' more-menu-item--active' : ''}`}
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    handleSelectSidebarTab('weekends');
+                  }}
+                >
+                  <Tent size={14} color="var(--pine-700)" />
+                  <span>
+                    <strong>Mehrtages-Touren</strong>
+                    <small>Wochenend- &amp; Etappenplaner ({weekendTours.length})</small>
+                  </span>
+                </button>
+                <button
+                  id="tab-events-2027"
+                  type="button"
+                  role="menuitem"
+                  className={`more-menu-item${sidebarTab === 'events' ? ' more-menu-item--active' : ''}`}
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    handleSelectSidebarTab('events');
+                  }}
+                >
+                  <Calendar size={14} color="var(--rail-700)" />
+                  <span>
+                    <strong>Rad-Events 2027</strong>
+                    <small>{eventNodes2027.length} Termine mit Bahnanreise</small>
+                  </span>
+                </button>
+                <div className="more-menu-divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="more-menu-item"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    setShowQuickTripsModal(true);
+                  }}
+                >
+                  <Bookmark size={14} color="var(--pine-700)" />
+                  <span>
+                    <strong>Schnelltouren</strong>
+                    <small>Favoriten starten &amp; bearbeiten ({quickTrips.length})</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="more-menu-item"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    setShowProfileModal(true);
+                  }}
+                >
+                  <SlidersHorizontal size={14} color="var(--ink-secondary)" />
+                  <span>
+                    <strong>Mobilitätsprofil</strong>
+                    <small>Fahrzeug, Fitness &amp; E-Bike-Akku</small>
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
         </nav>
 
         {!legalAck && (
-          <div className="legal-banner" role="note" aria-label="Hinweis zum Prototyp und Datenschutz">
+          <div className="legal-banner" role="note" aria-label="Hinweis zu Fahrplandaten und Datenschutz">
             <span>
-              <strong>Prototyp ohne Gewähr:</strong> Fahrpläne, Radrouten &amp; Akku-Werte sind
-              unverbindlich. Die Karte/Suche ruft offene Dritt-APIs direkt auf (Daten bleiben sonst
-              lokal).
+              <strong>Hinweis:</strong> Fahrpläne, Radrouten &amp; Akku-Werte sind unverbindlich.
+              Karte &amp; Suche nutzen offene Dritt-APIs; deine Einstellungen bleiben lokal.
             </span>
             <div className="legal-banner-actions">
               <button
@@ -1002,7 +1078,7 @@ export default function App() {
                 style={{ padding: '4px 9px', fontSize: '0.72rem' }}
                 onClick={() => setLegalModalTab('privacy')}
               >
-                DSGVO &amp; Haftung
+                Datenschutz &amp; Haftung
               </button>
               <button
                 type="button"
@@ -1016,7 +1092,7 @@ export default function App() {
           </div>
         )}
 
-        <div className="sidebar-scroll">
+        <div className="sidebar-scroll" onClick={() => showMoreMenu && setShowMoreMenu(false)}>
           {sidebarTab === 'discover' ? (
             <DiscoverSearchPanel
               catalog={discoverCatalog}
@@ -1083,7 +1159,7 @@ export default function App() {
               <div className="station-stack">
                 <PlaceSearchInput
                   id="input-from"
-                  label="Start (frei oder Hub)"
+                  label="Start"
                   dotVariant="start"
                   value={fromEndpoint}
                   graphNodes={graph.nodes}
@@ -1101,7 +1177,7 @@ export default function App() {
 
                 <PlaceSearchInput
                   id="input-to"
-                  label="Ziel (frei oder Hub)"
+                  label="Ziel"
                   dotVariant="end"
                   value={toEndpoint}
                   graphNodes={graph.nodes}
@@ -1219,7 +1295,7 @@ export default function App() {
                 {profile === 'bike' && (
                   <div>
                     <div className="field-label" style={{ marginBottom: 5 }}>
-                      Rad-Routing (BRouter OSM)
+                      Wegtyp (Fahrrad)
                     </div>
                     <div className="presets-bar" role="group" aria-label="Rad-Routing-Profil">
                       {(['trekking', 'gravel', 'fastbike', 'safety'] as BikeSurfaceProfile[]).map(
@@ -1261,7 +1337,7 @@ export default function App() {
             <div className="alert-banner alert-banner--info">
               <Compass size={16} style={{ flexShrink: 0 }} />
               <span>
-                Berechne freie intermodale Routen (Hubs + OpenStreetMap-Radweg + Live-ÖPNV) …
+                Berechne intermodale Verbindungen …
               </span>
             </div>
           ) : routes.length === 0 ? (
@@ -1573,7 +1649,7 @@ export default function App() {
                                 <span>↗ {leg.elevationGainM} hm</span>
                               </>
                             )}
-                            {leg.osmEnriched && <span className="badge badge--walk">OSM live</span>}
+                            {leg.osmEnriched && <span className="badge badge--walk">Radroute</span>}
                             {leg.liveTransit && <span className="badge badge--rail">Live-ÖPNV</span>}
                           </div>
 
@@ -1638,7 +1714,7 @@ export default function App() {
                 />
               )}
 
-              {/* Journey Mode & Destination Comment Shortcut */}
+              {/* Primary User Actions */}
               <div className="action-row">
                 <button
                   id="btn-start-journey-mode"
@@ -1648,76 +1724,17 @@ export default function App() {
                 >
                   <Navigation size={15} /> Umstiegs-Modus
                 </button>
-                <button
-                  id="btn-comment-destination"
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    const target =
-                      nodeMap.get(toEndpoint.id) || endpointToInspectableNode(toEndpoint);
-                    setInspectedNode(target);
-                    setMobileView('map');
-                  }}
-                >
-                  <MessageSquarePlus size={15} /> Ziel kommentieren
-                </button>
-              </div>
-
-              {(hasUnenrichedBikeLegs || activeRoute.bikeDistanceKm > 0) && (
-                <button
-                  id="btn-enrich-osm"
-                  type="button"
-                  className="btn btn--full"
-                  disabled={osmLoading}
-                  onClick={handleEnrichBikeLegsWithOsm}
-                >
-                  <RefreshCw size={14} />
-                  {osmLoading
-                    ? `Berechne Radstrecke (${BIKE_ROUTING_PROFILES[bikeRoutingProfile].shortLabel}) …`
-                    : `Rad-Etappe per OSM (${BIKE_ROUTING_PROFILES[bikeRoutingProfile].shortLabel}) berechnen`}
-                </button>
-              )}
-
-              {/* Hub Exports & OsmAnd Plus Share */}
-              <div>
-                <div className="field-label" style={{ marginBottom: 6 }}>
-                  Navigation (OsmAnd Plus) · GPX &amp; Kalender
-                </div>
-                {activeRoute.bikeDistanceKm > 0 && (
-                  <div className="action-row" style={{ marginBottom: 6 }}>
-                    <button
-                      id="btn-share-osmand-bike-gpx"
-                      type="button"
-                      className="btn btn--primary"
-                      onClick={() => exportBikeOnlyGpx(activeRoute, nodeMap, 'share')}
-                      title="Exportiert ausschließlich die Rad-Etappe(n) ohne Zugstrecke – auf dem iPhone direkt im Teilen-Menü OsmAnd Maps antippen"
-                    >
-                      <Share2 size={14} /> Rad-GPX teilen
-                    </button>
-                    <a
-                      id="btn-open-osmand-direct"
-                      className="btn"
-                      href={getOsmAndDirectUrl(
-                        toEndpoint.coordinates[1],
-                        toEndpoint.coordinates[0],
-                        toEndpoint.name,
-                        'navigate'
-                      )}
-                      title="Öffnet OsmAnd Maps mit 1 Tipp direkt für die Navigation zum Ziel (ohne Dateidialog)"
-                    >
-                      <ExternalLink size={14} /> Ziel in OsmAnd
-                    </a>
-                  </div>
-                )}
-                <div className="action-row">
+                {activeRoute.bikeDistanceKm > 0 ? (
                   <button
-                    id="btn-export-gpx"
+                    id="btn-share-osmand-bike-gpx"
                     type="button"
                     className="btn"
-                    onClick={() => downloadRouteGpx(activeRoute, nodeMap)}
+                    onClick={() => exportBikeOnlyGpx(activeRoute, nodeMap, 'share')}
+                    title="Rad-Etappe(n) als GPX an OsmAnd Plus oder deine Navi-App teilen"
                   >
-                    <Download size={14} /> Gesamt-GPX
+                    <Share2 size={14} /> Rad-GPX teilen
                   </button>
+                ) : (
                   <button
                     id="btn-export-ics"
                     type="button"
@@ -1726,46 +1743,123 @@ export default function App() {
                   >
                     <CalendarPlus size={14} /> Kalender (.ics)
                   </button>
-                </div>
-                {activeRoute.bikeDistanceKm > 0 && (
-                  <div
-                    style={{
-                      marginTop: 5,
-                      fontSize: '0.69rem',
-                      color: 'var(--ink-muted)',
-                      lineHeight: 1.38,
-                    }}
-                  >
-                    iPhone-Tipp: Im Teilen-Menü ganz rechts „Mehr → Bearbeiten“ antippen und{' '}
-                    <strong>OsmAnd Maps</strong> als Favorit nach oben pinnen.
+                )}
+              </div>
+
+              {/* Subtle Collapsible Secondary Route Options */}
+              <div className="route-more-wrap">
+                <button
+                  id="btn-toggle-more-route-options"
+                  type="button"
+                  className="route-more-toggle"
+                  aria-expanded={showMoreRouteOptions}
+                  onClick={() => setShowMoreRouteOptions((v) => !v)}
+                >
+                  <span>Weitere Optionen (Export, Datum, Hinweis)</span>
+                  {showMoreRouteOptions ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                </button>
+
+                {showMoreRouteOptions && (
+                  <div className="route-more-drawer">
+                    {activeRoute.bikeDistanceKm > 0 && (
+                      <div className="action-row">
+                        <a
+                          id="btn-open-osmand-direct"
+                          className="btn"
+                          href={getOsmAndDirectUrl(
+                            toEndpoint.coordinates[1],
+                            toEndpoint.coordinates[0],
+                            toEndpoint.name,
+                            'navigate'
+                          )}
+                          title="Öffnet OsmAnd Maps direkt für die Navigation zum Ziel"
+                        >
+                          <ExternalLink size={14} /> Ziel in OsmAnd
+                        </a>
+                        <button
+                          id="btn-export-ics"
+                          type="button"
+                          className="btn"
+                          onClick={() => downloadRouteIcs(activeRoute, nodeMap, travelDate)}
+                        >
+                          <CalendarPlus size={14} /> Kalender (.ics)
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="action-row">
+                      <button
+                        id="btn-export-gpx"
+                        type="button"
+                        className="btn"
+                        onClick={() => downloadRouteGpx(activeRoute, nodeMap)}
+                      >
+                        <Download size={14} /> Gesamt-GPX
+                      </button>
+                      <button
+                        id="btn-comment-destination"
+                        type="button"
+                        className="btn"
+                        onClick={() => {
+                          const target =
+                            nodeMap.get(toEndpoint.id) || endpointToInspectableNode(toEndpoint);
+                          setInspectedNode(target);
+                          setMobileView('map');
+                        }}
+                      >
+                        <MessageSquarePlus size={14} /> Hinweis geben
+                      </button>
+                    </div>
+
+                    {(hasUnenrichedBikeLegs || activeRoute.bikeDistanceKm > 0) && (
+                      <button
+                        id="btn-enrich-osm"
+                        type="button"
+                        className="btn btn--full"
+                        disabled={osmLoading}
+                        onClick={handleEnrichBikeLegsWithOsm}
+                      >
+                        <RefreshCw size={14} />
+                        {osmLoading
+                          ? `Berechne Radstrecke (${BIKE_ROUTING_PROFILES[bikeRoutingProfile].shortLabel}) …`
+                          : `Radstrecke neu berechnen (${BIKE_ROUTING_PROFILES[bikeRoutingProfile].shortLabel})`}
+                      </button>
+                    )}
+
+                    <label
+                      htmlFor="input-travel-date"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        fontSize: '0.73rem',
+                        color: 'var(--ink-muted)',
+                      }}
+                    >
+                      <span>Reisedatum:</span>
+                      <input
+                        id="input-travel-date"
+                        type="date"
+                        value={travelDate}
+                        onChange={(e) => setTravelDate(e.target.value)}
+                        style={{
+                          border: '1px solid var(--border-subtle)',
+                          borderRadius: 6,
+                          padding: '2px 6px',
+                          background: 'var(--surface-card)',
+                          fontSize: '0.73rem',
+                        }}
+                      />
+                    </label>
+
+                    {activeRoute.bikeDistanceKm > 0 && (
+                      <div style={{ fontSize: '0.68rem', color: 'var(--ink-muted)', lineHeight: 1.38 }}>
+                        iPhone-Tipp: Im Teilen-Menü ganz rechts „Mehr → Bearbeiten“ antippen und{' '}
+                        <strong>OsmAnd Maps</strong> als Favorit pinnen.
+                      </div>
+                    )}
                   </div>
                 )}
-                <label
-                  htmlFor="input-travel-date"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    marginTop: 6,
-                    fontSize: '0.73rem',
-                    color: 'var(--ink-muted)',
-                  }}
-                >
-                  <span>Reisedatum für Live-Fahrplan &amp; Kalender:</span>
-                  <input
-                    id="input-travel-date"
-                    type="date"
-                    value={travelDate}
-                    onChange={(e) => setTravelDate(e.target.value)}
-                    style={{
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: 6,
-                      padding: '2px 6px',
-                      background: 'var(--surface-elevated)',
-                      fontSize: '0.73rem',
-                    }}
-                  />
-                </label>
               </div>
 
               {/* Booking Deep-Links */}
@@ -1856,7 +1950,7 @@ export default function App() {
         toEndpoint={toEndpoint}
         selectedNodeId={inspectedNode?.id || null}
         showKnowledgeOverlay={showKnowledgeOverlay}
-        isModalOpen={showProfileModal || showQuickTripsModal || showJourneyMode || showGraphDrawer || legalModalTab !== null}
+        isModalOpen={showProfileModal || showQuickTripsModal || showJourneyMode || legalModalTab !== null}
         mapPickMode={mapPickMode}
         sequencePickLabel={
           sequencePickTarget
@@ -2007,16 +2101,6 @@ export default function App() {
             nodeMap={nodeMap}
             onClose={() => setShowJourneyMode(false)}
             onAddComment={handleAddComment}
-          />
-        </ModalPortal>
-      )}
-
-      {showGraphDrawer && (
-        <ModalPortal onClose={() => setShowGraphDrawer(false)}>
-          <GraphDataDrawer
-            graph={graph}
-            comments={comments}
-            onClose={() => setShowGraphDrawer(false)}
           />
         </ModalPortal>
       )}
