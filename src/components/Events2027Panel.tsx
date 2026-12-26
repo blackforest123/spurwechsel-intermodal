@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Calendar, ExternalLink, MapPin, MessageSquare, Route } from 'lucide-react';
+import { Calendar, CalendarPlus, ExternalLink, MapPin, MessageSquare, Route, Trash2 } from 'lucide-react';
 import type { CountryCode, KnowledgeNode } from '../types/graph';
 
 interface Events2027PanelProps {
@@ -7,6 +7,8 @@ interface Events2027PanelProps {
   commentCountsByTarget: Record<string, number>;
   onInspectEvent: (eventNode: KnowledgeNode) => void;
   onPlanArrivalToEvent: (eventNode: KnowledgeNode) => void;
+  onAddEvent: () => void;
+  onDeleteCustomEvent: (id: string) => void;
 }
 
 export default function Events2027Panel({
@@ -14,6 +16,8 @@ export default function Events2027Panel({
   commentCountsByTarget,
   onInspectEvent,
   onPlanArrivalToEvent,
+  onAddEvent,
+  onDeleteCustomEvent,
 }: Events2027PanelProps) {
   const [countryFilter, setCountryFilter] = useState<'ALL' | CountryCode>('ALL');
 
@@ -32,6 +36,16 @@ export default function Events2027Panel({
           autofreie Bahnanreise direkt auf das passende Event-Datum.
         </span>
       </div>
+
+      <button
+        id="btn-add-event"
+        type="button"
+        className="btn btn--full"
+        style={{ minHeight: 44 }}
+        onClick={onAddEvent}
+      >
+        <CalendarPlus size={14} /> Event hinzufügen
+      </button>
 
       <div className="presets-bar" role="group" aria-label="Region filtern">
         {(
@@ -106,6 +120,17 @@ export default function Events2027Panel({
                 <MapPin size={14} /> Karte &amp; Notizen
               </button>
             </div>
+
+            {evt.id.startsWith('evt-custom-') && (
+              <button
+                type="button"
+                className="btn"
+                style={{ minHeight: 44 }}
+                onClick={() => onDeleteCustomEvent(evt.id)}
+              >
+                <Trash2 size={14} /> Eigenen Eintrag löschen
+              </button>
+            )}
 
             {evt.event_url && (
               <a

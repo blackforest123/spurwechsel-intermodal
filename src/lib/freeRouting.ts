@@ -178,7 +178,10 @@ export function nodeToEndpoint(node: KnowledgeNode): RouteEndpoint {
     id: node.id,
     name: node.name,
     shortName: node.short_name,
-    subtitle: `${node.region_label} (${node.country})`,
+    subtitle:
+      node.type === 'event'
+        ? `Event · ${node.event_date_label || node.event_date || ''} · ${node.region_label}`
+        : `${node.region_label} (${node.country})`,
     country: node.country,
     coordinates: node.coordinates,
     nodeId: isGraphEdgeNode ? node.id : undefined,
@@ -242,7 +245,9 @@ export async function searchRegionalPlaces(
 ): Promise<RouteEndpoint[]> {
   const q = query.trim().toLowerCase();
   const routableLocal = [
-    ...graphNodes.filter((n) => n.type === 'hub' || n.type === 'region' || n.type === 'poi'),
+    ...graphNodes.filter(
+      (n) => n.type === 'hub' || n.type === 'region' || n.type === 'poi' || n.type === 'event'
+    ),
     ...customNodes,
   ];
 
@@ -252,8 +257,15 @@ export async function searchRegionalPlaces(
         !q ||
         n.name.toLowerCase().includes(q) ||
         n.short_name.toLowerCase().includes(q) ||
-        n.region_label.toLowerCase().includes(q)
+        n.region_label.toLowerCase().includes(q) ||
+        (n.type === 'event' && (n.event_category || '').toLowerCase().includes(q))
     )
+    .sort((a, b) => {
+      // Name hits first (e.g. "Sellaronda" → event before unrelated region matches)
+      const an = a.name.toLowerCase().includes(q) || a.short_name.toLowerCase().includes(q) ? 0 : 1;
+      const bn = b.name.toLowerCase().includes(q) || b.short_name.toLowerCase().includes(q) ? 0 : 1;
+      return an - bn;
+    })
     .slice(0, 6)
     .map(nodeToEndpoint);
 
@@ -528,6 +540,12 @@ function inferBookingProvider(
   return 'db';
 }
 
+/** True if the curated node is part of the rail/bus backbone (has at least one edge). */
+function isBackboneHub(graph: KnowledgeGraph, nodeId: string | undefined): boolean {
+  if (!nodeId) return false;
+  return graph.edges.some((e) => e.from === nodeId || e.to === nodeId);
+}
+
 function findBestHubPair(
   from: RouteEndpoint,
   to: RouteEndpoint,
@@ -536,14 +554,16 @@ function findBestHubPair(
   profile: TravelProfile,
   preference: RoutePreference
 ): { entry: KnowledgeNode; exit: KnowledgeNode } | null {
-  const entryCandidates =
-    from.kind === 'node' && from.nodeId
-      ? graph.nodes.filter((n) => n.id === from.nodeId)
-      : findClosestHubs(from.coordinates, graph, 3);
-  const exitCandidates =
-    to.kind === 'node' && to.nodeId
-      ? graph.nodes.filter((n) => n.id === to.nodeId)
-      : findClosestHubs(to.coordinates, graph, 2);
+  // Events, POIs and accommodations are curated nodes WITHOUT edges: treat them like free points
+  const fromIsHub = from.kind === 'node' && isBackboneHub(graph, from.nodeId);
+  const toIsHub = to.kind === 'node' && isBackboneHub(graph, to.nodeId);
+
+  const entryCandidates = fromIsHub
+    ? graph.nodes.filter((n) => n.id === from.nodeId)
+    : findClosestHubs(from.coordinates, graph, 3);
+  const exitCandidates = toIsHub
+    ? graph.nodes.filter((n) => n.id === to.nodeId)
+    : findClosestHubs(to.coordinates, graph, 3);
 
   const directCrowKm = haversineKm(from.coordinates, to.coordinates);
   const minPerKm = profile === 'walk' ? 14 : 4.2;
@@ -553,10 +573,10 @@ function findBestHubPair(
   for (const entry of entryCandidates) {
     for (const exit of exitCandidates) {
       if (entry.id === exit.id) continue;
-      const firstKm = from.kind === 'custom' ? haversineKm(from.coordinates, entry.coordinates) * 1.24 : 0;
-      const lastKm = to.kind === 'custom' ? haversineKm(exit.coordinates, to.coordinates) * 1.24 : 0;
-      if (from.kind === 'custom' && firstKm > 65) continue;
-      if (to.kind === 'custom' && lastKm > 65) continue;
+      const firstKm = !fromIsHub ? haversineKm(from.coordinates, entry.coordinates) * 1.24 : 0;
+      const lastKm = !toIsHub ? haversineKm(exit.coordinates, to.coordinates) * 1.24 : 0;
+      if (!fromIsHub && firstKm > 65) continue;
+      if (!toIsHub && lastKm > 65) continue;
       if (firstKm + lastKm > directCrowKm * 0.92) continue;
 
       const backbone = findIntermodalRoutes(graph, {
@@ -596,16 +616,20 @@ async function fetchDirectTransitousRoute(
     const effectiveMs = Number.isFinite(requestedMs)
       ? Math.max(requestedMs, minAllowedMs)
       : Date.now();
-    const isoTime = new Date(effectiveMs).toISOString();
+    let isoTime = new Date(effectiveMs).toISOString();
+    let shiftedToTypicalDay = false;
 
     const url = new URL('https://api.transitous.org/api/v1/plan');
     url.searchParams.set('fromPlace', `${from.coordinates[1]},${from.coordinates[0]}`);
     url.searchParams.set('toPlace', `${to.coordinates[1]},${to.coordinates[0]}`);
     url.searchParams.set('time', isoTime);
     url.searchParams.set('numItineraries', '4');
+    // Long-distance coaches (FlixBus etc.) rarely take bikes – exclude them for bike trips
     url.searchParams.set(
       'transitModes',
-      'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,HIGHSPEED_RAIL,SUBWAY,METRO,TRAM,BUS,COACH'
+      profile === 'bike'
+        ? 'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,HIGHSPEED_RAIL,SUBWAY,METRO,TRAM,BUS'
+        : 'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,HIGHSPEED_RAIL,SUBWAY,METRO,TRAM,BUS,COACH'
     );
     if (accessMode === 'bike_and_walk') {
       url.searchParams.set('preTransitModes', 'WALK,BIKE');
@@ -619,8 +643,28 @@ async function fetchDirectTransitousRoute(
       url.searchParams.set('maxPostTransitTime', '5400');
     }
 
-    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(11000) });
-    if (!res.ok) return null;
+    let res = await fetch(url.toString(), { signal: AbortSignal.timeout(11000) });
+    if (!res.ok) {
+      // e.g. "query time 2027-06-12 06:15 is outside of loaded timetable window [A, B["
+      const errText = await res.text().catch(() => '');
+      const win = errText.match(
+        /window \[(\d{4}-\d{2}-\d{2}) [\d:]+, (\d{4}-\d{2}-\d{2}) [\d:]+\[/
+      );
+      if (!win) return null;
+      const winEndMs = new Date(`${win[2]}T00:00:00Z`).getTime();
+      const winStartMs = Math.max(new Date(`${win[1]}T00:00:00Z`).getTime(), minAllowedMs);
+      const WEEK_MS = 7 * 86_400_000;
+      if (effectiveMs < winEndMs) return null;
+      // Same weekday + time of day, in the last full week before the end of the loaded window
+      const weeksBack = Math.ceil((effectiveMs - winEndMs + 2 * 86_400_000) / WEEK_MS);
+      const shiftedMs = effectiveMs - weeksBack * WEEK_MS;
+      if (shiftedMs < winStartMs) return null;
+      isoTime = new Date(shiftedMs).toISOString();
+      url.searchParams.set('time', isoTime);
+      shiftedToTypicalDay = true;
+      res = await fetch(url.toString(), { signal: AbortSignal.timeout(11000) });
+      if (!res.ok) return null;
+    }
     const data = await res.json();
     const itin = Array.isArray(data?.itineraries)
       ? data.itineraries.find((it: { startTime?: string }) => {
@@ -982,6 +1026,11 @@ async function fetchDirectTransitousRoute(
         'Enthält Fernbus (z. B. FlixBus): Radplatzkapazität am Heckträger und E-Bike-/Akku-Regeln direkt auf flixbus.de prüfen (kein Buchungs-API).'
       );
     }
+    if (shiftedToTypicalDay) {
+      warnings.push(
+        'Der Fahrplan für dieses Datum ist noch nicht veröffentlicht – Zeiten und Anschlüsse basieren auf einem typischen gleichen Wochentag. Kurz vor der Reise erneut prüfen.'
+      );
+    }
 
     const shortExit = bikeExitStationName ? bikeExitStationName.split(',')[0].split(' ')[0] : '';
     const routeLabel =
@@ -1175,7 +1224,30 @@ async function computeSinglePairRoutes(
       profile,
       preference,
     });
-    if (curated.length > 0) return curated;
+    if (curated.length > 0) {
+      // The curated backbone only knows a handful of edges (e.g. Freiburg → Konstanz would go via
+      // Basel/Zürich). Let the live timetable compete and prefer it when clearly faster.
+      if (profile === 'walk') return curated;
+      const live = await fetchDirectTransitousRoute(
+        from,
+        to,
+        travelDate,
+        departureTime,
+        profile,
+        'walk_only',
+        bikeSurfaceProfile
+      );
+      const best = curated[0];
+      if (live && live.legs.some((l) => l.mode === 'rail' || l.mode === 'sbahn')) {
+        const clearlyFaster =
+          live.totalDurationMin + 10 < best.totalDurationMin ||
+          live.totalDurationMin < best.totalDurationMin * 0.85;
+        const cleanForBike = profile !== 'bike' || live.busDistanceKm === 0;
+        if (clearlyFaster && cleanForBike) return [live, ...curated];
+        if (clearlyFaster) return [best, live, ...curated.slice(1)];
+      }
+      return curated;
+    }
   }
 
   const results: ComputedRoute[] = [];

@@ -768,6 +768,47 @@ select {
   color: var(--ink-muted);
 }
 
+.booking-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.booking-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-elevated);
+  color: var(--rail-700);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.booking-copy-btn:hover {
+  border-color: var(--rail-500);
+  background: var(--rail-100);
+}
+
+.prefilled-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--rail-100);
+  color: var(--rail-700);
+  font-size: 0.64rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
 /* Map Area */
 .map-stage {
   position: relative;

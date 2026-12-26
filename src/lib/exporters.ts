@@ -1,4 +1,5 @@
 import type { ComputedRoute, KnowledgeNode, RouteLeg } from '../types/graph';
+import type { ResolvedRouteBookingStations } from './stationIdLookup';
 
 function escapeXml(value: string): string {
   return value
@@ -622,25 +623,31 @@ export interface BookingLink {
   provider: string;
   url: string;
   scope: string;
+  /** True when start, destination, date & time are automatically pre-filled in the target booking app */
+  prefilled?: boolean;
+}
+
+function isValidHHMM(value?: string): value is string {
+  return Boolean(value && /^\d{2}:\d{2}$/.test(value));
 }
 
 function buildBahnDeDeepLink(
-  fromNode: KnowledgeNode,
-  toNode: KnowledgeNode,
+  fromName: string,
+  fromDbId: string,
+  toName: string,
+  toDbId: string,
   travelDateIso: string,
   departureTime: string,
   includeBike: boolean
 ): string {
-  const soName = fromNode.db_name || fromNode.name;
-  const zoName = toNode.db_name || toNode.name;
-  const soid = fromNode.db_ibnr ? `A=1@O=${soName}@L=${fromNode.db_ibnr}@` : `O=${soName}`;
-  const zoid = toNode.db_ibnr ? `A=1@O=${zoName}@L=${toNode.db_ibnr}@` : `O=${zoName}`;
+  const soid = `A=1@O=${fromName}@L=${fromDbId}@`;
+  const zoid = `A=1@O=${toName}@L=${toDbId}@`;
   const hd = `${travelDateIso}T${departureTime}:00`;
 
   const params = new URLSearchParams({
     sts: 'true',
-    so: soName,
-    zo: zoName,
+    so: fromName,
+    zo: toName,
     soid,
     zoid,
     hd,
@@ -655,35 +662,27 @@ function buildBahnDeDeepLink(
   return `https://www.bahn.de/buchung/fahrplan/suche#${params.toString().replace(/\+/g, '%20')}`;
 }
 
+/**
+ * SBB.ch verified 2026 deep-link format:
+ * https://www.sbb.ch/de?stops=<FromName>_I<FromId>~<ToName>_I<ToId>&day=YYYY-MM-DD&time=HH_MM&moment=dep
+ */
 function buildSbbDeepLink(
-  fromNode: KnowledgeNode | undefined,
-  toNode: KnowledgeNode | undefined,
-  fromFallbackName: string,
-  toFallbackName: string,
+  fromName: string,
+  fromSbbId: string | undefined,
+  toName: string,
+  toSbbId: string | undefined,
   travelDateIso: string,
   departureTime: string
 ): string {
-  const fromLabel = fromNode?.db_name || fromNode?.name || fromFallbackName;
-  const toLabel = toNode?.db_name || toNode?.name || toFallbackName;
-  const stops = [
-    {
-      value: fromNode?.sbb_id || fromLabel,
-      type: fromNode?.sbb_id ? 'ID' : 'NAME',
-      label: fromLabel,
-    },
-    {
-      value: toNode?.sbb_id || toLabel,
-      type: toNode?.sbb_id ? 'ID' : 'NAME',
-      label: toLabel,
-    },
-  ];
+  const stopPart = (name: string, id?: string) => (id ? `${name}_I${id}` : name);
+  const sbbTime = departureTime.replace(':', '_');
   const params = new URLSearchParams({
-    stops: JSON.stringify(stops),
-    date: travelDateIso,
-    time: departureTime,
-    moment: 'DEPARTURE',
+    stops: `${stopPart(fromName, fromSbbId)}~${stopPart(toName, toSbbId)}`,
+    day: travelDateIso,
+    time: sbbTime,
+    moment: 'dep',
   });
-  return `https://www.sbb.ch/de?${params.toString().replace(/\+/g, '%20')}`;
+  return `https://www.sbb.ch/de?${params.toString()}`;
 }
 
 function buildSearchChDeepLink(
@@ -699,32 +698,108 @@ function buildSearchChDeepLink(
   return `https://fahrplan.search.ch/${encodeURIComponent(fromLabel)}/${encodeURIComponent(toLabel)}?${params.toString()}`;
 }
 
+export function formatBookingCopyText(
+  route: ComputedRoute,
+  nodeMap: Map<string, KnowledgeNode>,
+  travelDateIso: string,
+  departureTime: string,
+  includeBike: boolean,
+  resolvedStations?: ResolvedRouteBookingStations | null
+): string {
+  const railOrBusLegs = route.legs.filter((l) => l.bookingProvider !== 'none');
+  const railLegs = railOrBusLegs.filter((l) => l.bookingProvider !== 'flix');
+  const activeSpan = railLegs.length > 0 ? railLegs : railOrBusLegs;
+  const firstLeg = activeSpan[0] || route.legs[0];
+  const lastLeg = activeSpan[activeSpan.length - 1] || route.legs[route.legs.length - 1];
+
+  const fromName =
+    resolvedStations?.from.name ||
+    nodeMap.get(firstLeg?.fromNodeId || '')?.db_name ||
+    nodeMap.get(firstLeg?.fromNodeId || '')?.name ||
+    firstLeg?.fromLabelOverride ||
+    'Start';
+  const toName =
+    resolvedStations?.to.name ||
+    nodeMap.get(lastLeg?.toNodeId || '')?.db_name ||
+    nodeMap.get(lastLeg?.toNodeId || '')?.name ||
+    lastLeg?.toLabelOverride ||
+    'Ziel';
+
+  const effectiveTime = isValidHHMM(resolvedStations?.transitDepartTime)
+    ? resolvedStations!.transitDepartTime!
+    : isValidHHMM(firstLeg?.departTime)
+      ? firstLeg!.departTime
+      : departureTime;
+
+  const [y, m, d] = travelDateIso.split('-');
+  const dateDe = d && m && y ? `${d}.${m}.${y}` : travelDateIso;
+  const bikeNote = includeBike ? ' · mit Fahrrad' : '';
+  return `${fromName} → ${toName} · ${dateDe}, ${effectiveTime} Uhr${bikeNote}`;
+}
+
 export function getBookingLinks(
   route: ComputedRoute,
   nodeMap: Map<string, KnowledgeNode>,
   travelDateIso: string,
   departureTime: string,
-  includeBike: boolean
+  includeBike: boolean,
+  resolvedStations?: ResolvedRouteBookingStations | null
 ): BookingLink[] {
   const links: BookingLink[] = [];
   const railOrBusLegs = route.legs.filter((l) => l.bookingProvider !== 'none');
   if (railOrBusLegs.length === 0) return links;
 
-  const firstLeg = railOrBusLegs[0];
-  const lastLeg = railOrBusLegs[railOrBusLegs.length - 1];
+  const railLegs = railOrBusLegs.filter((l) => l.bookingProvider !== 'flix');
+  const activeSpan = railLegs.length > 0 ? railLegs : railOrBusLegs;
+
+  const firstLeg = activeSpan[0];
+  const lastLeg = activeSpan[activeSpan.length - 1];
   const firstTransitFrom = nodeMap.get(firstLeg.fromNodeId);
   const lastTransitTo = nodeMap.get(lastLeg.toNodeId);
 
+  const effectiveTime = isValidHHMM(resolvedStations?.transitDepartTime)
+    ? resolvedStations!.transitDepartTime!
+    : isValidHHMM(firstLeg.departTime)
+      ? firstLeg.departTime
+      : departureTime;
+
   const firstFromLabel =
-    firstTransitFrom?.db_name || firstTransitFrom?.name || firstLeg.fromLabelOverride || '';
+    resolvedStations?.from.name ||
+    firstTransitFrom?.db_name ||
+    firstTransitFrom?.name ||
+    firstLeg.fromLabelOverride ||
+    '';
   const lastToLabel =
-    lastTransitTo?.db_name || lastTransitTo?.name || lastLeg.toLabelOverride || '';
+    resolvedStations?.to.name ||
+    lastTransitTo?.db_name ||
+    lastTransitTo?.name ||
+    lastLeg.toLabelOverride ||
+    '';
   const firstShort =
-    firstTransitFrom?.short_name || firstLeg.fromLabelOverride || firstFromLabel;
+    firstTransitFrom?.short_name ||
+    resolvedStations?.from.name ||
+    firstLeg.fromLabelOverride ||
+    firstFromLabel;
   const lastShort =
-    lastTransitTo?.short_name || lastLeg.toLabelOverride || lastToLabel;
+    lastTransitTo?.short_name ||
+    resolvedStations?.to.name ||
+    lastLeg.toLabelOverride ||
+    lastToLabel;
   const scopeLabel =
     firstShort && lastShort ? `${firstShort} → ${lastShort}` : 'Verbindung prüfen';
+
+  const dbFromId = resolvedStations?.from.dbId || firstTransitFrom?.db_ibnr;
+  const dbToId = resolvedStations?.to.dbId || lastTransitTo?.db_ibnr;
+  const sbbFromId =
+    resolvedStations?.from.sbbId ||
+    firstTransitFrom?.sbb_id ||
+    resolvedStations?.from.dbId ||
+    firstTransitFrom?.db_ibnr;
+  const sbbToId =
+    resolvedStations?.to.sbbId ||
+    lastTransitTo?.sbb_id ||
+    resolvedStations?.to.dbId ||
+    lastTransitTo?.db_ibnr;
 
   const firstCoord =
     firstTransitFrom?.coordinates || firstLeg.geometry[0] || undefined;
@@ -755,27 +830,29 @@ export function getBookingLinks(
   );
 
   if (hasDb) {
-    const dbOrChLegs = railOrBusLegs.filter(
-      (l) => l.bookingProvider === 'db' || l.bookingProvider === 'sbb'
-    );
-    const dbFrom = dbOrChLegs.length > 0 ? nodeMap.get(dbOrChLegs[0].fromNodeId) : undefined;
-    const dbTo =
-      dbOrChLegs.length > 0
-        ? nodeMap.get(dbOrChLegs[dbOrChLegs.length - 1].toNodeId)
-        : undefined;
-    if (dbFrom && dbTo && dbFrom.db_ibnr && dbTo.db_ibnr) {
+    if (firstFromLabel && lastToLabel && dbFromId && dbToId) {
       links.push({
         label: includeBike ? 'DB / bahn.de (mit Fahrrad)' : 'DB / bahn.de Fahrplan',
         provider: 'Deutsche Bahn',
-        url: buildBahnDeDeepLink(dbFrom, dbTo, travelDateIso, departureTime, includeBike),
-        scope: `${dbFrom.short_name} → ${dbTo.short_name} · ${departureTime} Uhr`,
+        url: buildBahnDeDeepLink(
+          firstFromLabel,
+          dbFromId,
+          lastToLabel,
+          dbToId,
+          travelDateIso,
+          effectiveTime,
+          includeBike
+        ),
+        scope: `${scopeLabel} · ${effectiveTime} Uhr${includeBike ? ' · inkl. Fahrrad-Haken' : ''}`,
+        prefilled: true,
       });
     } else {
       links.push({
         label: includeBike ? 'DB / bahn.de (mit Fahrrad prüfen)' : 'DB / bahn.de Fahrplan',
         provider: 'Deutsche Bahn',
         url: 'https://www.bahn.de/',
-        scope: `${scopeLabel} · Live-Strecke: Orte & Fahrradkarte auf bahn.de eingeben`,
+        scope: `${scopeLabel} · Start/Ziel kopieren & auf bahn.de einfügen`,
+        prefilled: false,
       });
     }
     if (isInBadenWuerttemberg) {
@@ -784,29 +861,35 @@ export function getBookingLinks(
         provider: 'bwegt BW',
         url: 'https://www.bwegt.de/fahrplanauskunft',
         scope: 'Radmitnahme & Landestarif Baden-Württemberg',
+        prefilled: false,
       });
     }
   }
 
   if (hasSbb && firstFromLabel && lastToLabel) {
+    const sbbPrefilled = Boolean(sbbFromId && sbbToId);
     links.push({
       label: 'SBB.ch (Bahn Schweiz)',
       provider: 'SBB CFF FFS',
       url: buildSbbDeepLink(
-        firstTransitFrom,
-        lastTransitTo,
         firstFromLabel,
+        sbbFromId,
         lastToLabel,
+        sbbToId,
         travelDateIso,
-        departureTime
+        effectiveTime
       ),
-      scope: `${scopeLabel} · SBB Billette & Velo`,
+      scope: sbbPrefilled
+        ? `${scopeLabel} · ${effectiveTime} Uhr · SBB Billette & Velo`
+        : `${scopeLabel} · SBB Billette & Velo`,
+      prefilled: sbbPrefilled,
     });
     links.push({
       label: 'Schweizer Fahrplan (search.ch)',
       provider: 'ÖV Schweiz',
-      url: buildSearchChDeepLink(firstFromLabel, lastToLabel, travelDateIso, departureTime),
-      scope: 'Direkt vorausgefüllt · SBB & Grenzverkehr',
+      url: buildSearchChDeepLink(firstFromLabel, lastToLabel, travelDateIso, effectiveTime),
+      scope: `${scopeLabel} · ${effectiveTime} Uhr · SBB & Grenzverkehr`,
+      prefilled: true,
     });
   }
 
@@ -816,6 +899,7 @@ export function getBookingLinks(
       provider: 'SNCF Voyageurs (FR)',
       url: 'https://www.sncf-connect.com/',
       scope: `${scopeLabel} · TGV/Intercités: Vélo-Platz reservieren (meist 10 €), TER meist frei`,
+      prefilled: false,
     });
     const touchesAlsace = [firstCoord, lastCoord].some(
       (c) => c && c[1] > 47.3 && c[0] > 6.8 && c[0] < 8.1
@@ -826,6 +910,7 @@ export function getBookingLinks(
         provider: 'Région Grand Est',
         url: 'https://www.fluo.grandest.fr/',
         scope: 'TER Elsass & Grenzlinie Breisach–Colmar · Velo kostenlos',
+        prefilled: false,
       });
     }
   }
@@ -834,8 +919,9 @@ export function getBookingLinks(
     links.push({
       label: 'ÖBB Scotty Fahrplan',
       provider: 'ÖBB (AT)',
-      url: buildOebbScottyDeepLink(firstFromLabel, lastToLabel, travelDateIso, departureTime),
-      scope: `${scopeLabel} · Railjet/IC: Fahrradstellplatz reservierungspflichtig, Nahverkehr Fahrrad-Tageskarte`,
+      url: buildOebbScottyDeepLink(firstFromLabel, lastToLabel, travelDateIso, effectiveTime),
+      scope: `${scopeLabel} · ${effectiveTime} Uhr · Railjet/IC Radplatz reservierungspflichtig`,
+      prefilled: true,
     });
   }
 
@@ -845,12 +931,14 @@ export function getBookingLinks(
       provider: 'Trenitalia (IT)',
       url: 'https://www.trenitalia.com/',
       scope: `${scopeLabel} · Regionale: Bici-Supplemento; Frecciarossa nur in Fahrradtasche / ausgewählte Züge`,
+      prefilled: false,
     });
     links.push({
       label: 'Trenord (Lombardei)',
       provider: 'Regionalverkehr IT',
       url: 'https://www.trenord.it/',
       scope: 'Mailand · Como · Varese · Lugano-Korridor (TILO)',
+      prefilled: false,
     });
     const touchesSouthTyrol = [firstCoord, lastCoord].some(
       (c) => c && c[1] > 46.15 && c[0] > 10.4
@@ -861,6 +949,7 @@ export function getBookingLinks(
         provider: 'südtirolmobil (IT)',
         url: 'https://www.suedtirolmobil.info/',
         scope: 'Bozen · Meran · Brenner · Vinschgau · Radtageskarte prüfen',
+        prefilled: false,
       });
     }
   }
@@ -872,6 +961,7 @@ export function getBookingLinks(
       url: 'https://www.flixbus.de/',
       scope:
         'Kein kostenfreies öffentliches FlixBus-Buchungs-API – Verbindungen ggf. via Transitous-GTFS sichtbar; Radplatz-Verfügbarkeit am Heckträger direkt prüfen (keine E-Cargo-Räder).',
+      prefilled: false,
     });
   }
 

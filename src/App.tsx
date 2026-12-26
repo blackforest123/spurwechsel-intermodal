@@ -7,6 +7,7 @@ import {
   Bike,
   Bookmark,
   Bus,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -14,6 +15,7 @@ import {
   CalendarPlus,
   Clock,
   Compass,
+  Copy,
   Download,
   ExternalLink,
   Footprints,
@@ -58,6 +60,7 @@ import {
   downloadWeekendTourJson,
   exportBikeOnlyGpx,
   exportSingleBikeLegGpx,
+  formatBookingCopyText,
   getBookingLinks,
   getOsmAndDirectUrl,
 } from './lib/exporters';
@@ -112,6 +115,19 @@ import PlaceSearchInput from './components/PlaceSearchInput';
 import WeekendToursPanel from './components/WeekendToursPanel';
 import type { SequenceMapPickField } from './components/SequenceDetailEditor';
 import Events2027Panel from './components/Events2027Panel';
+import AddEventModal from './components/AddEventModal';
+import {
+  addCustomEvents,
+  deleteCustomEvent,
+  eventInputToNode,
+  loadCustomEvents,
+  loadStaticExtraEvents,
+  type EventInput,
+} from './lib/customEventStore';
+import {
+  resolveRouteBookingStations,
+  type ResolvedRouteBookingStations,
+} from './lib/stationIdLookup';
 import DiscoverSearchPanel from './components/DiscoverSearchPanel';
 import ModalPortal from './components/ModalPortal';
 import PersonalProfileModal from './components/PersonalProfileModal';
@@ -309,6 +325,24 @@ export default function App() {
   );
 
   const [baseRoutes, setBaseRoutes] = useState<ComputedRoute[]>([]);
+  const [customEvents, setCustomEvents] = useState<EventInput[]>(() => loadCustomEvents());
+  const [staticExtraEvents, setStaticExtraEvents] = useState<EventInput[]>([]);
+  const [showAddEvent, setShowAddEvent] = useState(false);
+  const [resolvedBooking, setResolvedBooking] = useState<{
+    key: string;
+    stations: ResolvedRouteBookingStations | null;
+  } | null>(null);
+  const [bookingCopied, setBookingCopied] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadStaticExtraEvents().then((events) => {
+      if (!cancelled) setStaticExtraEvents(events);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [routingLoading, setRoutingLoading] = useState(false);
   const [selectedRouteIndex, setSelectedRouteIndex] = useState(0);
 
@@ -421,9 +455,27 @@ export default function App() {
     [graph]
   );
 
-  const customDestinationNodes = useMemo(
+  const commentDestinationNodes = useMemo(
     () => buildCustomDestinationNodes(comments, existingNodeIds),
     [comments, existingNodeIds]
+  );
+
+  // Events added by admins (public/data/events-extra.json) or by the user on this device
+  const customEventNodes = useMemo(() => {
+    const seen = new Set(existingNodeIds);
+    const nodes: KnowledgeNode[] = [];
+    for (const input of [...staticExtraEvents, ...customEvents]) {
+      const node = eventInputToNode(input);
+      if (seen.has(node.id)) continue;
+      seen.add(node.id);
+      nodes.push(node);
+    }
+    return nodes;
+  }, [staticExtraEvents, customEvents, existingNodeIds]);
+
+  const customDestinationNodes = useMemo(
+    () => [...commentDestinationNodes, ...customEventNodes],
+    [commentDestinationNodes, customEventNodes]
   );
 
   const nodeMap = useMemo(() => {
@@ -551,13 +603,75 @@ export default function App() {
 
   const activeRoute = routes[selectedRouteIndex] || routes[0] || null;
 
+  // Resolve official DB / SBB station IDs (static European index + live fallback) for prefilled booking links
+  const bookingRouteKey = activeRoute
+    ? `${activeRoute.id}|${activeRoute.legs.map((l) => `${l.fromNodeId}>${l.toNodeId}`).join(',')}`
+    : '';
+
+  useEffect(() => {
+    if (!activeRoute) return;
+    let cancelled = false;
+    resolveRouteBookingStations(activeRoute, nodeMap)
+      .then((stations) => {
+        if (!cancelled) setResolvedBooking({ key: bookingRouteKey, stations });
+      })
+      .catch(() => {
+        if (!cancelled) setResolvedBooking({ key: bookingRouteKey, stations: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookingRouteKey, nodeMap]);
+
+  const resolvedStations =
+    resolvedBooking && resolvedBooking.key === bookingRouteKey ? resolvedBooking.stations : null;
+
   const bookingLinks = useMemo(
     () =>
       activeRoute
-        ? getBookingLinks(activeRoute, nodeMap, travelDate, departureTime, profile === 'bike')
+        ? getBookingLinks(
+            activeRoute,
+            nodeMap,
+            travelDate,
+            departureTime,
+            profile === 'bike',
+            resolvedStations
+          )
         : [],
-    [activeRoute, nodeMap, travelDate, departureTime, profile]
+    [activeRoute, nodeMap, travelDate, departureTime, profile, resolvedStations]
   );
+
+  const handleCopyBookingText = useCallback(async () => {
+    if (!activeRoute) return;
+    const text = formatBookingCopyText(
+      activeRoute,
+      nodeMap,
+      travelDate,
+      departureTime,
+      profile === 'bike',
+      resolvedStations
+    );
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch {
+        // ignore
+      }
+      ta.remove();
+    }
+    setBookingCopied(true);
+    window.setTimeout(() => setBookingCopied(false), 2000);
+  }, [activeRoute, nodeMap, travelDate, departureTime, profile, resolvedStations]);
 
   const liveTransitPair = useMemo(() => {
     if (!activeRoute) return null;
@@ -610,8 +724,11 @@ export default function App() {
   );
 
   const eventNodes2027 = useMemo(
-    () => (graph ? graph.nodes.filter((n) => n.type === 'event') : []),
-    [graph]
+    () => [
+      ...(graph ? graph.nodes.filter((n) => n.type === 'event') : []),
+      ...customEventNodes,
+    ],
+    [graph, customEventNodes]
   );
 
   const discoverCatalog = useMemo(
@@ -1448,6 +1565,8 @@ export default function App() {
                 setMobileView('map');
               }}
               onPlanArrivalToEvent={handlePlanEventArrival}
+              onAddEvent={() => setShowAddEvent(true)}
+              onDeleteCustomEvent={(id) => setCustomEvents(deleteCustomEvent(id))}
             />
           ) : (
             <>
@@ -1484,6 +1603,14 @@ export default function App() {
                   onSelect={(ep) => {
                     setToEndpoint(ep);
                     setMapPickMode(null);
+                    // Picking an event as destination jumps to its date (future dates only)
+                    const evtDate = nodeMap.get(ep.id)?.event_date;
+                    if (evtDate) {
+                      const clamped = clampFutureDateTime(evtDate, '08:15');
+                      setIsNowMode(false);
+                      setTravelDate(clamped.dateIso);
+                      setDepartureTime(clamped.timeHHMM);
+                    }
                   }}
                   onStartMapPick={() => {
                     setMapPickMode((m) => (m === 'end' ? null : 'end'));
@@ -2294,8 +2421,18 @@ export default function App() {
               {/* Booking Deep-Links */}
               {bookingLinks.length > 0 && (
                 <div>
-                  <div className="field-label" style={{ marginBottom: 6 }}>
-                    Direkt zu Fahrplan &amp; Ticket
+                  <div className="booking-header">
+                    <div className="field-label">Direkt zu Fahrplan &amp; Ticket</div>
+                    <button
+                      id="btn-copy-booking"
+                      type="button"
+                      className="booking-copy-btn"
+                      onClick={handleCopyBookingText}
+                      title="Start, Ziel, Datum und Uhrzeit kopieren – zum Einfügen in Apps ohne Direktlink"
+                    >
+                      {bookingCopied ? <Check size={14} /> : <Copy size={14} />}
+                      {bookingCopied ? 'Kopiert ✓' : 'Verbindung kopieren'}
+                    </button>
                   </div>
                   <div className="deeplink-list">
                     {bookingLinks.map((link) => (
@@ -2307,7 +2444,12 @@ export default function App() {
                         rel="noopener noreferrer"
                       >
                         <div>
-                          <strong>{link.label}</strong>
+                          <strong>
+                            {link.label}
+                            {link.prefilled && (
+                              <span className="prefilled-pill">Vorausgefüllt</span>
+                            )}
+                          </strong>
                           <span className="deeplink-scope">{link.scope}</span>
                         </div>
                         <ExternalLink size={14} color="var(--rail-700)" />
@@ -2602,6 +2744,18 @@ export default function App() {
             onSaveTrips={handleSaveQuickTrips}
             onResetDefaults={handleResetQuickTrips}
             onClose={() => setShowQuickTripsModal(false)}
+          />
+        </ModalPortal>
+      )}
+
+      {showAddEvent && (
+        <ModalPortal onClose={() => setShowAddEvent(false)}>
+          <AddEventModal
+            graphNodes={graph.nodes}
+            customNodes={customDestinationNodes}
+            existingCustomEvents={customEvents}
+            onSave={(events) => setCustomEvents(addCustomEvents(events))}
+            onClose={() => setShowAddEvent(false)}
           />
         </ModalPortal>
       )}
