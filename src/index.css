@@ -602,6 +602,57 @@ select {
   color: var(--rail-700);
 }
 
+.regio-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  margin-top: 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-elevated);
+  color: var(--ink-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.regio-toggle:hover {
+  border-color: var(--border-strong);
+}
+
+.regio-toggle--active {
+  border-color: var(--pine-600);
+  background: var(--pine-100);
+  color: var(--pine-800);
+}
+
+.regio-toggle input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--pine-700);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.regio-toggle-hint {
+  margin-left: auto;
+  font-size: 0.69rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.regio-toggle--active .regio-toggle-hint {
+  color: var(--pine-700);
+}
+
 .timeline {
   display: flex;
   flex-direction: column;

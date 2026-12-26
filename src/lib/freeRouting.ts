@@ -606,7 +606,8 @@ async function fetchDirectTransitousRoute(
   departureTime: string,
   profile: TravelProfile,
   accessMode: 'bike_and_walk' | 'walk_only' = 'walk_only',
-  bikeSurfaceProfile: BikeSurfaceProfile = 'trekking'
+  bikeSurfaceProfile: BikeSurfaceProfile = 'trekking',
+  regionalOnly = false
 ): Promise<ComputedRoute | null> {
   try {
     const [, m] = travelDate.split('-').map(Number);
@@ -624,13 +625,14 @@ async function fetchDirectTransitousRoute(
     url.searchParams.set('toPlace', `${to.coordinates[1]},${to.coordinates[0]}`);
     url.searchParams.set('time', isoTime);
     url.searchParams.set('numItineraries', '4');
-    // Long-distance coaches (FlixBus etc.) rarely take bikes – exclude them for bike trips
-    url.searchParams.set(
-      'transitModes',
-      profile === 'bike'
+    // Exclude long-distance rail when "regionalOnly" is checked (bikes usually need no reservation on Regio)
+    // and exclude coaches (FlixBus etc.) for bike trips.
+    const transitModes = regionalOnly
+      ? 'REGIONAL_RAIL,REGIONAL_FAST_RAIL,SUBWAY,METRO,TRAM,BUS'
+      : profile === 'bike'
         ? 'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,HIGHSPEED_RAIL,SUBWAY,METRO,TRAM,BUS'
-        : 'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,HIGHSPEED_RAIL,SUBWAY,METRO,TRAM,BUS,COACH'
-    );
+        : 'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,HIGHSPEED_RAIL,SUBWAY,METRO,TRAM,BUS,COACH';
+    url.searchParams.set('transitModes', transitModes);
     if (accessMode === 'bike_and_walk') {
       url.searchParams.set('preTransitModes', 'WALK,BIKE');
       url.searchParams.set('postTransitModes', 'WALK,BIKE');
@@ -1211,7 +1213,8 @@ async function computeSinglePairRoutes(
   travelDate: string,
   profile: TravelProfile,
   preference: RoutePreference,
-  bikeSurfaceProfile: BikeSurfaceProfile = 'trekking'
+  bikeSurfaceProfile: BikeSurfaceProfile = 'trekking',
+  regionalOnly = false
 ): Promise<ComputedRoute[]> {
   if (from.id === to.id) return [];
 
@@ -1234,7 +1237,8 @@ async function computeSinglePairRoutes(
           departureTime,
           profile,
           'bike_and_walk',
-          bikeSurfaceProfile
+          bikeSurfaceProfile,
+          regionalOnly
         )
       : Promise.resolve(null),
     fetchDirectTransitousRoute(
@@ -1244,7 +1248,8 @@ async function computeSinglePairRoutes(
       departureTime,
       profile,
       'walk_only',
-      bikeSurfaceProfile
+      bikeSurfaceProfile,
+      regionalOnly
     ),
   ]);
 
@@ -1784,7 +1789,8 @@ async function computeRoutesWithVias(
   travelDate: string,
   profile: TravelProfile,
   preference: RoutePreference,
-  bikeSurfaceProfile: BikeSurfaceProfile
+  bikeSurfaceProfile: BikeSurfaceProfile,
+  regionalOnly = false
 ): Promise<ComputedRoute[]> {
   const waypoints = [from, ...viaStops.map((v) => v.endpoint), to];
   const segmentModes: ViaSegmentMode[] = [
@@ -1884,7 +1890,8 @@ async function computeRoutesWithVias(
         travelDate,
         profile,
         preference,
-        bikeSurfaceProfile
+        bikeSurfaceProfile,
+        regionalOnly
       );
     }
 
@@ -1982,7 +1989,8 @@ export async function computeFreeIntermodalRoutes(
   preference: RoutePreference,
   bikeSurfaceProfile: BikeSurfaceProfile = 'trekking',
   viaStops: ViaStop[] = [],
-  finalSegmentMode: ViaSegmentMode = 'auto'
+  finalSegmentMode: ViaSegmentMode = 'auto',
+  regionalOnly = false
 ): Promise<ComputedRoute[]> {
   if (from.id === to.id) return [];
 
@@ -2000,7 +2008,8 @@ export async function computeFreeIntermodalRoutes(
       travelDate,
       profile,
       preference,
-      bikeSurfaceProfile
+      bikeSurfaceProfile,
+      regionalOnly
     );
   }
 
@@ -2012,6 +2021,7 @@ export async function computeFreeIntermodalRoutes(
     travelDate,
     profile,
     preference,
-    bikeSurfaceProfile
+    bikeSurfaceProfile,
+    regionalOnly
   );
 }

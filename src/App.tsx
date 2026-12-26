@@ -384,6 +384,13 @@ export default function App() {
   const [routeRatings, setRouteRatings] = useState<Record<string, RouteRatingValue>>(() =>
     loadRouteRatings()
   );
+  const [regionalOnly, setRegionalOnly] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('spurwechsel_regional_only_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [legalModalTab, setLegalModalTab] = useState<LegalTab | null>(null);
   const [legalAck, setLegalAck] = useState<boolean>(() => {
     try {
@@ -546,7 +553,8 @@ export default function App() {
       preference,
       bikeRoutingProfile,
       viaStops,
-      viaFinalMode
+      viaFinalMode,
+      regionalOnly
     ).then((computed) => {
       if (!cancelled) {
         setBaseRoutes(computed);
@@ -570,6 +578,7 @@ export default function App() {
     bikeRoutingProfile,
     viaStops,
     viaFinalMode,
+    regionalOnly,
   ]);
 
   // Apply optional manual OSM refinements, personal profile speeds/buffers, AND bike-share ranking
@@ -1697,6 +1706,29 @@ export default function App() {
                 <span>Touren ({quickTrips.length})</span>
               </button>
             </div>
+
+            <label
+              className={`regio-toggle${regionalOnly ? ' regio-toggle--active' : ''}`}
+              htmlFor="chk-regional-only"
+              title="Nur Regionalzüge, S-Bahn, Tram & Bus (ohne ICE/IC/EC/TGV) – für Fahrräder meist ohne Reservierung"
+            >
+              <input
+                id="chk-regional-only"
+                type="checkbox"
+                checked={regionalOnly}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setRegionalOnly(checked);
+                  try {
+                    window.localStorage.setItem('spurwechsel_regional_only_v1', checked ? '1' : '0');
+                  } catch {
+                    // ignore storage errors
+                  }
+                }}
+              />
+              <span>Ohne Fernverkehr</span>
+              <span className="regio-toggle-hint">nur Regio · meist ohne Reservierung</span>
+            </label>
 
             {viaStops.length > 0 && (
               <div className="via-active-strip" role="region" aria-label="Aktive Zwischenstationen">
