@@ -3,41 +3,44 @@
   --surface-canvas: var(--color-clean-slate);
   --surface-card: var(--color-surface-white);
   --surface-subtle: color-mix(in srgb, var(--color-ink-charcoal) 6%, var(--color-clean-slate));
-  --surface-elevated: color-mix(in srgb, var(--color-surface-white) 72%, var(--color-clean-slate));
-  --border-subtle: color-mix(in srgb, var(--color-ink-charcoal) 12%, var(--color-surface-white));
-  --border-strong: color-mix(in srgb, var(--color-ink-charcoal) 22%, var(--color-surface-white));
+  --surface-elevated: color-mix(in srgb, var(--color-surface-white) 76%, var(--color-clean-slate));
+  --border-subtle: color-mix(in srgb, var(--color-ink-charcoal) 13%, var(--color-surface-white));
+  --border-strong: color-mix(in srgb, var(--color-ink-charcoal) 24%, var(--color-surface-white));
 
+  /* WCAG AA+ text contrast on --color-clean-slate and --color-surface-white */
   --ink-primary: var(--color-ink-charcoal);
-  --ink-secondary: color-mix(in srgb, var(--color-ink-charcoal) 74%, var(--color-surface-white));
-  --ink-muted: color-mix(in srgb, var(--color-ink-charcoal) 56%, var(--color-surface-white));
+  --ink-secondary: color-mix(in srgb, var(--color-ink-charcoal) 82%, var(--color-surface-white));
+  --ink-muted: color-mix(in srgb, var(--color-ink-charcoal) 68%, var(--color-surface-white));
 
   --pine-800: color-mix(in srgb, var(--color-alpine-forest) 86%, var(--color-ink-charcoal));
   --pine-700: var(--color-alpine-forest);
-  --pine-600: color-mix(in srgb, var(--color-eco-emerald) 60%, var(--color-alpine-forest));
+  --pine-600: color-mix(in srgb, var(--color-eco-emerald) 42%, var(--color-alpine-forest));
   --pine-100: color-mix(in srgb, var(--color-eco-emerald) 14%, var(--color-surface-white));
+  --pine-50: color-mix(in srgb, var(--color-eco-emerald) 8%, var(--color-surface-white));
 
-  --rail-700: color-mix(in srgb, var(--color-transit-cyan) 76%, var(--color-ink-charcoal));
+  --rail-700: color-mix(in srgb, var(--color-transit-cyan) 66%, var(--color-ink-charcoal));
   --rail-500: var(--color-transit-cyan);
-  --rail-100: color-mix(in srgb, var(--color-transit-cyan) 11%, var(--color-surface-white));
+  --rail-100: color-mix(in srgb, var(--color-transit-cyan) 12%, var(--color-surface-white));
 
-  --trail-700: color-mix(in srgb, var(--color-eco-emerald) 52%, var(--color-alpine-forest));
+  --trail-700: color-mix(in srgb, var(--color-alpine-forest) 82%, var(--color-eco-emerald));
   --trail-600: var(--color-eco-emerald);
   --trail-100: color-mix(in srgb, var(--color-eco-emerald) 14%, var(--color-surface-white));
 
-  --bus-700: color-mix(in srgb, var(--color-hub-amber) 48%, var(--color-ink-charcoal));
-  --bus-100: color-mix(in srgb, var(--color-hub-amber) 14%, var(--color-surface-white));
+  --bus-700: color-mix(in srgb, var(--color-hub-amber) 38%, var(--color-ink-charcoal));
+  --bus-100: color-mix(in srgb, var(--color-hub-amber) 15%, var(--color-surface-white));
 
   --danger-700: color-mix(in srgb, var(--color-alert-crimson) 76%, var(--color-ink-charcoal));
+  --danger-600: var(--color-alert-crimson);
   --danger-100: color-mix(in srgb, var(--color-alert-crimson) 11%, var(--color-surface-white));
 
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --shadow-sm:
-    0 1px 3px color-mix(in srgb, var(--color-ink-charcoal) 7%, transparent),
+    0 1px 3px color-mix(in srgb, var(--color-ink-charcoal) 8%, transparent),
     0 1px 2px color-mix(in srgb, var(--color-ink-charcoal) 4%, transparent);
   --shadow-md:
-    0 10px 28px color-mix(in srgb, var(--color-ink-charcoal) 12%, transparent),
+    0 8px 22px color-mix(in srgb, var(--color-ink-charcoal) 12%, transparent),
     0 2px 6px color-mix(in srgb, var(--color-ink-charcoal) 6%, transparent);
 }
 
@@ -261,14 +264,13 @@ select {
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
 .swap-btn:hover {
   background: var(--pine-100);
   color: var(--pine-700);
   border-color: var(--pine-600);
-  transform: rotate(180deg);
 }
 
 .control-grid {
@@ -801,9 +803,8 @@ select {
   gap: 7px;
   padding: 7px 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(24, 35, 29, 0.12);
+  background: color-mix(in srgb, var(--color-surface-white) 96%, var(--color-clean-slate));
+  border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-sm);
   font-size: 0.78rem;
   font-weight: 600;
@@ -827,9 +828,8 @@ select {
   gap: 12px;
   padding: 8px 13px;
   border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.93);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(24, 35, 29, 0.11);
+  background: color-mix(in srgb, var(--color-surface-white) 96%, var(--color-clean-slate));
+  border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-sm);
   font-size: 0.74rem;
   font-weight: 600;
@@ -1005,8 +1005,7 @@ select {
   transform: translate(-50%, calc(-100% - 16px));
   z-index: 30;
   width: 252px;
-  background: rgba(255, 255, 255, 0.98);
-  backdrop-filter: blur(8px);
+  background: var(--surface-card);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
@@ -1235,9 +1234,7 @@ select {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(20, 32, 26, 0.56);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: color-mix(in srgb, var(--color-ink-charcoal) 58%, transparent);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -2294,56 +2291,501 @@ html.modal-open .map-stage {
   color: var(--danger-700);
 }
 
-/* Mobile Responsive Switcher */
-.mobile-view-toggle {
+/* Hub 3-Item Primary Status Hierarchy & Expandable Accordion (Rule 2) */
+.hub-primary-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hub-primary-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.8rem;
+  color: var(--ink-primary);
+}
+
+.hub-primary-item--warn {
+  background: var(--bus-100);
+  border-color: color-mix(in srgb, var(--color-hub-amber) 45%, var(--border-subtle));
+}
+
+.hub-primary-item--danger {
+  background: var(--danger-100);
+  border-color: color-mix(in srgb, var(--color-alert-crimson) 42%, var(--border-subtle));
+}
+
+.hub-primary-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+
+.hub-primary-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-primary);
+}
+
+.hub-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hub-accordion-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-elevated);
+  color: var(--ink-primary);
+  font-size: 0.79rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.hub-accordion-toggle:hover {
+  background: var(--surface-subtle);
+  border-color: var(--border-strong);
+}
+
+.hub-accordion-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Itinerary Transfer Card: 3 Primary Status Items + Expandable Details */
+.transfer-details-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  color: var(--ink-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.transfer-details-toggle:hover {
+  color: var(--ink-primary);
+  border-color: var(--border-strong);
+}
+
+.transfer-primary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.transfer-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 7px;
+  border-radius: 6px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+
+.transfer-stat--warn {
+  background: var(--bus-100);
+  border-color: color-mix(in srgb, var(--color-hub-amber) 42%, var(--border-subtle));
+}
+
+.transfer-stat--danger {
+  background: var(--danger-100);
+  border-color: color-mix(in srgb, var(--color-alert-crimson) 42%, var(--border-subtle));
+}
+
+.transfer-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transfer-stat-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transfer-expanded-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.75rem;
+}
+
+.transfer-hub-link {
+  align-self: flex-start;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--pine-700);
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Context-Sensitive Non-Blocking 1-Click Feedback Card (Rule 4) */
+.context-feedback-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-elevated);
+}
+
+.context-feedback-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.context-feedback-kicker {
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.context-feedback-question {
+  margin: 0;
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.35;
+}
+
+.context-feedback-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.context-feedback-thumb {
+  min-height: 44px;
+}
+
+.context-feedback-done-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.context-feedback-done {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.79rem;
+  font-weight: 700;
+  color: var(--trail-700);
+}
+
+.context-feedback-followup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.context-feedback-note-btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+
+.context-feedback-note-form {
+  display: flex;
+  gap: 6px;
+}
+
+/* Mobile-First Bottom-Sheet Chrome (hidden on desktop) */
+.mobile-sheet-chrome {
   display: none;
 }
 
 @media (max-width: 960px) {
   .app-shell {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr;
-  }
-
-  .mobile-view-toggle {
-    display: flex;
-    position: fixed;
-    bottom: 16px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 30;
-    background: var(--pine-700);
-    color: var(--color-surface-white);
-    border: none;
-    border-radius: 999px;
-    padding: 10px 18px;
-    font-size: 0.84rem;
-    font-weight: 700;
-    box-shadow: var(--shadow-md);
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-  }
-
-  .app-shell--mobile-map .sidebar {
-    display: none;
-  }
-
-  .app-shell--mobile-planner .map-stage {
-    display: none;
-  }
-
-  .sidebar {
+    position: relative;
+    display: block;
+    height: 100vh;
     height: 100dvh;
-    padding-bottom: 64px;
+    width: 100vw;
+    overflow: hidden;
   }
 
+  /* Map stays mounted & visible in background (>= 70% viewport in peek mode!) */
+  .map-stage {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+  }
+
+  /* Bottom-Sheet in thumb zone */
+  .sidebar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    z-index: 25;
+    border-right: none;
+    border-top: 1px solid var(--border-strong);
+    border-radius: 18px 18px 0 0;
+    box-shadow: var(--shadow-md);
+    background: var(--surface-canvas);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    transition: height 0.2s ease;
+  }
+
+  /* Default peek height hugs content (~186px <= 28dvh) -> Map gets ~77% (>= 70%) of mobile viewport */
+  .app-shell--sheet-peek .sidebar {
+    height: auto;
+    max-height: 29dvh;
+  }
+
+  .app-shell--sheet-peek .brand-header,
+  .app-shell--sheet-peek .sidebar-tabs,
+  .app-shell--sheet-peek .legal-banner,
+  .app-shell--sheet-peek .sidebar-scroll,
+  .app-shell--sheet-peek .legal-footer {
+    display: none;
+  }
+
+  .app-shell--sheet-half .sidebar {
+    height: 58dvh;
+  }
+
+  .app-shell--sheet-full .sidebar {
+    height: 91dvh;
+  }
+
+  .mobile-sheet-chrome {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 8px 14px 14px;
+    background: var(--surface-card);
+    border-bottom: 1px solid var(--border-subtle);
+    border-radius: 18px 18px 0 0;
+    flex-shrink: 0;
+  }
+
+  .app-shell--sheet-peek .mobile-sheet-chrome {
+    border-bottom: none;
+  }
+
+  .mobile-sheet-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .mobile-sheet-handle-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+    border: none;
+    background: transparent;
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .mobile-sheet-grabber {
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-strong);
+  }
+
+  .mobile-sheet-state-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+
+  .mobile-sheet-snap-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 44px;
+    min-width: 86px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--pine-700);
+    background: var(--pine-50);
+    color: var(--pine-800);
+    font-size: 0.79rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .mobile-sheet-peek-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .mobile-sheet-peek-route {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .mobile-sheet-peek-places {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.92rem;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-sheet-peek-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.77rem;
+    color: var(--ink-secondary);
+  }
+
+  .mobile-sheet-peek-time {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--pine-700);
+  }
+
+  .mobile-sheet-peek-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  /* Keep Map Legend compact right above peek sheet and hidden when sheet expands */
+  .map-legend {
+    left: 10px;
+    right: 10px;
+    bottom: 186px;
+    padding: 6px 10px;
+    gap: 10px;
+    width: fit-content;
+  }
+
+  .map-legend-hint {
+    display: none;
+  }
+
+  .app-shell--sheet-half .map-legend,
+  .app-shell--sheet-full .map-legend {
+    display: none;
+  }
+
+  /* HubInspector floats calmly above bottom-sheet on mobile */
   .inspector-panel {
-    left: 12px;
-    right: 12px;
-    bottom: 68px;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
     width: auto;
-    max-height: 58dvh;
+    max-height: 76dvh;
+    z-index: 45;
+  }
+
+  /* Enforce >= 44x44 px Touch Targets on Mobile (Rule 4) */
+  .btn,
+  .sidebar-tab,
+  .planner-pill-btn,
+  .preset-chip,
+  .map-pill,
+  .route-more-toggle,
+  .header-profile-btn,
+  .deeplink-item,
+  .transfer-details-toggle,
+  .more-menu-item {
+    min-height: 44px;
+  }
+
+  .swap-btn,
+  .pin-pick-btn,
+  .close-btn,
+  .icon-btn-sm,
+  .discover-clear-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .legal-footer-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 4px;
+  }
+
+  .brand-header {
+    padding: 10px 14px;
+  }
+
+  .sidebar-tabs {
+    padding: 6px 12px;
+  }
+
+  .sidebar-scroll {
+    padding: 12px 14px 20px;
   }
 
   .stats-strip {

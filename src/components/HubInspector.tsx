@@ -6,6 +6,8 @@ import {
   Bike,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   MapPin,
   MessageSquarePlus,
@@ -25,6 +27,7 @@ import {
   computeEffectiveRating,
   type NewCommentInput,
 } from '../lib/commentStore';
+import { getHubPrimaryStatus } from '../lib/transferContext';
 
 interface HubInspectorProps {
   node: KnowledgeNode;
@@ -45,12 +48,12 @@ const ELEVATOR_LABELS: Record<ElevatorStatus, { label: string; badgeClass: strin
 };
 
 const NODE_TYPE_LABELS: Record<KnowledgeNode['type'], string> = {
-  hub: 'Start-Hub · Bahnhof',
-  region: 'Kuratierte Naturregion',
+  hub: 'Bahnhof · Hub',
+  region: 'Naturregion',
   poi: 'Zwischenziel / Grenzpunkt',
-  accommodation: 'Unterkunfts-Platzhalter',
-  event: 'Event-Knoten (Zeitpunkt)',
-  custom_destination: 'Freies Ziel · Community-Pin',
+  accommodation: 'Unterkunft',
+  event: 'Event-Knoten',
+  custom_destination: 'Freies Ziel',
 };
 
 function formatDateShort(iso: string): string {
@@ -77,6 +80,7 @@ export default function HubInspector({
   onDeleteComment,
   onOpenLegalRules,
 }: HubInspectorProps) {
+  const [detailsOpen, setDetailsOpen] = useState(node.type === 'custom_destination');
   const [composerOpen, setComposerOpen] = useState(node.type === 'custom_destination');
   const [category, setCategory] = useState<CommentCategory>(
     node.type === 'hub' ? 'accessibility' : 'tip'
@@ -85,7 +89,6 @@ export default function HubInspector({
   const [rating, setRating] = useState<number>(0);
   const [text, setText] = useState('');
   const [authorLabel, setAuthorLabel] = useState('');
-  const [microFeedback, setMicroFeedback] = useState<Record<string, 'dismissed' | 'answered'>>({});
 
   const elevatorMeta = ELEVATOR_LABELS[node.elevator_status];
   const isRoutable =
@@ -102,69 +105,13 @@ export default function HubInspector({
   );
   const ratingPct = Math.round((effectiveRating / 5) * 100);
   const categoryMeta = COMMENT_CATEGORY_META[category];
-  const feedbackStatus = microFeedback[node.id];
-
-  const bikeChecklistLabel =
-    effectiveRating >= 4.2
-      ? 'Sehr gut'
-      : effectiveRating >= 3.6
-        ? 'Gut'
-        : effectiveRating >= 3.0
-          ? 'Prüfen'
-          : 'Eingeschränkt';
-  const bikeChecklistTone =
-    effectiveRating >= 3.6 ? 'ok' : effectiveRating >= 3.0 ? 'warn' : 'danger';
-
-  const elevatorChecklistLabel =
-    node.elevator_status === 'operational'
-      ? 'In Betrieb'
-      : node.elevator_status === 'caution'
-        ? 'Puffer / prüfen'
-        : elevatorMeta.label;
-  const elevatorChecklistTone = node.elevator_status === 'caution' ? 'warn' : 'ok';
-
-  const microQuestion =
-    node.type === 'hub' || node.type === 'event'
-      ? 'Wie war die Fahrradmitnahme?'
-      : 'War der Zugang gut erreichbar?';
+  const primaryStatusItems = getHubPrimaryStatus(node, effectiveRating);
+  const totalNotesCount = comments.length + node.community_notes.length;
 
   const toggleTag = (tag: string) => {
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
     );
-  };
-
-  const handleQuickFeedback = (isPositive: boolean) => {
-    const targetType: NodeComment['targetType'] =
-      node.type === 'hub'
-        ? 'hub'
-        : node.type === 'region'
-          ? 'region'
-          : node.type === 'poi'
-            ? 'poi'
-            : 'custom_destination';
-    const tag =
-      node.type === 'hub' || node.type === 'event'
-        ? isPositive
-          ? 'Fahrradmitnahme gut'
-          : 'Fahrradmitnahme eng'
-        : isPositive
-          ? 'Zugang gut erreichbar'
-          : 'Zugang eingeschränkt';
-
-    onAddComment({
-      targetId: node.id,
-      targetType,
-      targetName: node.name,
-      targetCoordinates: node.coordinates,
-      targetCountry: node.country,
-      category: node.type === 'hub' ? 'bike' : 'tip',
-      rating: isPositive ? 5 : 2,
-      tags: [tag],
-      text: `${microQuestion} → ${isPositive ? 'Gut' : 'Eingeschränkt'} (1-Klick-Rückmeldung).`,
-      authorLabel: '1-Klick-Feedback',
-    });
-    setMicroFeedback((prev) => ({ ...prev, [node.id]: 'answered' }));
   };
 
   const handleSubmit = (evt: React.FormEvent) => {
@@ -202,13 +149,13 @@ export default function HubInspector({
   return (
     <aside className="inspector-panel" aria-label={`Details zu ${node.name}`}>
       <div className="inspector-header">
-        <div>
+        <div style={{ minWidth: 0 }}>
           <span className="badge badge--neutral">
             {NODE_TYPE_LABELS[node.type]} · {node.country}
           </span>
           <h2>{node.name}</h2>
           <span style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
-            {node.region_label} · {node.coordinates[1].toFixed(4)}, {node.coordinates[0].toFixed(4)}
+            {node.region_label}
           </span>
         </div>
         <button
@@ -220,6 +167,39 @@ export default function HubInspector({
           <X size={16} />
         </button>
       </div>
+
+      {/* Primary 3-Status Hierarchy (Rule 2: max. 3 Kerninfos pro Hub) */}
+      {node.type !== 'custom_destination' && (
+        <div className="hub-primary-grid" aria-label="Kernstatus am Umstieg">
+          {primaryStatusItems.map((item) => (
+            <div
+              key={item.key}
+              className={`hub-primary-item hub-primary-item--${item.tone}`}
+            >
+              <span className="hub-primary-label">
+                {item.key === 'transfer' ? (
+                  <Clock size={14} aria-hidden="true" />
+                ) : item.key === 'bike' ? (
+                  <Bike size={14} aria-hidden="true" />
+                ) : (
+                  <Accessibility size={14} aria-hidden="true" />
+                )}
+                <span>{item.label}</span>
+              </span>
+              <span className="hub-primary-value">
+                <strong>{item.value}</strong>
+                {item.tone === 'ok' ? (
+                  <CheckCircle2 size={15} color="var(--trail-700)" aria-hidden="true" />
+                ) : item.tone === 'warn' ? (
+                  <AlertCircle size={15} color="var(--bus-700)" aria-hidden="true" />
+                ) : item.tone === 'danger' ? (
+                  <AlertCircle size={15} color="var(--danger-700)" aria-hidden="true" />
+                ) : null}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {isRoutable && (
         <div className="action-row">
@@ -252,355 +232,274 @@ export default function HubInspector({
         </div>
       )}
 
-      {node.type !== 'custom_destination' && (
-        <div className="hub-checklist" aria-label="Umstiegs-Checkliste">
-          <h3 className="inspector-section-title" style={{ margin: 0 }}>
-            Umstiegs-Checkliste
-          </h3>
-          <div className="hub-checklist-row">
-            <span className="hub-checklist-label">
-              <Bike size={15} />
-              <span>
-                Fahrradmitnahme: <strong>{bikeChecklistLabel}</strong>
-              </span>
-            </span>
-            {bikeChecklistTone === 'ok' ? (
-              <CheckCircle2 size={17} color="var(--color-eco-emerald)" aria-hidden="true" />
-            ) : bikeChecklistTone === 'warn' ? (
-              <AlertCircle size={17} color="var(--color-hub-amber)" aria-hidden="true" />
-            ) : (
-              <AlertCircle size={17} color="var(--color-alert-crimson)" aria-hidden="true" />
-            )}
-          </div>
-          <div className="hub-checklist-row">
-            <span className="hub-checklist-label">
-              <Accessibility size={15} />
-              <span>
-                Aufzug / Zugang: <strong>{elevatorChecklistLabel}</strong>
-              </span>
-            </span>
-            {elevatorChecklistTone === 'ok' ? (
-              <CheckCircle2 size={17} color="var(--color-eco-emerald)" aria-hidden="true" />
-            ) : (
-              <AlertCircle size={17} color="var(--color-hub-amber)" aria-hidden="true" />
-            )}
-          </div>
-          {node.type === 'hub' && (
-            <div className="hub-checklist-row">
-              <span className="hub-checklist-label">
-                <Clock size={15} />
-                <span>
-                  Umstiegspuffer:{' '}
-                  <strong style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
-                    {node.recommended_transfer_min.bike} Min. Rad · {node.recommended_transfer_min.walk} Min. Fuß
-                  </strong>
-                </span>
-              </span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {node.type !== 'custom_destination' && feedbackStatus !== 'dismissed' && (
-        <div className="micro-feedback-card" role="region" aria-label="Kurzes Feedback">
-          {feedbackStatus === 'answered' ? (
-            <div className="micro-feedback-done">
-              <CheckCircle2 size={16} color="var(--color-eco-emerald)" style={{ flexShrink: 0 }} />
-              <span>Danke! Dein Hinweis wurde gespeichert.</span>
-            </div>
-          ) : (
-            <>
-              <div className="micro-feedback-head">
-                <span className="micro-feedback-kicker">Kurzes, unaufdringliches Feedback</span>
-                <button
-                  type="button"
-                  className="close-btn"
-                  style={{ width: 22, height: 22 }}
-                  onClick={() => setMicroFeedback((prev) => ({ ...prev, [node.id]: 'dismissed' }))}
-                  aria-label="Feedback-Hinweis schließen"
-                >
-                  <X size={12} />
-                </button>
-              </div>
-              <div className="micro-feedback-question">
-                <Bike size={15} color="var(--pine-700)" aria-hidden="true" />
-                <strong>{microQuestion}</strong>
-              </div>
-              <div className="micro-feedback-actions">
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => handleQuickFeedback(false)}
-                >
-                  Eingeschränkt
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  onClick={() => handleQuickFeedback(true)}
-                >
-                  Gut
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {node.type !== 'custom_destination' && (
-        <div className="rating-bar-wrap">
-          <div className="rating-bar-top">
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <Bike size={14} /> Rad-Umstiegsqualität
-            </span>
-            <span style={{ fontFamily: 'var(--font-mono)' }}>
-              {effectiveRating.toFixed(1)} / 5.0
-              {userRatingCount > 0 ? ` (+${userRatingCount})` : ''}
-            </span>
-          </div>
-          <div className="rating-track">
-            <div className="rating-fill" style={{ width: `${ratingPct}%` }} />
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-            <span className={`badge ${elevatorMeta.badgeClass}`}>
-              <Accessibility size={12} /> {elevatorMeta.label}
-            </span>
-            {node.platforms && (
-              <span className="badge badge--neutral">
-                <TrainFront size={12} /> {node.platforms} Gleise
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-
-      {node.type !== 'custom_destination' && (
-        <div>
-          <h3 className="inspector-section-title">Barrierefreiheit &amp; Umstieg</h3>
-          <p style={{ margin: '0 0 5px', fontSize: '0.79rem', lineHeight: 1.45 }}>
-            {node.accessibility_notes}
-          </p>
-          <p style={{ margin: 0, fontSize: '0.76rem', color: 'var(--ink-secondary)', lineHeight: 1.4 }}>
-            {node.elevator_notes}
-          </p>
-        </div>
-      )}
-
-      {node.type === 'hub' && (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
-            gap: 6,
-            fontSize: '0.74rem',
-          }}
+      {/* All secondary hub details tucked cleanly behind expandable accordion */}
+      <div className="hub-accordion">
+        <button
+          id="btn-hub-toggle-details"
+          type="button"
+          className="hub-accordion-toggle"
+          aria-expanded={detailsOpen}
+          onClick={() => setDetailsOpen((v) => !v)}
         >
-          <div className="stat-tile">
-            <div style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
-              {node.recommended_transfer_min.walk} Min.
-            </div>
-            <div className="stat-label">Puffer Fuß</div>
-          </div>
-          <div className="stat-tile">
-            <div style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
-              {node.recommended_transfer_min.bike} Min.
-            </div>
-            <div className="stat-label">Puffer Rad</div>
-          </div>
-          <div className="stat-tile">
-            <div style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
-              {node.recommended_transfer_min.accessible} Min.
-            </div>
-            <div className="stat-label">Barrierefrei</div>
-          </div>
-        </div>
-      )}
+          <span>
+            Mehr Details &amp; Hinweise
+            {totalNotesCount > 0 ? ` (${totalNotesCount})` : ''}
+          </span>
+          {detailsOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+        </button>
 
-      {/* Community Comments Section */}
-      <div className="comment-section">
-        <div className="comment-section-header">
-          <h3 className="inspector-section-title" style={{ margin: 0 }}>
-            Kommentare &amp; Hinweise ({comments.length + node.community_notes.length})
-          </h3>
-          <button
-            id="btn-toggle-comment-form"
-            type="button"
-            className="icon-btn"
-            style={{ padding: '4px 9px', fontSize: '0.73rem' }}
-            onClick={() => setComposerOpen((v) => !v)}
-          >
-            <MessageSquarePlus size={13} />
-            <span>{composerOpen ? 'Abbrechen' : 'Kommentar'}</span>
-          </button>
-        </div>
-
-        {composerOpen && (
-          <form className="comment-form" onSubmit={handleSubmit}>
-            <div className="presets-bar">
-              {(Object.keys(COMMENT_CATEGORY_META) as CommentCategory[]).map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  className={`preset-chip${category === cat ? ' preset-chip--active' : ''}`}
-                  style={{ fontSize: '0.69rem', padding: '3px 8px' }}
-                  onClick={() => {
-                    setCategory(cat);
-                    setSelectedTags([]);
-                  }}
-                >
-                  {COMMENT_CATEGORY_META[cat].label}
-                </button>
-              ))}
-            </div>
-
-            <div className="presets-bar">
-              {categoryMeta.quickTags.map((tag) => {
-                const active = selectedTags.includes(tag);
-                return (
-                  <button
-                    key={tag}
-                    type="button"
-                    className={`preset-chip${active ? ' preset-chip--active' : ''}`}
-                    style={{ fontSize: '0.69rem', padding: '3px 8px' }}
-                    onClick={() => toggleTag(tag)}
-                  >
-                    + {tag}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="star-row" role="group" aria-label="Optionale Bewertung">
-              <span style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
-                Bewertung (optional):
-              </span>
-              {[1, 2, 3, 4, 5].map((starVal) => (
-                <button
-                  key={starVal}
-                  type="button"
-                  className={`star-btn${rating >= starVal ? ' star-btn--active' : ''}`}
-                  onClick={() => setRating((r) => (r === starVal ? 0 : starVal))}
-                  aria-label={`${starVal} von 5 Sternen`}
-                >
-                  <Star size={14} fill={rating >= starVal ? 'currentColor' : 'none'} />
-                </button>
-              ))}
-            </div>
-
-            <textarea
-              id="textarea-node-comment"
-              className="comment-textarea"
-              rows={3}
-              placeholder={`Deine Erfahrung zu ${node.short_name} (z. B. Aufzug, Radabteil, Einkehr, Wegzustand) …`}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-
-            <div style={{ display: 'flex', gap: 6 }}>
-              <input
-                type="text"
-                className="comment-author-input"
-                placeholder="Name / Kürzel (optional, sonst Anonym)"
-                value={authorLabel}
-                onChange={(e) => setAuthorLabel(e.target.value)}
-              />
-              <button
-                id="btn-submit-node-comment"
-                type="submit"
-                className="btn btn--primary"
-                style={{ padding: '7px 12px', fontSize: '0.76rem' }}
-                disabled={!text.trim() && selectedTags.length === 0}
-              >
-                Speichern
-              </button>
-            </div>
-            <span style={{ fontSize: '0.68rem', color: 'var(--ink-muted)' }}>
-              Wird lokal in deinem Browser gespeichert · Bitte sachlich bleiben &amp; keine Daten
-              Dritter posten
-              {onOpenLegalRules ? (
-                <>
-                  {' · '}
-                  <button
-                    type="button"
-                    className="legal-footer-link"
-                    style={{ textDecoration: 'underline', fontSize: '0.68rem' }}
-                    onClick={onOpenLegalRules}
-                  >
-                    Nutzungsregeln
-                  </button>
-                </>
-              ) : (
-                '.'
-              )}
-            </span>
-          </form>
-        )}
-
-        {/* User-added comments */}
-        {comments.length > 0 && (
-          <div className="comment-list">
-            {comments.map((cmt) => (
-              <div key={cmt.id} className="comment-item">
-                <div className="comment-item-top">
-                  <span className="badge badge--walk">
-                    {COMMENT_CATEGORY_META[cmt.category]?.label || 'Hinweis'}
-                  </span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {cmt.rating && (
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 700 }}>
-                        ★ {cmt.rating}/5
+        {detailsOpen && (
+          <div className="hub-accordion-body">
+            {node.type !== 'custom_destination' && (
+              <>
+                <div className="rating-bar-wrap">
+                  <div className="rating-bar-top">
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <Bike size={14} /> Rad-Umstiegsqualität
+                    </span>
+                    <span style={{ fontFamily: 'var(--font-mono)' }}>
+                      {effectiveRating.toFixed(1)} / 5.0
+                      {userRatingCount > 0 ? ` (+${userRatingCount})` : ''}
+                    </span>
+                  </div>
+                  <div className="rating-track">
+                    <div className="rating-fill" style={{ width: `${ratingPct}%` }} />
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                    <span className={`badge ${elevatorMeta.badgeClass}`}>
+                      <Accessibility size={12} /> {elevatorMeta.label}
+                    </span>
+                    {node.platforms && (
+                      <span className="badge badge--neutral">
+                        <TrainFront size={12} /> {node.platforms} Gleise
                       </span>
                     )}
-                    <button
-                      type="button"
-                      className="close-btn"
-                      style={{ width: 22, height: 22 }}
-                      onClick={() => onDeleteComment(cmt.id)}
-                      title="Kommentar löschen"
-                      aria-label="Kommentar löschen"
-                    >
-                      <Trash2 size={11} />
-                    </button>
                   </div>
                 </div>
-                {cmt.tags.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                    {cmt.tags.map((t) => (
-                      <span key={t} className="badge badge--neutral">
-                        {t}
-                      </span>
-                    ))}
+
+                <div>
+                  <h3 className="inspector-section-title">Barrierefreiheit &amp; Umstieg</h3>
+                  <p style={{ margin: '0 0 5px', fontSize: '0.79rem', lineHeight: 1.45 }}>
+                    {node.accessibility_notes}
+                  </p>
+                  <p style={{ margin: 0, fontSize: '0.76rem', color: 'var(--ink-secondary)', lineHeight: 1.4 }}>
+                    {node.elevator_notes}
+                  </p>
+                </div>
+
+                {node.type === 'hub' && (
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(3, 1fr)',
+                      gap: 6,
+                      fontSize: '0.74rem',
+                    }}
+                  >
+                    <div className="stat-tile">
+                      <div style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
+                        {node.recommended_transfer_min.walk} Min.
+                      </div>
+                      <div className="stat-label">Puffer Fuß</div>
+                    </div>
+                    <div className="stat-tile">
+                      <div style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
+                        {node.recommended_transfer_min.bike} Min.
+                      </div>
+                      <div className="stat-label">Puffer Rad</div>
+                    </div>
+                    <div className="stat-tile">
+                      <div style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
+                        {node.recommended_transfer_min.accessible} Min.
+                      </div>
+                      <div className="stat-label">Barrierefrei</div>
+                    </div>
                   </div>
                 )}
-                <p style={{ margin: 0, fontSize: '0.79rem', lineHeight: 1.45 }}>{cmt.text}</p>
-                <span style={{ fontSize: '0.69rem', color: 'var(--ink-muted)' }}>
-                  {cmt.authorLabel} · {formatDateShort(cmt.createdAt)}
-                </span>
+
+                {node.bike_infrastructure.length > 0 && (
+                  <div>
+                    <h3 className="inspector-section-title">Infrastruktur &amp; Anschlüsse</h3>
+                    <ul className="inspector-list">
+                      {node.bike_infrastructure.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Community Comments Section */}
+            <div className="comment-section">
+              <div className="comment-section-header">
+                <h3 className="inspector-section-title" style={{ margin: 0 }}>
+                  Kommentare &amp; Hinweise ({totalNotesCount})
+                </h3>
+                <button
+                  id="btn-toggle-comment-form"
+                  type="button"
+                  className="icon-btn"
+                  style={{ padding: '4px 9px', fontSize: '0.73rem' }}
+                  onClick={() => setComposerOpen((v) => !v)}
+                >
+                  <MessageSquarePlus size={13} />
+                  <span>{composerOpen ? 'Abbrechen' : 'Hinweis'}</span>
+                </button>
               </div>
-            ))}
+
+              {composerOpen && (
+                <form className="comment-form" onSubmit={handleSubmit}>
+                  <div className="presets-bar">
+                    {(Object.keys(COMMENT_CATEGORY_META) as CommentCategory[]).map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        className={`preset-chip${category === cat ? ' preset-chip--active' : ''}`}
+                        onClick={() => {
+                          setCategory(cat);
+                          setSelectedTags([]);
+                        }}
+                      >
+                        {COMMENT_CATEGORY_META[cat].label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="presets-bar">
+                    {categoryMeta.quickTags.map((tag) => {
+                      const active = selectedTags.includes(tag);
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          className={`preset-chip${active ? ' preset-chip--active' : ''}`}
+                          onClick={() => toggleTag(tag)}
+                        >
+                          + {tag}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="star-row" role="group" aria-label="Optionale Bewertung">
+                    <span style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
+                      Bewertung (optional):
+                    </span>
+                    {[1, 2, 3, 4, 5].map((starVal) => (
+                      <button
+                        key={starVal}
+                        type="button"
+                        className={`star-btn${rating >= starVal ? ' star-btn--active' : ''}`}
+                        onClick={() => setRating((r) => (r === starVal ? 0 : starVal))}
+                        aria-label={`${starVal} von 5 Sternen`}
+                      >
+                        <Star size={14} fill={rating >= starVal ? 'currentColor' : 'none'} />
+                      </button>
+                    ))}
+                  </div>
+
+                  <textarea
+                    id="textarea-node-comment"
+                    className="comment-textarea"
+                    rows={3}
+                    placeholder={`Deine Erfahrung zu ${node.short_name} (z. B. Aufzug, Radabteil, Wegzustand) …`}
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                  />
+
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <input
+                      type="text"
+                      className="comment-author-input"
+                      placeholder="Name / Kürzel (optional)"
+                      value={authorLabel}
+                      onChange={(e) => setAuthorLabel(e.target.value)}
+                    />
+                    <button
+                      id="btn-submit-node-comment"
+                      type="submit"
+                      className="btn btn--primary"
+                      disabled={!text.trim() && selectedTags.length === 0}
+                    >
+                      Speichern
+                    </button>
+                  </div>
+                  <span style={{ fontSize: '0.68rem', color: 'var(--ink-muted)' }}>
+                    Lokal gespeichert · Sachlich bleiben &amp; keine Daten Dritter posten
+                    {onOpenLegalRules ? (
+                      <>
+                        {' · '}
+                        <button
+                          type="button"
+                          className="legal-footer-link"
+                          style={{ textDecoration: 'underline', fontSize: '0.68rem' }}
+                          onClick={onOpenLegalRules}
+                        >
+                          Nutzungsregeln
+                        </button>
+                      </>
+                    ) : (
+                      '.'
+                    )}
+                  </span>
+                </form>
+              )}
+
+              {comments.length > 0 && (
+                <div className="comment-list">
+                  {comments.map((cmt) => (
+                    <div key={cmt.id} className="comment-item">
+                      <div className="comment-item-top">
+                        <span className="badge badge--walk">
+                          {COMMENT_CATEGORY_META[cmt.category]?.label || 'Hinweis'}
+                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          {cmt.rating && (
+                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 700 }}>
+                              ★ {cmt.rating}/5
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            className="close-btn"
+                            onClick={() => onDeleteComment(cmt.id)}
+                            title="Kommentar löschen"
+                            aria-label="Kommentar löschen"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+                      {cmt.tags.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                          {cmt.tags.map((t) => (
+                            <span key={t} className="badge badge--neutral">
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <p style={{ margin: 0, fontSize: '0.79rem', lineHeight: 1.45 }}>{cmt.text}</p>
+                      <span style={{ fontSize: '0.69rem', color: 'var(--ink-muted)' }}>
+                        {cmt.authorLabel} · {formatDateShort(cmt.createdAt)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {node.community_notes.length > 0 && (
+                <ul className="inspector-list" style={{ marginTop: 4 }}>
+                  {node.community_notes.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         )}
-
-        {/* Curated baseline notes */}
-        {node.community_notes.length > 0 && (
-          <ul className="inspector-list" style={{ marginTop: 4 }}>
-            {node.community_notes.map((note) => (
-              <li key={note}>{note}</li>
-            ))}
-          </ul>
-        )}
       </div>
-
-      {node.type !== 'custom_destination' && (
-        <div>
-          <h3 className="inspector-section-title">Infrastruktur &amp; Anschlüsse</h3>
-          <ul className="inspector-list">
-            {node.bike_infrastructure.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </div>
-      )}
     </aside>
   );
 }

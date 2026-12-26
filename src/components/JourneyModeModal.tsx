@@ -208,6 +208,29 @@ export default function JourneyModeModal({
 
           {current.kind === 'post_transfer_feedback' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+              <div className="context-feedback-actions">
+                <button
+                  type="button"
+                  className={`btn context-feedback-thumb${selectedTags.includes('Entspannter Umstieg') ? ' btn--primary' : ''}`}
+                  onClick={() => {
+                    setSavedNotice(false);
+                    setSelectedTags(['Entspannter Umstieg']);
+                  }}
+                >
+                  👍 Entspannt
+                </button>
+                <button
+                  type="button"
+                  className={`btn context-feedback-thumb${selectedTags.includes('Eng / Treppe nötig') ? ' btn--primary' : ''}`}
+                  onClick={() => {
+                    setSavedNotice(false);
+                    setSelectedTags(['Eng / Treppe nötig']);
+                  }}
+                >
+                  👎 Eng / Problem
+                </button>
+              </div>
+
               <div className="presets-bar">
                 {QUICK_TRANSFER_CHIPS.map((chip) => {
                   const active = selectedTags.includes(chip);
@@ -251,7 +274,7 @@ export default function JourneyModeModal({
                     <Check size={15} /> Im Wissensgraphen gespeichert!
                   </>
                 ) : (
-                  '1-Tap-Feedback am Knoten speichern'
+                  '1-Klick-Feedback speichern'
                 )}
               </button>
             </div>
@@ -262,7 +285,7 @@ export default function JourneyModeModal({
               style={{
                 marginTop: 6,
                 paddingTop: 8,
-                borderTop: '1px solid rgba(255,255,255,0.2)',
+                borderTop: '1px solid color-mix(in srgb, var(--color-surface-white) 24%, transparent)',
                 fontSize: '0.78rem',
                 display: 'flex',
                 alignItems: 'center',

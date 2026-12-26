@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Accessibility,
+  AlertCircle,
   AlertTriangle,
   ArrowUpDown,
   Bike,
   Bookmark,
   Bus,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Calendar,
   CalendarPlus,
+  Clock,
   Compass,
   Download,
   ExternalLink,
@@ -111,6 +114,11 @@ import PersonalProfileModal from './components/PersonalProfileModal';
 import LegalModal, { type LegalTab } from './components/LegalModal';
 import IntermodalTimelineBar from './components/IntermodalTimelineBar';
 import QuickTripsModal from './components/QuickTripsModal';
+import ContextFeedbackCard from './components/ContextFeedbackCard';
+import {
+  evaluateFeedbackContext,
+  getTransferPrimaryStatus,
+} from './lib/transferContext';
 import {
   QUICK_TRIPS_STORAGE_KEY,
   loadQuickTrips,
@@ -230,24 +238,42 @@ export default function App() {
   const [departureTime, setDepartureTime] = useState(nowLocalHHMM);
   const [travelDate, setTravelDate] = useState(todayIso);
 
-  // Keep live departure time aligned with current clock when in "Jetzt" mode
+  // Keep live departure time aligned with current clock when in "Jetzt" mode (battery-friendly: no background polling when hidden)
   useEffect(() => {
     if (!isNowMode) return;
+    let timerId: number | null = null;
     const syncNow = () => {
+      if (document.hidden) return;
       const nextDate = todayIso();
       const nextTime = nowLocalHHMM();
       setTravelDate((prev) => (prev === nextDate ? prev : nextDate));
       setDepartureTime((prev) => (prev === nextTime ? prev : nextTime));
     };
+    const startTimer = () => {
+      if (timerId !== null) window.clearInterval(timerId);
+      if (!document.hidden) {
+        timerId = window.setInterval(syncNow, 60_000);
+      }
+    };
+    const onVisibilityOrFocus = () => {
+      if (document.hidden) {
+        if (timerId !== null) {
+          window.clearInterval(timerId);
+          timerId = null;
+        }
+      } else {
+        syncNow();
+        startTimer();
+      }
+    };
     syncNow();
-    const interval = window.setInterval(syncNow, 60_000);
-    const onFocus = () => syncNow();
-    window.addEventListener('focus', onFocus);
-    document.addEventListener('visibilitychange', onFocus);
+    startTimer();
+    window.addEventListener('focus', onVisibilityOrFocus);
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
     return () => {
-      window.clearInterval(interval);
-      window.removeEventListener('focus', onFocus);
-      document.removeEventListener('visibilitychange', onFocus);
+      if (timerId !== null) window.clearInterval(timerId);
+      window.removeEventListener('focus', onVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
     };
   }, [isNowMode]);
 
@@ -301,6 +327,7 @@ export default function App() {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showQuickTripsModal, setShowQuickTripsModal] = useState(false);
   const [showPlannerOptions, setShowPlannerOptions] = useState(false);
+  const [expandedTransfers, setExpandedTransfers] = useState<Record<string, boolean>>({});
   const [quickTripsVersion, setQuickTripsVersion] = useState(0);
   const [legalModalTab, setLegalModalTab] = useState<LegalTab | null>(null);
   const [legalAck, setLegalAck] = useState<boolean>(() => {
@@ -313,7 +340,27 @@ export default function App() {
   const [personalProfile, setPersonalProfile] = useState<PersonalProfile>(() =>
     loadPersonalProfile()
   );
-  const [mobileView, setMobileView] = useState<'planner' | 'map'>('planner');
+  // Mobile-First Map-First Bottom-Sheet: default 'peek' keeps >= 70% of mobile viewport on the map
+  const [mobileSheetSnap, setMobileSheetSnap] = useState<'peek' | 'half' | 'full'>('peek');
+  const sheetTouchStartYRef = useRef<number | null>(null);
+  const setMobileView = useCallback((mode: 'planner' | 'map') => {
+    setMobileSheetSnap(mode === 'map' ? 'peek' : 'half');
+  }, []);
+  const handleSheetTouchStart = useCallback((evt: React.TouchEvent) => {
+    sheetTouchStartYRef.current = evt.touches[0]?.clientY ?? null;
+  }, []);
+  const handleSheetTouchEnd = useCallback((evt: React.TouchEvent) => {
+    const startY = sheetTouchStartYRef.current;
+    sheetTouchStartYRef.current = null;
+    if (startY === null) return;
+    const endY = evt.changedTouches[0]?.clientY ?? startY;
+    const deltaY = endY - startY;
+    if (deltaY < -36) {
+      setMobileSheetSnap((prev) => (prev === 'peek' ? 'half' : 'full'));
+    } else if (deltaY > 36) {
+      setMobileSheetSnap((prev) => (prev === 'full' ? 'half' : 'peek'));
+    }
+  }, []);
 
   // Optional live BRouter OSM bike-geometry enrichment for curated routes
   const [osmOverrides, setOsmOverrides] = useState<
@@ -987,9 +1034,121 @@ export default function App() {
     ? comments.filter((c) => c.targetId === inspectedNode.id)
     : [];
 
+  const feedbackPrompt = evaluateFeedbackContext(activeRoute, travelDate, nodeMap);
+
   return (
-    <div className={`app-shell app-shell--mobile-${mobileView}`}>
-      <aside className="sidebar">
+    <div className={`app-shell app-shell--sheet-${mobileSheetSnap}`}>
+      <aside className="sidebar" aria-label="MODUM Planer und Reiseinfos">
+        {/* Mobile-First Bottom-Sheet Handle & Thumb-Zone Summary (hidden on desktop) */}
+        <div
+          className="mobile-sheet-chrome"
+          onTouchStart={handleSheetTouchStart}
+          onTouchEnd={handleSheetTouchEnd}
+        >
+          <div className="mobile-sheet-top">
+            <button
+              id="btn-mobile-sheet-handle"
+              type="button"
+              className="mobile-sheet-handle-btn"
+              aria-label={
+                mobileSheetSnap === 'peek'
+                  ? 'Planer aufziehen'
+                  : mobileSheetSnap === 'half'
+                    ? 'Planer vergrößern'
+                    : 'Planer einklappen für Kartenansicht'
+              }
+              aria-expanded={mobileSheetSnap !== 'peek'}
+              onClick={() =>
+                setMobileSheetSnap((prev) =>
+                  prev === 'peek' ? 'half' : prev === 'half' ? 'full' : 'peek'
+                )
+              }
+            >
+              <span className="mobile-sheet-grabber" aria-hidden="true" />
+              <span className="mobile-sheet-state-label">
+                {mobileSheetSnap === 'peek'
+                  ? 'Hochziehen oder tippen'
+                  : mobileSheetSnap === 'half'
+                    ? 'Vollansicht'
+                    : 'Zurück zur Karte'}
+              </span>
+            </button>
+
+            <button
+              id="btn-mobile-sheet-map-toggle"
+              type="button"
+              className="mobile-sheet-snap-btn"
+              onClick={() =>
+                setMobileSheetSnap((prev) => (prev === 'peek' ? 'half' : 'peek'))
+              }
+            >
+              {mobileSheetSnap === 'peek' ? (
+                <>
+                  <ChevronUp size={16} /> Planen
+                </>
+              ) : (
+                <>
+                  <MapIcon size={15} /> Karte
+                </>
+              )}
+            </button>
+          </div>
+
+          {mobileSheetSnap === 'peek' && (
+            <div className="mobile-sheet-peek-body">
+              <div className="mobile-sheet-peek-route">
+                <div className="mobile-sheet-peek-places">
+                  <strong>{fromEndpoint.shortName || fromEndpoint.name}</strong>
+                  <span aria-hidden="true">→</span>
+                  <strong>{toEndpoint.shortName || toEndpoint.name}</strong>
+                </div>
+                {activeRoute ? (
+                  <div className="mobile-sheet-peek-meta">
+                    <span className="mobile-sheet-peek-time">
+                      {activeRoute.departTime} → {activeRoute.arriveTime}
+                    </span>
+                    <span>· {formatDuration(activeRoute.totalDurationMin)}</span>
+                    <span>· {activeRoute.transferCount} Umst.</span>
+                  </div>
+                ) : (
+                  <div className="mobile-sheet-peek-meta">
+                    <span>Start &amp; Ziel im Planer wählen</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="mobile-sheet-peek-actions">
+                <button
+                  id="btn-mobile-peek-plan"
+                  type="button"
+                  className="btn"
+                  onClick={() => setMobileSheetSnap('half')}
+                >
+                  <SlidersHorizontal size={15} /> Route ändern
+                </button>
+                {activeRoute ? (
+                  <button
+                    id="btn-mobile-peek-journey"
+                    type="button"
+                    className="btn btn--primary"
+                    onClick={() => setShowJourneyMode(true)}
+                  >
+                    <Navigation size={15} /> Umstieg
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    onClick={() => setMobileSheetSnap('full')}
+                  >
+                    <Route size={15} /> Öffnen
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
         <header className="brand-header">
           <div className="brand-title-group" style={{ minWidth: 0 }}>
             <div className="brand-mark" aria-hidden="true">
@@ -1720,25 +1879,90 @@ export default function App() {
                       key={`${leg.edgeId}-${idx}`}
                       style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                     >
-                      {leg.transferBefore && (
-                        <div
-                          className={`transfer-card${
-                            leg.transferBefore.elevatorStatus === 'caution'
-                              ? ' transfer-card--caution'
-                              : ''
-                          }`}
-                        >
-                          <div className="transfer-header">
-                            <span>Umstieg in {leg.transferBefore.hubName}</span>
-                            <span style={{ fontFamily: 'var(--font-mono)' }}>
-                              {leg.transferBefore.bufferMin} Min. Puffer
-                            </span>
+                      {leg.transferBefore && (() => {
+                        const transfer = leg.transferBefore;
+                        const transferKey = `${leg.edgeId}-${idx}-${transfer.hubId}`;
+                        const isExpanded = Boolean(expandedTransfers[transferKey]);
+                        const primaryStats = getTransferPrimaryStatus(transfer);
+                        const transferNode = nodeMap.get(transfer.hubId);
+                        return (
+                          <div
+                            className={`transfer-card${
+                              transfer.elevatorStatus === 'caution'
+                                ? ' transfer-card--caution'
+                                : ''
+                            }`}
+                          >
+                            <div className="transfer-header">
+                              <span>Umstieg in {transfer.hubName}</span>
+                              <button
+                                type="button"
+                                className="transfer-details-toggle"
+                                aria-expanded={isExpanded}
+                                onClick={() =>
+                                  setExpandedTransfers((prev) => ({
+                                    ...prev,
+                                    [transferKey]: !prev[transferKey],
+                                  }))
+                                }
+                              >
+                                <span>{isExpanded ? 'Weniger' : 'Details'}</span>
+                                {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                              </button>
+                            </div>
+
+                            <div className="transfer-primary-grid" aria-label="3 Kerninfos zum Umstieg">
+                              {primaryStats.map((stat) => (
+                                <div
+                                  key={stat.key}
+                                  className={`transfer-stat transfer-stat--${stat.tone}`}
+                                >
+                                  <span className="transfer-stat-label">
+                                    {stat.key === 'transfer' ? (
+                                      <Clock size={12} aria-hidden="true" />
+                                    ) : stat.key === 'bike' ? (
+                                      <Bike size={12} aria-hidden="true" />
+                                    ) : (
+                                      <Accessibility size={12} aria-hidden="true" />
+                                    )}
+                                    <span>{stat.label}</span>
+                                  </span>
+                                  <strong className="transfer-stat-value">
+                                    {stat.value}
+                                    {stat.tone === 'ok' ? (
+                                      <CheckCircle2 size={12} color="var(--trail-700)" aria-hidden="true" />
+                                    ) : stat.tone === 'warn' ? (
+                                      <AlertCircle size={12} color="var(--bus-700)" aria-hidden="true" />
+                                    ) : stat.tone === 'danger' ? (
+                                      <AlertCircle size={12} color="var(--danger-700)" aria-hidden="true" />
+                                    ) : null}
+                                  </strong>
+                                </div>
+                              ))}
+                            </div>
+
+                            {isExpanded && (
+                              <div className="transfer-expanded-body">
+                                <p style={{ margin: 0, color: 'var(--ink-secondary)', lineHeight: 1.42 }}>
+                                  {transfer.elevatorNotes}
+                                </p>
+                                {transferNode && (
+                                  <button
+                                    type="button"
+                                    className="transfer-hub-link"
+                                    onClick={() => {
+                                      setInspectedNode(transferNode);
+                                      setMobileSheetSnap('peek');
+                                    }}
+                                  >
+                                    Bahnhof auf Karte &amp; alle Infos öffnen
+                                  </button>
+                                )}
+                              </div>
+                            )}
                           </div>
-                          <span style={{ color: 'var(--ink-secondary)' }}>
-                            {leg.transferBefore.elevatorNotes}
-                          </span>
-                        </div>
-                      )}
+                        );
+                      })()}
 
                       {leg.stayOnBoardFromPrevious && (
                         <div
@@ -2010,6 +2234,14 @@ export default function App() {
                   </div>
                 </div>
               )}
+
+              {/* Context-Sensitive Non-Blocking 1-Click Feedback (silent during active transfers) */}
+              {feedbackPrompt && !feedbackPrompt.silent && (
+                <ContextFeedbackCard
+                  prompt={feedbackPrompt}
+                  onSubmitFeedback={handleAddComment}
+                />
+              )}
             </section>
           )}
             </>
@@ -2271,22 +2503,6 @@ export default function App() {
           />
         </ModalPortal>
       )}
-
-      <button
-        type="button"
-        className="mobile-view-toggle"
-        onClick={() => setMobileView((v) => (v === 'planner' ? 'map' : 'planner'))}
-      >
-        {mobileView === 'planner' ? (
-          <>
-            <MapIcon size={16} /> Karte anzeigen
-          </>
-        ) : (
-          <>
-            <Route size={16} /> Routenplaner
-          </>
-        )}
-      </button>
     </div>
   );
 }

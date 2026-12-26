@@ -522,12 +522,19 @@ export default function MapView({
           ? sequences.find((s) => s.id === selectedSequenceId) || null
           : null;
 
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const cameraDuration = prefersReducedMotion ? 0 : 350;
+      const isMobileViewport = typeof window !== 'undefined' && window.innerWidth <= 960;
+      const bottomPad = isMobileViewport ? 240 : 90;
+
       if (focusedSeq) {
         if (focusedSeq.kind === 'overnight' && focusedSeq.location_coordinates) {
           map.flyTo({
             center: focusedSeq.location_coordinates,
             zoom: 12.6,
-            duration: 650,
+            duration: cameraDuration,
           });
           return;
         }
@@ -539,9 +546,9 @@ export default function MapView({
         if (focusedSeq.to_coordinates) seqBounds.extend(focusedSeq.to_coordinates);
         if (!seqBounds.isEmpty()) {
           map.fitBounds(seqBounds, {
-            padding: { top: 85, bottom: 95, left: 70, right: 70 },
+            padding: { top: 80, bottom: bottomPad, left: 48, right: 48 },
             maxZoom: 12.2,
-            duration: 650,
+            duration: cameraDuration,
           });
           return;
         }
@@ -574,15 +581,22 @@ export default function MapView({
       }
       if (!bounds.isEmpty()) {
         map.fitBounds(bounds, {
-          padding: { top: 80, bottom: 90, left: 60, right: 60 },
+          padding: { top: 76, bottom: bottomPad, left: 48, right: 48 },
           maxZoom: 11.8,
-          duration: 650,
+          duration: cameraDuration,
         });
       }
       return;
     }
 
     if (activeRoute && activeRoute.legs.length > 0) {
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const cameraDuration = prefersReducedMotion ? 0 : 350;
+      const isMobileViewport = typeof window !== 'undefined' && window.innerWidth <= 960;
+      const bottomPad = isMobileViewport ? 240 : 90;
+
       const bounds = new maplibregl.LngLatBounds();
       for (const leg of activeRoute.legs) {
         for (const coord of leg.geometry) {
@@ -591,9 +605,9 @@ export default function MapView({
       }
       if (!bounds.isEmpty()) {
         map.fitBounds(bounds, {
-          padding: { top: 80, bottom: 90, left: 60, right: 60 },
+          padding: { top: 76, bottom: bottomPad, left: 48, right: 48 },
           maxZoom: 12.6,
-          duration: 650,
+          duration: cameraDuration,
         });
       }
     }
@@ -607,10 +621,13 @@ export default function MapView({
       graph.nodes.find((n) => n.id === selectedNodeId) ||
       customDestinationNodes.find((n) => n.id === selectedNodeId);
     if (!node) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     map.flyTo({
       center: node.coordinates,
       zoom: Math.max(map.getZoom(), 11.4),
-      duration: 600,
+      duration: prefersReducedMotion ? 0 : 320,
     });
   }, [selectedNodeId, mapReady, activeWeekendTour, graph, customDestinationNodes]);
 
@@ -1173,7 +1190,7 @@ export default function MapView({
           <span className="legend-swatch" style={{ background: 'var(--color-hub-amber)' }} />
           Bus
         </span>
-        <span style={{ color: 'var(--ink-muted)', fontWeight: 500 }}>
+        <span className="map-legend-hint" style={{ color: 'var(--ink-muted)', fontWeight: 500 }}>
           · Pin-Hover: Infos &amp; Schnellaktionen · Kartenklick: freier Punkt
         </span>
       </div>
