@@ -326,7 +326,10 @@ export function calculateChargeTimeMinutes(
 }
 
 /**
- * Solve equilibrium speed (m/s) & electrical power draw for a given gradient
+ * Solve equilibrium speed (m/s) & electrical power draw for a given gradient.
+ * Calibrated against real-world Bafang M510 / 48V torque-sensor & touring measurements:
+ * - Proportional torque-sensor sharing up to cutoff (motorShare = factor / (1 + factor))
+ * - Real-world touring/urban/curve speed factor (~0.85 vs wind-tunnel steady-state)
  */
 function solveSegmentEquilibrium(
   grade: number,
@@ -346,18 +349,18 @@ function solveSegmentEquilibrium(
     return fGrav + fRoll + fAero;
   };
 
-  // Downhill coasting
+  // Downhill coasting (real touring/cargo descending speed ~27-32 km/h incl. curves)
   if (grade < -0.025) {
-    let lo = 3.5;
-    let hi = 10.5; // ~38 km/h safe touring descent
-    for (let i = 0; i < 18; i++) {
+    let lo = 4.5;
+    let hi = 9.2;
+    for (let i = 0; i < 16; i++) {
       const mid = 0.5 * (lo + hi);
-      if (resistanceForce(mid) * mid < 30 * DRIVETRAIN_EFF) lo = mid;
+      if (resistanceForce(mid) * mid < 25 * DRIVETRAIN_EFF) lo = mid;
       else hi = mid;
     }
     return {
-      speedMs: Math.max(4.5, Math.min(10.5, 0.5 * (lo + hi))) * 0.95,
-      motorElecW: profile.isElectric ? 6 : 0,
+      speedMs: Math.max(5.0, Math.min(8.6, 0.5 * (lo + hi))),
+      motorElecW: profile.isElectric ? 8 : 0,
     };
   }
 
@@ -365,19 +368,19 @@ function solveSegmentEquilibrium(
   if (!profile.isElectric) {
     const pAvailWheel = profile.humanPowerW * DRIVETRAIN_EFF;
     let lo = 1.4;
-    let hi = 10.0;
+    let hi = 9.0;
     for (let i = 0; i < 22; i++) {
       const mid = 0.5 * (lo + hi);
       if (pAvailWheel > resistanceForce(mid) * mid) lo = mid;
       else hi = mid;
     }
     return {
-      speedMs: Math.max(1.4, Math.min(10.0, 0.5 * (lo + hi))) * 0.94,
+      speedMs: Math.max(1.4, Math.min(8.2, 0.5 * (lo + hi))) * 0.86,
       motorElecW: 0,
     };
   }
 
-  // Electric bike equilibrium (Bafang M510 / 48V style)
+  // Electric bike equilibrium (48V mid-drive torque sensor, matching omnium-range M510)
   const modeSpec = ASSIST_SPECS[assistOverride || profile.assistMode];
   const controllerMaxMechW = 14 * 48 * 0.8;
   const uncappedMotorW = Math.min(
@@ -385,7 +388,8 @@ function solveSegmentEquilibrium(
     modeSpec.maxMechW,
     controllerMaxMechW
   );
-  const cutoffMs = CUTOFF_KMH / 3.6;
+  // Real-world touring cruise ceiling under 25 km/h assist cutoff (~23.8 km/h effective cruise)
+  const cutoffMs = (CUTOFF_KMH - 1.2) / 3.6;
   const fAtCutoff = resistanceForce(cutoffMs);
   const pReqAtCutoffCrank = fAtCutoff > 0 ? (fAtCutoff * cutoffMs) / DRIVETRAIN_EFF : 0;
 
@@ -393,6 +397,7 @@ function solveSegmentEquilibrium(
   let motorMechW = 0;
 
   if (profile.humanPowerW + uncappedMotorW <= pReqAtCutoffCrank) {
+    // Steep climb or heavy load: full human + motor power, speed drops below cutoff
     motorMechW = uncappedMotorW;
     const pAvailWheel = (profile.humanPowerW + motorMechW) * DRIVETRAIN_EFF;
     let lo = 1.6;
@@ -403,30 +408,18 @@ function solveSegmentEquilibrium(
       else hi = mid;
     }
     vMs = Math.max(1.6, Math.min(cutoffMs, 0.5 * (lo + hi)));
-  } else if (profile.humanPowerW < pReqAtCutoffCrank) {
-    vMs = cutoffMs;
-    const idealHuman = pReqAtCutoffCrank / (1 + modeSpec.factor);
-    const blendedHuman = 0.6 * idealHuman + 0.4 * profile.humanPowerW;
-    const actualHuman = Math.min(profile.humanPowerW, Math.max(35, blendedHuman));
-    motorMechW = Math.max(0, Math.min(uncappedMotorW, pReqAtCutoffCrank - actualHuman));
   } else {
-    // Rider alone exceeds cutoff speed
-    const pAvailWheel = profile.humanPowerW * DRIVETRAIN_EFF;
-    let lo = cutoffMs;
-    let hi = 10.0;
-    for (let i = 0; i < 16; i++) {
-      const mid = 0.5 * (lo + hi);
-      if (pAvailWheel > resistanceForce(mid) * mid) lo = mid;
-      else hi = mid;
-    }
-    vMs = Math.min(10.0, 0.5 * (lo + hi));
-    motorMechW = 0;
+    // Cruising at/near cutoff: torque sensor shares required crank power proportionally!
+    vMs = cutoffMs;
+    const motorShare = modeSpec.factor / (1 + modeSpec.factor);
+    motorMechW = Math.min(uncappedMotorW, pReqAtCutoffCrank * motorShare);
   }
 
   const eff = motorEfficiency(motorMechW, vMs);
-  const motorElecW = motorMechW > 0 ? motorMechW / eff + 6 : 6;
+  const motorElecW = motorMechW > 0 ? motorMechW / eff + 10 : 10;
+  // Real-world average speed factor (junctions, turns, surface changes, micro-stops)
   return {
-    speedMs: vMs * 0.94, // realistic mixed-road stop/corner factor
+    speedMs: vMs * 0.85,
     motorElecW,
   };
 }
@@ -466,21 +459,25 @@ export function estimateBikeStageWithProfile(
   const safeElevM = Math.max(0, elevationGainM);
   const startSoc = overrideStartSocPct ?? profile.startSocPct;
 
-  // Decompose stage into climb, descent, and flat/rolling distances for realistic gradient physics
-  const typicalClimbGrade = safeElevM > 0 ? Math.min(0.085, Math.max(0.032, (safeElevM / (safeDistKm * 1000)) * 2.4)) : 0;
+  // Realistic decomposition into climbs (typical 5-7% in Black Forest / Vosges / Jura),
+  // rolling/flat terrain, and controlled descents
+  const typicalClimbGrade =
+    safeElevM > 0
+      ? Math.min(0.085, Math.max(0.048, (safeElevM / (safeDistKm * 1000)) * 3.0))
+      : 0;
   const climbDistKm =
     safeElevM > 0
-      ? Math.min(safeDistKm * 0.55, safeElevM / 1000 / Math.max(0.03, typicalClimbGrade))
+      ? Math.min(safeDistKm * 0.55, safeElevM / 1000 / Math.max(0.045, typicalClimbGrade))
       : 0;
-  const descentDistKm = Math.min(safeDistKm - climbDistKm, climbDistKm * 0.65);
+  const descentDistKm = Math.min(safeDistKm - climbDistKm, climbDistKm * 0.55);
   const flatDistKm = Math.max(0, safeDistKm - climbDistKm - descentDistKm);
 
   const climbGrade = climbDistKm > 0.05 ? safeElevM / (climbDistKm * 1000) : 0;
-  const descentGrade = descentDistKm > 0.05 ? -climbGrade * 0.7 : 0;
+  const descentGrade = descentDistKm > 0.05 ? -Math.min(0.06, climbGrade * 0.65) : 0;
 
   const segments: Array<{ distKm: number; grade: number }> = [
     { distKm: climbDistKm, grade: climbGrade },
-    { distKm: flatDistKm, grade: 0.004 },
+    { distKm: flatDistKm, grade: 0.006 },
     { distKm: descentDistKm, grade: descentGrade },
   ];
 
@@ -490,14 +487,14 @@ export function estimateBikeStageWithProfile(
   for (const seg of segments) {
     if (seg.distKm <= 0.01) continue;
     const res = solveSegmentEquilibrium(seg.grade, profile, assistOverride);
-    const speedKmh = Math.max(5, res.speedMs * 3.6);
+    const speedKmh = Math.max(5.5, res.speedMs * 3.6);
     const hours = seg.distKm / speedKmh;
     totalHours += hours;
     totalWh += res.motorElecW * hours;
   }
 
-  // Add slight stop-and-go energy overhead (~1.05x)
-  totalWh = profile.isElectric ? Math.round(totalWh * 1.05) : 0;
+  // Real-world stop/acceleration & micro-undulation factor (~1.12x electrical)
+  totalWh = profile.isElectric ? Math.round(totalWh * 1.12) : 0;
   const durationMin = Math.max(5, Math.round(totalHours * 60));
   const durationH = Number(Math.max(0.1, durationMin / 60).toFixed(1));
   const avgSpeedKmh = Number((safeDistKm / Math.max(0.08, totalHours)).toFixed(1));
@@ -528,8 +525,8 @@ export function estimateBikeStageWithProfile(
 
   if (endSocPct < profile.reserveSocPct) {
     status = 'charge_needed';
-    const deficitPct = profile.reserveSocPct + 8 - endSocPct; // charge enough to land comfortably above reserve
-    const simulatedMidStopSoc = Math.max(15, Math.min(50, startSoc - usedPct * 0.55));
+    const deficitPct = profile.reserveSocPct + 8 - endSocPct;
+    const simulatedMidStopSoc = Math.max(15, Math.min(45, startSoc - usedPct * 0.55));
     const targetSoc = Math.min(90, simulatedMidStopSoc + deficitPct);
     chargeMinutesNeeded = Math.max(
       15,
@@ -545,7 +542,7 @@ export function estimateBikeStageWithProfile(
     status = 'tight';
   }
 
-  // Smart Tip (like omnium-range): check if a lower assist level completes the stage without a charging stop!
+  // Smart Tip: check if a lower assist level completes the stage without a charging stop
   let recommendedLowerAssist: StageEnergyEstimate['recommendedLowerAssist'];
   if (!assistOverride && (status === 'charge_needed' || status === 'tight')) {
     const currentIdx = ASSIST_ORDER.indexOf(profile.assistMode);
@@ -583,6 +580,83 @@ export function estimateBikeStageWithProfile(
     status,
     chargeMinutesNeeded,
     recommendedLowerAssist,
+  };
+}
+
+function parseHHMM(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return 9 * 60 + 15;
+  return h * 60 + m;
+}
+
+function formatHHMM(totalMin: number): string {
+  const norm = ((Math.round(totalMin) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(norm / 60)).padStart(2, '0')}:${String(norm % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Synchronizes bike leg durations and vehicle-specific transfer buffers on a ComputedRoute
+ * so the route option card, leg timeline, and profile box always show identical, realistic times.
+ */
+export function applyProfileToRoute(
+  route: ComputedRoute,
+  profile: PersonalProfile
+): ComputedRoute {
+  const spec = VEHICLE_SPECS[profile.vehicleType];
+  let cursorMin = parseHHMM(route.departTime);
+  const startMin = cursorMin;
+
+  const updatedLegs = route.legs.map((leg, idx) => {
+    let transferBefore = leg.transferBefore;
+    if (transferBefore) {
+      const adjustedBuffer = Math.max(
+        4,
+        transferBefore.bufferMin + spec.extraTransferBufferMin
+      );
+      transferBefore = {
+        ...transferBefore,
+        bufferMin: adjustedBuffer,
+      };
+      if (idx > 0) {
+        cursorMin += adjustedBuffer;
+      }
+    } else if (idx > 0 && leg.liveTransit) {
+      // Keep live transit scheduled departure when present
+      const scheduledDep = parseHHMM(leg.departTime);
+      if (scheduledDep >= cursorMin) cursorMin = scheduledDep;
+    }
+
+    let durationMin = leg.durationMin;
+    if (leg.mode === 'bike' && leg.distanceKm > 0) {
+      const est = estimateBikeStageWithProfile(
+        leg.distanceKm,
+        leg.elevationGainM,
+        profile
+      );
+      durationMin = est.durationMin;
+    }
+
+    const departTime = formatHHMM(cursorMin);
+    cursorMin += durationMin;
+    const arriveTime = formatHHMM(cursorMin);
+
+    return {
+      ...leg,
+      durationMin,
+      departTime,
+      arriveTime,
+      transferBefore,
+    };
+  });
+
+  const totalDurationMin = Math.max(5, cursorMin - startMin);
+
+  return {
+    ...route,
+    legs: updatedLegs,
+    departTime: updatedLegs[0]?.departTime || route.departTime,
+    arriveTime: updatedLegs[updatedLegs.length - 1]?.arriveTime || route.arriveTime,
+    totalDurationMin,
   };
 }
 

@@ -66,6 +66,7 @@ import {
   type DiscoverItem,
 } from './lib/discoverSearch';
 import {
+  applyProfileToRoute,
   ASSIST_SPECS,
   evaluateRouteForProfile,
   getTotalSystemMassKg,
@@ -74,6 +75,7 @@ import {
   savePersonalProfile,
   VEHICLE_SPECS,
 } from './lib/personalProfile';
+import { fetchResilientOsmRoute } from './lib/osmBikeRouting';
 import {
   computeFreeIntermodalRoutes,
   inferCountryFromCoords,
@@ -378,7 +380,7 @@ export default function App() {
     };
   }, [graph, fromEndpoint, toEndpoint, departureTime, travelDate, profile, preference]);
 
-  // Apply optional manual BRouter refinements on curated routes
+  // Apply optional manual OSM refinements AND personal profile riding speeds / transfer buffers
   const routes: ComputedRoute[] = useMemo(() => {
     return baseRoutes.map((route) => {
       let updated = false;
@@ -392,29 +394,31 @@ export default function App() {
           geometry: override.coordinates,
           distanceKm: override.distance_km,
           elevationGainM: override.elevation_gain_m,
+          durationMin: override.duration_min,
           osmEnriched: true,
         };
       });
-      if (!updated) return route;
-      const totalDistanceKm = Number(
-        nextLegs.reduce((sum, l) => sum + l.distanceKm, 0).toFixed(1)
-      );
-      const bikeDistanceKm = Number(
-        nextLegs
-          .filter((l) => l.mode === 'bike')
-          .reduce((sum, l) => sum + l.distanceKm, 0)
-          .toFixed(1)
-      );
-      const totalElevationGainM = nextLegs.reduce((sum, l) => sum + l.elevationGainM, 0);
-      return {
-        ...route,
-        legs: nextLegs,
-        totalDistanceKm,
-        bikeDistanceKm,
-        totalElevationGainM,
-      };
+
+      const enrichedRoute = !updated
+        ? route
+        : {
+            ...route,
+            legs: nextLegs,
+            totalDistanceKm: Number(
+              nextLegs.reduce((sum, l) => sum + l.distanceKm, 0).toFixed(1)
+            ),
+            bikeDistanceKm: Number(
+              nextLegs
+                .filter((l) => l.mode === 'bike')
+                .reduce((sum, l) => sum + l.distanceKm, 0)
+                .toFixed(1)
+            ),
+            totalElevationGainM: nextLegs.reduce((sum, l) => sum + l.elevationGainM, 0),
+          };
+
+      return applyProfileToRoute(enrichedRoute, personalProfile);
     });
-  }, [baseRoutes, osmOverrides]);
+  }, [baseRoutes, osmOverrides, personalProfile]);
 
   const activeRoute = routes[selectedRouteIndex] || routes[0] || null;
 
@@ -794,66 +798,31 @@ export default function App() {
     const nextOverrides: typeof osmOverrides = {};
 
     for (const leg of bikeLegs) {
-      const fromNode = nodeMap.get(leg.fromNodeId);
-      const toNode = nodeMap.get(leg.toNodeId);
-      if (!fromNode || !toNode) continue;
+      const fromCoords: [number, number] | undefined =
+        nodeMap.get(leg.fromNodeId)?.coordinates ||
+        (leg.geometry.length >= 2 ? leg.geometry[0] : undefined) ||
+        (fromEndpoint && leg.fromNodeId === fromEndpoint.id ? fromEndpoint.coordinates : undefined);
+
+      const toCoords: [number, number] | undefined =
+        nodeMap.get(leg.toNodeId)?.coordinates ||
+        (leg.geometry.length >= 2 ? leg.geometry[leg.geometry.length - 1] : undefined) ||
+        (toEndpoint && leg.toNodeId === toEndpoint.id ? toEndpoint.coordinates : undefined);
+
+      if (!fromCoords || !toCoords) continue;
 
       try {
-        const params = new URLSearchParams({
-          fromLng: String(fromNode.coordinates[0]),
-          fromLat: String(fromNode.coordinates[1]),
-          toLng: String(toNode.coordinates[0]),
-          toLat: String(toNode.coordinates[1]),
-          profile: 'trekking',
-        });
-
-        let resolved:
-          | { coordinates: [number, number][]; distance_km: number; elevation_gain_m: number; duration_min: number }
-          | null = null;
-
-        try {
-          const proxyRes = await fetch(`/api/bike-route?${params.toString()}`);
-          const contentType = proxyRes.headers.get('content-type') || '';
-          if (proxyRes.ok && contentType.includes('application/json')) {
-            const payload = await proxyRes.json();
-            if (Array.isArray(payload.coordinates) && payload.coordinates.length > 2) {
-              resolved = {
-                coordinates: payload.coordinates.map((c: number[]) => [c[0], c[1]]),
-                distance_km: payload.distance_km,
-                elevation_gain_m: payload.elevation_gain_m,
-                duration_min: payload.duration_min,
-              };
-            }
-          }
-        } catch {
-          // Fallback to direct BRouter on GitHub Pages
-        }
-
-        if (!resolved) {
-          const directUrl = `https://brouter.de/brouter?lonlats=${fromNode.coordinates[0]},${fromNode.coordinates[1]}|${toNode.coordinates[0]},${toNode.coordinates[1]}&profile=trekking&alternativeidx=0&format=geojson`;
-          const directRes = await fetch(directUrl);
-          if (directRes.ok) {
-            const geojson = await directRes.json();
-            const feature = geojson?.features?.[0];
-            const rawCoords = feature?.geometry?.coordinates;
-            const props = feature?.properties || {};
-            if (Array.isArray(rawCoords) && rawCoords.length > 2) {
-              resolved = {
-                coordinates: rawCoords.map((pt: number[]) => [Number(pt[0]), Number(pt[1])]),
-                distance_km: Number(((Number(props['track-length']) || 0) / 1000).toFixed(1)),
-                elevation_gain_m: Math.round(Number(props['filtered ascend']) || 0),
-                duration_min: Math.max(5, Math.round((Number(props['total-time']) || 0) / 60)),
-              };
-            }
-          } else {
-            lastError = `BRouter antwortete mit HTTP ${directRes.status}.`;
-          }
-        }
-
+        const resolved = await fetchResilientOsmRoute(fromCoords, toCoords, 'bike', 'trekking');
         if (resolved) {
           const key = `${leg.edgeId}:${leg.fromNodeId}->${leg.toNodeId}`;
-          nextOverrides[key] = resolved;
+          nextOverrides[key] = {
+            coordinates: resolved.coordinates,
+            distance_km: resolved.distanceKm,
+            elevation_gain_m: resolved.elevationGainM,
+            duration_min: resolved.durationMin,
+          };
           enrichedCount += 1;
+        } else {
+          lastError = 'BRouter & OSRM-Radrouting konnten diese Etappe aktuell nicht berechnen.';
         }
       } catch (err) {
         lastError = err instanceof Error ? err.message : 'Netzwerkfehler';
@@ -869,7 +838,7 @@ export default function App() {
     } else {
       setOsmMessage({
         kind: 'warning',
-        text: lastError || 'OSM-Radrouting aktuell nicht erreichbar – kuratierte Streckenführung bleibt aktiv.',
+        text: lastError || 'OSM-Radrouting aktuell nicht erreichbar – bisherige Streckenführung bleibt aktiv.',
       });
     }
 
@@ -918,43 +887,53 @@ export default function App() {
     <div className={`app-shell app-shell--mobile-${mobileView}`}>
       <aside className="sidebar">
         <header className="brand-header">
-          <div className="brand-title-group">
+          <div className="brand-title-group" style={{ minWidth: 0 }}>
             <div className="brand-mark" aria-hidden="true">
               <Route size={20} />
             </div>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <h1>Spurwechsel</h1>
               <p className="brand-subtitle">{graph.pilot_region.name}</p>
             </div>
           </div>
 
-          <div className="header-actions-row">
-            <button
-              id="btn-open-profile"
-              type="button"
-              className="profile-pill-btn"
-              onClick={() => setShowProfileModal(true)}
-              title="Persönliches Fahrzeug-, Fitness- & Akku-Profil anpassen"
-            >
-              {personalProfile.isElectric ? <Zap size={12} /> : <SlidersHorizontal size={12} />}
-              <span>
-                {VEHICLE_SPECS[personalProfile.vehicleType].shortLabel}
-                {personalProfile.isElectric ? ` · ${getUsableBatteryWh(personalProfile)} Wh` : ''}
-              </span>
-            </button>
-
-            <button
-              id="btn-open-graph-drawer"
-              type="button"
-              className="icon-btn"
-              onClick={() => setShowGraphDrawer(true)}
-              title="Wissensgraph & eigene Kommentare ansehen"
-            >
-              <Database size={14} />
-              <span>Graph{comments.length > 0 ? ` (${comments.length})` : ''}</span>
-            </button>
-          </div>
+          <button
+            id="btn-open-graph-drawer"
+            type="button"
+            className="icon-btn"
+            style={{ flexShrink: 0 }}
+            onClick={() => setShowGraphDrawer(true)}
+            title="Wissensgraph & eigene Kommentare ansehen"
+          >
+            <Database size={14} />
+            <span>Graph{comments.length > 0 ? ` (${comments.length})` : ''}</span>
+          </button>
         </header>
+
+        <button
+          id="btn-open-profile"
+          type="button"
+          className="profile-strip-bar"
+          onClick={() => setShowProfileModal(true)}
+          title="Persönliches Fahrzeug-, Fitness- & Akku-Profil anpassen"
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+            {personalProfile.isElectric ? (
+              <Zap size={13} color="var(--pine-700)" style={{ flexShrink: 0 }} />
+            ) : (
+              <SlidersHorizontal size={13} color="var(--pine-700)" style={{ flexShrink: 0 }} />
+            )}
+            <span className="profile-strip-text">
+              <strong>{VEHICLE_SPECS[personalProfile.vehicleType].shortLabel}</strong>
+              {' · '}
+              {personalProfile.humanPowerW} W
+              {personalProfile.isElectric
+                ? ` · ${getUsableBatteryWh(personalProfile)} Wh (${ASSIST_SPECS[personalProfile.assistMode].label})`
+                : ` · ${getTotalSystemMassKg(personalProfile)} kg`}
+            </span>
+          </span>
+          <span className="profile-strip-action">Profil ändern</span>
+        </button>
 
         <nav className="sidebar-tabs" aria-label="Bereiche">
           <button
@@ -1235,7 +1214,10 @@ export default function App() {
                       key={route.id}
                       type="button"
                       className={`route-option${isSelected ? ' route-option--selected' : ''}`}
-                      onClick={() => setSelectedRouteIndex(idx)}
+                      onClick={() => {
+                        setSelectedRouteIndex(idx);
+                        setOsmMessage(null);
+                      }}
                     >
                       <div className="route-option-top">
                         <span className="route-times">

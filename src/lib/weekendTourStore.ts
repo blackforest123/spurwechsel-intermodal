@@ -483,36 +483,19 @@ export async function computeOsmRouteForSequence(
   elevation_gain_m: number;
   bike_duration_h: number;
 }> {
-  // Map UI bike profile to verified brouter.de profiles
+  const { fetchResilientOsmRoute } = await import('./osmBikeRouting');
   const brouterProfile =
     profile === 'fastbike' ? 'fastbike' : profile === 'gravel' ? 'trekking' : 'trekking';
 
-  const url = `https://brouter.de/brouter?lonlats=${fromCoords[0]},${fromCoords[1]}|${toCoords[0]},${toCoords[1]}&profile=${brouterProfile}&alternativeidx=0&format=geojson`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
-  if (!res.ok) {
-    throw new Error(`BRouter antwortete mit HTTP ${res.status}`);
+  const result = await fetchResilientOsmRoute(fromCoords, toCoords, 'bike', brouterProfile);
+  if (!result) {
+    throw new Error('Weder BRouter noch OSRM-Radrouting konnten die Strecke berechnen.');
   }
-  const geojson = await res.json();
-  const feature = geojson?.features?.[0];
-  const rawCoords = feature?.geometry?.coordinates;
-  const props = feature?.properties || {};
-  if (!Array.isArray(rawCoords) || rawCoords.length < 2) {
-    throw new Error('BRouter lieferte keine gültige Streckengeometrie.');
-  }
-  const geometry: [number, number][] = rawCoords.map((pt: number[]) => [
-    Number(pt[0]),
-    Number(pt[1]),
-  ]);
-  const distanceKm = Number(((Number(props['track-length']) || 0) / 1000).toFixed(1));
-  const elevationGainM = Math.round(Number(props['filtered ascend']) || 0);
-  const totalSec = Number(props['total-time']) || 0;
-  // Slightly more realistic touring speed with bags
-  const durationH = Number(Math.max(0.5, (totalSec / 3600) * 1.15).toFixed(1));
 
   return {
-    geometry,
-    distance_km: distanceKm,
-    elevation_gain_m: elevationGainM,
-    bike_duration_h: durationH,
+    geometry: result.coordinates,
+    distance_km: result.distanceKm,
+    elevation_gain_m: result.elevationGainM,
+    bike_duration_h: Number(Math.max(0.3, result.durationMin / 60).toFixed(1)),
   };
 }
