@@ -10,9 +10,10 @@ interface PlaceSearchInputProps {
   value: RouteEndpoint;
   graphNodes: KnowledgeNode[];
   customNodes: KnowledgeNode[];
-  pickingOnMap: boolean;
+  pickingOnMap?: boolean;
+  hideMapPick?: boolean;
   onSelect: (endpoint: RouteEndpoint) => void;
-  onStartMapPick: () => void;
+  onStartMapPick?: () => void;
 }
 
 export default function PlaceSearchInput({
@@ -22,7 +23,8 @@ export default function PlaceSearchInput({
   value,
   graphNodes,
   customNodes,
-  pickingOnMap,
+  pickingOnMap = false,
+  hideMapPick = false,
   onSelect,
   onStartMapPick,
 }: PlaceSearchInputProps) {
@@ -104,35 +106,39 @@ export default function PlaceSearchInput({
             }}
           />
         </div>
-        <button
-          type="button"
-          className={`pin-pick-btn${pickingOnMap ? ' pin-pick-btn--active' : ''}`}
-          onClick={onStartMapPick}
-          title={`${label} direkt auf der Karte antippen`}
-          aria-label={`${label} direkt auf der Karte wählen`}
-        >
-          <Crosshair size={14} />
-        </button>
+        {!hideMapPick && onStartMapPick && (
+          <button
+            type="button"
+            className={`pin-pick-btn${pickingOnMap ? ' pin-pick-btn--active' : ''}`}
+            onClick={onStartMapPick}
+            title={`${label} direkt auf der Karte antippen`}
+            aria-label={`${label} direkt auf der Karte wählen`}
+          >
+            <Crosshair size={14} />
+          </button>
+        )}
       </div>
 
       {open && (
         <div className="place-dropdown" role="listbox" aria-label={`${label}-Vorschläge`}>
-          <button
-            type="button"
-            className="place-option place-option--action"
-            onClick={() => {
-              setOpen(false);
-              onStartMapPick();
-            }}
-          >
-            <Crosshair size={14} />
-            <span>
-              <strong>Direkt auf der Karte wählen</strong>
-              <span className="place-option-sub">
-                Beliebigen Punkt in DE, CH, FR, AT oder Nord-IT antippen
+          {!hideMapPick && onStartMapPick && (
+            <button
+              type="button"
+              className="place-option place-option--action"
+              onClick={() => {
+                setOpen(false);
+                onStartMapPick();
+              }}
+            >
+              <Crosshair size={14} />
+              <span>
+                <strong>Direkt auf der Karte wählen</strong>
+                <span className="place-option-sub">
+                  Beliebigen Punkt in DE, CH, FR, AT oder Nord-IT antippen
+                </span>
               </span>
-            </span>
-          </button>
+            </button>
+          )}
 
           {searching && (
             <div className="place-status">

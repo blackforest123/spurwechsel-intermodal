@@ -4,7 +4,10 @@ import {
   AlertTriangle,
   ArrowUpDown,
   Bike,
+  Bookmark,
   Bus,
+  ChevronDown,
+  ChevronUp,
   Calendar,
   CalendarPlus,
   Compass,
@@ -108,14 +111,14 @@ import ModalPortal from './components/ModalPortal';
 import PersonalProfileModal from './components/PersonalProfileModal';
 import LegalModal, { type LegalTab } from './components/LegalModal';
 import IntermodalTimelineBar from './components/IntermodalTimelineBar';
-
-interface PresetTrip {
-  id: string;
-  label: string;
-  from: RouteEndpoint;
-  to: RouteEndpoint;
-  profile: TravelProfile;
-}
+import QuickTripsModal from './components/QuickTripsModal';
+import {
+  QUICK_TRIPS_STORAGE_KEY,
+  loadQuickTrips,
+  resetQuickTripsStorage,
+  saveQuickTrips,
+  type QuickTrip,
+} from './lib/quickTripsStore';
 
 const MODE_META: Record<string, { label: string; className: string }> = {
   rail: { label: 'Bahn', className: 'badge--rail' },
@@ -208,6 +211,9 @@ export default function App() {
   const [showJourneyMode, setShowJourneyMode] = useState(false);
   const [showGraphDrawer, setShowGraphDrawer] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showQuickTripsModal, setShowQuickTripsModal] = useState(false);
+  const [showPlannerOptions, setShowPlannerOptions] = useState(false);
+  const [quickTripsVersion, setQuickTripsVersion] = useState(0);
   const [legalModalTab, setLegalModalTab] = useState<LegalTab | null>(null);
   const [legalAck, setLegalAck] = useState<boolean>(() => {
     try {
@@ -294,111 +300,20 @@ export default function App() {
     return counts;
   }, [comments]);
 
-  const presetTrips: PresetTrip[] = useMemo(() => {
+  const quickTrips: QuickTrip[] = useMemo(() => {
     if (!graph) return [];
-    const byId = (id: string) => graph.nodes.find((n) => n.id === id);
-    const list: PresetTrip[] = [];
-    const fr = byId('freiburg-hbf');
-    const colmar = byId('colmar');
-    const basel = byId('basel-sbb');
-    const feldberg = byId('feldberg-pass');
-    const loerrach = byId('loerrach');
-    const zuerich = byId('zuerich-hb');
+    return loadQuickTrips(graph);
+  }, [graph, quickTripsVersion]);
 
-    if (fr && colmar) {
-      list.push({
-        id: 'fr-colmar',
-        label: 'Freiburg → Colmar (DE/FR)',
-        from: nodeToEndpoint(fr),
-        to: nodeToEndpoint(colmar),
-        profile: 'bike',
-      });
-    }
-    if (fr && basel) {
-      list.push({
-        id: 'fr-basel',
-        label: 'Freiburg → Basel SBB (DE/CH)',
-        from: nodeToEndpoint(fr),
-        to: nodeToEndpoint(basel),
-        profile: 'bike',
-      });
-    }
-    if (fr && feldberg) {
-      list.push({
-        id: 'fr-feldberg',
-        label: 'Freiburg → Feldberg',
-        from: nodeToEndpoint(fr),
-        to: nodeToEndpoint(feldberg),
-        profile: 'bike',
-      });
-    }
-    if (loerrach && zuerich) {
-      list.push({
-        id: 'lo-zurich',
-        label: 'Lörrach → Zürich HB (CH)',
-        from: nodeToEndpoint(loerrach),
-        to: nodeToEndpoint(zuerich),
-        profile: 'bike',
-      });
-    }
-    const milano = byId('milano-centrale');
-    const innsbruck = byId('innsbruck-hbf');
-    const bregenz = byId('bregenz');
-    const bozen = byId('bozen-bolzano');
-    if (basel && milano) {
-      list.push({
-        id: 'basel-milano',
-        label: 'Basel → Milano (CH/IT)',
-        from: nodeToEndpoint(basel),
-        to: nodeToEndpoint(milano),
-        profile: 'bike',
-      });
-    }
-    if (fr && innsbruck) {
-      list.push({
-        id: 'fr-innsbruck',
-        label: 'Freiburg → Innsbruck (DE/AT)',
-        from: nodeToEndpoint(fr),
-        to: nodeToEndpoint(innsbruck),
-        profile: 'bike',
-      });
-    }
-    if (bregenz && bozen) {
-      list.push({
-        id: 'bregenz-bozen',
-        label: 'Bregenz → Bozen (AT/IT)',
-        from: nodeToEndpoint(bregenz),
-        to: nodeToEndpoint(bozen),
-        profile: 'bike',
-      });
-    }
-    // Free cross-border example: Staufen -> Riquewihr (Elsass)
-    list.push({
-      id: 'free-staufen-riquewihr',
-      label: 'Freie Route: Staufen → Riquewihr',
-      from: {
-        kind: 'custom',
-        id: 'custom:7.7315,47.8819',
-        name: 'Staufen im Breisgau',
-        shortName: 'Staufen',
-        subtitle: 'Ort · Baden-Württemberg (DE)',
-        country: 'DE',
-        coordinates: [7.7315, 47.8819],
-      },
-      to: {
-        kind: 'custom',
-        id: 'custom:7.2980,48.1661',
-        name: 'Riquewihr (Elsass)',
-        shortName: 'Riquewihr',
-        subtitle: 'Weindorf · Haut-Rhin (FR)',
-        country: 'FR',
-        coordinates: [7.298, 48.1661],
-      },
-      profile: 'bike',
-    });
+  const handleSaveQuickTrips = useCallback((next: QuickTrip[]) => {
+    saveQuickTrips(next);
+    setQuickTripsVersion((v) => v + 1);
+  }, []);
 
-    return list;
-  }, [graph]);
+  const handleResetQuickTrips = useCallback(() => {
+    resetQuickTripsStorage();
+    setQuickTripsVersion((v) => v + 1);
+  }, []);
 
   // Compute routes (both curated graph & free custom endpoints!)
   useEffect(() => {
@@ -786,6 +701,7 @@ export default function App() {
         'spurwechsel_weekend_overrides_v1',
         'spurwechsel_weekend_custom_v1',
         'spurwechsel_legal_ack_v1',
+        QUICK_TRIPS_STORAGE_KEY,
       ].forEach((k) => window.localStorage.removeItem(k));
     } catch {
       // Ignore storage errors
@@ -793,6 +709,7 @@ export default function App() {
     setComments([]);
     setPersonalProfile(loadPersonalProfile());
     setWeekendStoreVersion((v) => v + 1);
+    setQuickTripsVersion((v) => v + 1);
     setActiveWeekendTourId(null);
     setSelectedSequenceId(null);
     setLegalAck(false);
@@ -1213,108 +1130,118 @@ export default function App() {
               </button>
             </div>
 
-            <div className="segmented-control" role="group" aria-label="Mobilitätsprofil">
+            <div className="planner-compact-bar">
               <button
-                id="profile-bike"
+                id="btn-toggle-planner-options"
                 type="button"
-                className={`segment-btn${profile === 'bike' ? ' segment-btn--active' : ''}`}
-                onClick={() => setProfile('bike')}
+                className={`planner-pill-btn${showPlannerOptions ? ' planner-pill-btn--active' : ''}`}
+                aria-expanded={showPlannerOptions}
+                onClick={() => setShowPlannerOptions((v) => !v)}
               >
-                <Bike size={14} /> Mit Rad
+                <SlidersHorizontal size={13} />
+                <span className="planner-pill-summary">
+                  {departureTime} ·{' '}
+                  {profile === 'bike'
+                    ? `Rad (${BIKE_ROUTING_PROFILES[bikeRoutingProfile].shortLabel})`
+                    : profile === 'walk'
+                      ? 'Zu Fuß'
+                      : 'Stufenarm'}
+                </span>
+                {showPlannerOptions ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
               </button>
+
               <button
-                id="profile-walk"
+                id="btn-open-quick-trips"
                 type="button"
-                className={`segment-btn${profile === 'walk' ? ' segment-btn--active' : ''}`}
-                onClick={() => setProfile('walk')}
+                className="planner-pill-btn planner-pill-btn--accent"
+                onClick={() => setShowQuickTripsModal(true)}
+                aria-haspopup="dialog"
               >
-                <Footprints size={14} /> Zu Fuß
-              </button>
-              <button
-                id="profile-accessible"
-                type="button"
-                className={`segment-btn${profile === 'accessible' ? ' segment-btn--active' : ''}`}
-                onClick={() => setProfile('accessible')}
-              >
-                <Accessibility size={14} /> Stufenarm
+                <Bookmark size={13} />
+                <span>Schnelltouren ({quickTrips.length})</span>
               </button>
             </div>
 
-            <div className="control-grid">
-              <label className="compact-input" htmlFor="input-departure-time">
-                <span className="field-label">Abfahrt</span>
-                <input
-                  id="input-departure-time"
-                  type="time"
-                  value={departureTime}
-                  onChange={(e) => setDepartureTime(e.target.value)}
-                />
-              </label>
-
-              <label className="compact-input" htmlFor="select-preference">
-                <span className="field-label">Priorität</span>
-                <select
-                  id="select-preference"
-                  value={preference}
-                  onChange={(e) => setPreference(e.target.value as RoutePreference)}
-                >
-                  <option value="balanced">Empfohlen (Komfort)</option>
-                  <option value="fastest">Schnellste Verbindung</option>
-                  <option value="scenic_bike">Mehr Radanteil</option>
-                </select>
-              </label>
-            </div>
-
-            {profile === 'bike' && (
-              <div>
-                <div className="field-label" style={{ marginBottom: 5 }}>
-                  Rad-Routing (BRouter OSM)
+            {showPlannerOptions && (
+              <div className="planner-options-drawer">
+                <div className="segmented-control" role="group" aria-label="Mobilitätsprofil">
+                  <button
+                    id="profile-bike"
+                    type="button"
+                    className={`segment-btn${profile === 'bike' ? ' segment-btn--active' : ''}`}
+                    onClick={() => setProfile('bike')}
+                  >
+                    <Bike size={14} /> Mit Rad
+                  </button>
+                  <button
+                    id="profile-walk"
+                    type="button"
+                    className={`segment-btn${profile === 'walk' ? ' segment-btn--active' : ''}`}
+                    onClick={() => setProfile('walk')}
+                  >
+                    <Footprints size={14} /> Zu Fuß
+                  </button>
+                  <button
+                    id="profile-accessible"
+                    type="button"
+                    className={`segment-btn${profile === 'accessible' ? ' segment-btn--active' : ''}`}
+                    onClick={() => setProfile('accessible')}
+                  >
+                    <Accessibility size={14} /> Stufenarm
+                  </button>
                 </div>
-                <div className="presets-bar" role="group" aria-label="Rad-Routing-Profil">
-                  {(['trekking', 'gravel', 'fastbike', 'safety'] as BikeSurfaceProfile[]).map(
-                    (bp) => (
-                      <button
-                        key={bp}
-                        type="button"
-                        className={`preset-chip${bikeRoutingProfile === bp ? ' preset-chip--active' : ''}`}
-                        onClick={() => {
-                          setBikeRoutingProfile(bp);
-                          setOsmOverrides({});
-                        }}
-                      >
-                        {BIKE_ROUTING_PROFILES[bp].shortLabel}
-                      </button>
-                    )
-                  )}
+
+                <div className="control-grid">
+                  <label className="compact-input" htmlFor="input-departure-time">
+                    <span className="field-label">Abfahrt</span>
+                    <input
+                      id="input-departure-time"
+                      type="time"
+                      value={departureTime}
+                      onChange={(e) => setDepartureTime(e.target.value)}
+                    />
+                  </label>
+
+                  <label className="compact-input" htmlFor="select-preference">
+                    <span className="field-label">Priorität</span>
+                    <select
+                      id="select-preference"
+                      value={preference}
+                      onChange={(e) => setPreference(e.target.value as RoutePreference)}
+                    >
+                      <option value="balanced">Empfohlen (Komfort)</option>
+                      <option value="fastest">Schnellste Verbindung</option>
+                      <option value="scenic_bike">Mehr Radanteil</option>
+                    </select>
+                  </label>
                 </div>
+
+                {profile === 'bike' && (
+                  <div>
+                    <div className="field-label" style={{ marginBottom: 5 }}>
+                      Rad-Routing (BRouter OSM)
+                    </div>
+                    <div className="presets-bar" role="group" aria-label="Rad-Routing-Profil">
+                      {(['trekking', 'gravel', 'fastbike', 'safety'] as BikeSurfaceProfile[]).map(
+                        (bp) => (
+                          <button
+                            key={bp}
+                            type="button"
+                            className={`preset-chip${bikeRoutingProfile === bp ? ' preset-chip--active' : ''}`}
+                            onClick={() => {
+                              setBikeRoutingProfile(bp);
+                              setOsmOverrides({});
+                            }}
+                          >
+                            {BIKE_ROUTING_PROFILES[bp].shortLabel}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
-
-            <div>
-              <div className="field-label" style={{ marginBottom: 6 }}>
-                Schnellstart · Alpen &amp; Oberrhein
-              </div>
-              <div className="presets-bar">
-                {presetTrips.map((preset) => {
-                  const isCurrent =
-                    preset.from.id === fromEndpoint.id && preset.to.id === toEndpoint.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className={`preset-chip${isCurrent ? ' preset-chip--active' : ''}`}
-                      onClick={() => {
-                        setFromEndpoint(preset.from);
-                        setToEndpoint(preset.to);
-                        setProfile(preset.profile);
-                      }}
-                    >
-                      {preset.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           </section>
 
           {mapNotice && (
@@ -1929,7 +1856,7 @@ export default function App() {
         toEndpoint={toEndpoint}
         selectedNodeId={inspectedNode?.id || null}
         showKnowledgeOverlay={showKnowledgeOverlay}
-        isModalOpen={showProfileModal || showJourneyMode || showGraphDrawer || legalModalTab !== null}
+        isModalOpen={showProfileModal || showQuickTripsModal || showJourneyMode || showGraphDrawer || legalModalTab !== null}
         mapPickMode={mapPickMode}
         sequencePickLabel={
           sequencePickTarget
@@ -2100,6 +2027,29 @@ export default function App() {
             profile={personalProfile}
             onChange={handleUpdatePersonalProfile}
             onClose={() => setShowProfileModal(false)}
+          />
+        </ModalPortal>
+      )}
+
+      {showQuickTripsModal && (
+        <ModalPortal onClose={() => setShowQuickTripsModal(false)}>
+          <QuickTripsModal
+            trips={quickTrips}
+            currentFrom={fromEndpoint}
+            currentTo={toEndpoint}
+            currentProfile={profile}
+            graphNodes={graph.nodes}
+            customNodes={customDestinationNodes}
+            onSelectTrip={(trip) => {
+              setFromEndpoint(trip.from);
+              setToEndpoint(trip.to);
+              setProfile(trip.profile);
+              setActiveWeekendTourId(null);
+              setSelectedSequenceId(null);
+            }}
+            onSaveTrips={handleSaveQuickTrips}
+            onResetDefaults={handleResetQuickTrips}
+            onClose={() => setShowQuickTripsModal(false)}
           />
         </ModalPortal>
       )}

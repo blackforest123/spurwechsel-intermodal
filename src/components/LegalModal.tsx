@@ -193,6 +193,10 @@ export default function LegalModal({
                   Wochenendtouren.
                 </li>
                 <li>
+                  <code>spurwechsel_quick_trips_v1</code> – deine lokal gespeicherten und
+                  bearbeiteten Schnelltouren.
+                </li>
+                <li>
                   <code>spurwechsel_legal_ack_v1</code> – Speicherung, dass der Erstbesuchs-Hinweis
                   bestätigt wurde.
                 </li>
