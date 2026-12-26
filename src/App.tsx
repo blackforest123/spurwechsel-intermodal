@@ -707,8 +707,19 @@ export default function App() {
           ? 'last_mile'
           : personalProfile.bikeSharePreference || 'balanced';
 
+    const isHandLuggageFolding = VEHICLE_SPECS[personalProfile.vehicleType].handLuggageFree;
+    const filteredForVehicle =
+      profile === 'bike' && !isHandLuggageFolding
+        ? (() => {
+            const noBus = adjusted.filter(
+              (r) => !r.legs.some((l) => l.mode === 'bus' && !l.bikeCarriage?.allowed)
+            );
+            return noBus.length > 0 ? noBus : adjusted;
+          })()
+        : adjusted;
+
     return rankRoutesByBikeShare(
-      adjusted,
+      filteredForVehicle,
       effectiveBikePref,
       (r) => getRouteRatingScoreOffset(routeRatings, r)
     );

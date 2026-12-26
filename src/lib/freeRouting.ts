@@ -634,13 +634,16 @@ async function fetchDirectTransitousRoute(
     url.searchParams.set('toPlace', `${to.coordinates[1]},${to.coordinates[0]}`);
     url.searchParams.set('time', isoTime);
     url.searchParams.set('numItineraries', '4');
-    // Exclude long-distance rail when "regionalOnly" is checked (bikes usually need no reservation on Regio)
-    // and exclude coaches (FlixBus etc.) for bike trips.
-    const transitModes = regionalOnly
-      ? 'REGIONAL_RAIL,REGIONAL_FAST_RAIL,SUBWAY,METRO,TRAM,BUS'
-      : profile === 'bike'
-        ? 'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,HIGHSPEED_RAIL,SUBWAY,METRO,TRAM,BUS'
-        : 'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,HIGHSPEED_RAIL,SUBWAY,METRO,TRAM,BUS,COACH';
+    // Exclude long-distance rail when "regionalOnly" is checked (bikes usually need no reservation on Regio).
+    // For bike trips, also exclude BUS and COACH because Transitous GTFS feeds do not guarantee bike/cargo carriage on buses.
+    const transitModes =
+      profile === 'bike'
+        ? regionalOnly
+          ? 'REGIONAL_RAIL,REGIONAL_FAST_RAIL,SUBWAY,METRO,TRAM'
+          : 'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,HIGHSPEED_RAIL,SUBWAY,METRO,TRAM'
+        : regionalOnly
+          ? 'REGIONAL_RAIL,REGIONAL_FAST_RAIL,SUBWAY,METRO,TRAM,BUS'
+          : 'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,HIGHSPEED_RAIL,SUBWAY,METRO,TRAM,BUS,COACH';
     url.searchParams.set('transitModes', transitModes);
     if (accessMode === 'bike_and_walk') {
       url.searchParams.set('preTransitModes', 'WALK,BIKE');
@@ -1849,6 +1852,15 @@ async function computeSinglePairRoutes(
 
   if (curatedDirectFallback.length > 0) {
     results.push(...curatedDirectFallback);
+  }
+
+  // Never propose bus-combo routes for bike trips unless the bus explicitly allows bikes
+  // (or no bus-free alternative exists at all).
+  if (profile === 'bike') {
+    const busFree = results.filter(
+      (r) => !r.legs.some((l) => l.mode === 'bus' && !l.bikeCarriage?.allowed)
+    );
+    if (busFree.length > 0) return busFree;
   }
 
   return results;
