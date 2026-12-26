@@ -599,6 +599,14 @@ function findBestHubPair(
   return bestPair;
 }
 
+interface EarlyExitStopCandidate {
+  legIndex: number;
+  name: string;
+  lat: number;
+  lon: number;
+  arrivalIso?: string;
+}
+
 async function fetchDirectTransitousRoute(
   from: RouteEndpoint,
   to: RouteEndpoint,
@@ -607,7 +615,8 @@ async function fetchDirectTransitousRoute(
   profile: TravelProfile,
   accessMode: 'bike_and_walk' | 'walk_only' = 'walk_only',
   bikeSurfaceProfile: BikeSurfaceProfile = 'trekking',
-  regionalOnly = false
+  regionalOnly = false,
+  outEarlyStops?: EarlyExitStopCandidate[]
 ): Promise<ComputedRoute | null> {
   try {
     const [, m] = travelDate.split('-').map(Number);
@@ -1000,6 +1009,23 @@ async function fetchDirectTransitousRoute(
             }
           : undefined,
       });
+
+      if (outEarlyStops && (mode === 'rail' || mode === 'sbahn') && Array.isArray(raw.intermediateStops)) {
+        const currentLegIndex = legs.length - 1;
+        for (const st of raw.intermediateStops) {
+          const sLat = Number(st?.lat);
+          const sLon = Number(st?.lon);
+          const sName = String(st?.name || '').trim();
+          if (!sName || !Number.isFinite(sLat) || !Number.isFinite(sLon)) continue;
+          outEarlyStops.push({
+            legIndex: currentLegIndex,
+            name: sName,
+            lat: sLat,
+            lon: sLon,
+            arrivalIso: typeof st?.arrival === 'string' ? st.arrival : undefined,
+          });
+        }
+      }
     }
 
     if (legs.length === 0) return null;
@@ -1205,6 +1231,200 @@ async function buildLiveRailPlusBikeLastMile(
   };
 }
 
+/**
+ * Builds a genuine "Mehr Rad" intermodal alternative by exiting the live rail leg early
+ * at the intermediate station closest to the destination (12–65 km crow-flies) and
+ * riding the rest via BRouter (e.g. Freiburg → Achern by RE7, then bike to Tonbach
+ * instead of looping all the way north via Rastatt and Baiersbronn).
+ */
+async function buildEarlyExitScenicBikeRoute(
+  liveBase: ComputedRoute | null,
+  earlyStops: EarlyExitStopCandidate[],
+  to: RouteEndpoint,
+  bikeSurfaceProfile: BikeSurfaceProfile
+): Promise<ComputedRoute | null> {
+  if (!liveBase || earlyStops.length === 0) return null;
+
+  // Score stops: prefer exiting on an earlier train leg to avoid rail loops/extra transfers
+  // (e.g. Freiburg → Achern RE7 beats looping north via Rastatt → Forbach RE40)
+  const ranked = earlyStops
+    .map((st) => {
+      const distKm = haversineKm([st.lon, st.lat], to.coordinates);
+      const isMajor = /\b(hbf|hauptbahnhof|bahnhof|bf)\b/i.test(st.name);
+      const priorTransitLegs = liveBase.legs
+        .slice(0, st.legIndex)
+        .filter((l) => l.mode === 'rail' || l.mode === 'sbahn' || l.mode === 'bus').length;
+      return {
+        st,
+        distKm,
+        score: distKm + priorTransitLegs * 18 - (isMajor ? 2 : 0),
+      };
+    })
+    .filter((x) => x.distKm >= 12 && x.distKm <= 65)
+    .sort((a, b) => a.score - b.score);
+
+  const pick = ranked[0];
+  if (!pick) return null;
+
+  const { st } = pick;
+  const targetLeg = liveBase.legs[st.legIndex];
+  if (!targetLeg || (targetLeg.mode !== 'rail' && targetLeg.mode !== 'sbahn')) return null;
+
+  // Guard: must genuinely be an early exit (not right next to the destination or same station as live bike exit)
+  const legEndPt = targetLeg.geometry[targetLeg.geometry.length - 1];
+  const distFromLegEnd = legEndPt ? haversineKm(legEndPt, [st.lon, st.lat]) : 0;
+  const hasLaterTransit = liveBase.legs
+    .slice(st.legIndex + 1)
+    .some((l) => l.mode === 'rail' || l.mode === 'sbahn' || l.mode === 'bus');
+  if (!hasLaterTransit && distFromLegEnd < 8) return null;
+
+  // Slice the rail leg's geometry up to the chosen station
+  let bestGeomIdx = targetLeg.geometry.length - 1;
+  let bestGeomDist = Infinity;
+  for (let i = 1; i < targetLeg.geometry.length; i++) {
+    const d = haversineKm(targetLeg.geometry[i], [st.lon, st.lat]);
+    if (d < bestGeomDist) {
+      bestGeomDist = d;
+      bestGeomIdx = i;
+    }
+  }
+  const slicedGeom = targetLeg.geometry.slice(0, Math.max(2, bestGeomIdx + 1));
+  slicedGeom[slicedGeom.length - 1] = [st.lon, st.lat];
+
+  let railLegKm = 0;
+  for (let i = 1; i < slicedGeom.length; i++) {
+    railLegKm += haversineKm(slicedGeom[i - 1], slicedGeom[i]);
+  }
+  railLegKm = Number(Math.max(1, railLegKm).toFixed(1));
+
+  const berlinFmt = new Intl.DateTimeFormat('de-DE', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Europe/Berlin',
+  });
+  const arrivalHHMM =
+    st.arrivalIso && Number.isFinite(new Date(st.arrivalIso).getTime())
+      ? berlinFmt.format(new Date(st.arrivalIso))
+      : targetLeg.arriveTime;
+  const railDurMin = Math.max(
+    5,
+    (parseMinutes(arrivalHHMM) - parseMinutes(targetLeg.departTime) + 1440) % 1440
+  );
+
+  // Compute the real OSM bike leg via BRouter
+  const bikeSeg = await fetchBikeOrWalkSegment(
+    [st.lon, st.lat],
+    to.coordinates,
+    'bike',
+    bikeSurfaceProfile
+  );
+  if (!bikeSeg || bikeSeg.distanceKm > 85) return null;
+
+  const transferMin = 6;
+  const bikeStartMin = parseMinutes(arrivalHHMM) + transferMin;
+  const bikeDepart = formatMinutes(bikeStartMin);
+  const bikeArrive = formatMinutes(bikeStartMin + bikeSeg.durationMin);
+
+  const shortStop = st.name
+    .replace(/\b(Hauptbahnhof|Bahnhof|Bf\.?)\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const keptLegs: RouteLeg[] = liveBase.legs.slice(0, st.legIndex).map((l) => ({ ...l }));
+  keptLegs.push({
+    ...targetLeg,
+    toNodeId: `early-exit-${shortStop.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    toLabelOverride: st.name,
+    geometry: slicedGeom,
+    distanceKm: railLegKm,
+    durationMin: railDurMin,
+    arriveTime: arrivalHHMM,
+  });
+  keptLegs.push({
+    edgeId: `early-exit-bike-${shortStop.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    fromNodeId: `early-exit-${shortStop.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    toNodeId: to.id,
+    fromLabelOverride: st.name,
+    toLabelOverride: to.name,
+    mode: 'bike',
+    lineName: `Rad-Etappe ab ${shortStop} (${bikeSeg.distanceKm} km)`,
+    operator: bikeSeg.osmEnriched ? 'OpenStreetMap (BRouter)' : 'Direkte Schätzung',
+    durationMin: bikeSeg.durationMin,
+    distanceKm: bikeSeg.distanceKm,
+    elevationGainM: bikeSeg.elevationGainM,
+    departTime: bikeDepart,
+    arriveTime: bikeArrive,
+    bikeCarriage: {
+      allowed: true,
+      rating: 'excellent',
+      cost: 'Frei befahrbar',
+      notes: `Früher Ausstieg in ${st.name} vermeidet Bahnumweg – Weiterfahrt direkt per Rad bis ${to.name}.`,
+    },
+    accessibility: 'Offenes Rad- und Straßennetz.',
+    bookingProvider: 'none',
+    geometry: bikeSeg.coordinates,
+    osmEnriched: bikeSeg.osmEnriched,
+    transferBefore: {
+      hubId: `early-exit-${shortStop.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      hubName: st.name,
+      bufferMin: transferMin,
+      elevatorStatus: 'operational',
+      elevatorNotes: 'Umstieg vom Zug aufs Fahrrad.',
+      bikeRating: 4.2,
+    },
+  });
+
+  const totalDistanceKm = Number(keptLegs.reduce((s, l) => s + l.distanceKm, 0).toFixed(1));
+  const bikeDistanceKm = Number(
+    keptLegs.filter((l) => l.mode === 'bike').reduce((s, l) => s + l.distanceKm, 0).toFixed(1)
+  );
+  const railDistanceKm = Number(
+    keptLegs
+      .filter((l) => l.mode === 'rail' || l.mode === 'sbahn')
+      .reduce((s, l) => s + l.distanceKm, 0)
+      .toFixed(1)
+  );
+  const busDistanceKm = Number(
+    keptLegs.filter((l) => l.mode === 'bus').reduce((s, l) => s + l.distanceKm, 0).toFixed(1)
+  );
+  const walkDistanceKm = Number(
+    keptLegs.filter((l) => l.mode === 'walk').reduce((s, l) => s + l.distanceKm, 0).toFixed(1)
+  );
+  const totalElevationGainM = keptLegs.reduce((s, l) => s + l.elevationGainM, 0);
+  const startMin = parseMinutes(keptLegs[0].departTime);
+  const endMin = parseMinutes(keptLegs[keptLegs.length - 1].arriveTime);
+  const totalDurationMin = Math.max(10, (endMin - startMin + 1440) % 1440);
+  const co2CarKg = Number(((totalDistanceKm * 165) / 1000).toFixed(2));
+  const co2TripKg = Number(((railDistanceKm * 28 + busDistanceKm * 75) / 1000).toFixed(2));
+  const co2SavedKg = Number(Math.max(0, co2CarKg - co2TripKg).toFixed(2));
+
+  return {
+    id: `live-early-exit-bike-${shortStop.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${to.id}`,
+    label: `Mehr Rad · Bahn bis ${shortStop} + ${bikeSeg.distanceKm} km Rad`,
+    subtitle: `Früher Ausstieg in ${st.name} statt Bahnumweg – ${bikeSeg.distanceKm} km Rad bis ${to.shortName}`,
+    legs: keptLegs,
+    totalDurationMin,
+    totalDistanceKm,
+    totalElevationGainM,
+    transferCount: keptLegs.filter((l) => Boolean(l.transferBefore)).length,
+    bikeDistanceKm,
+    railDistanceKm,
+    busDistanceKm,
+    walkDistanceKm,
+    departTime: keptLegs[0].departTime,
+    arriveTime: keptLegs[keptLegs.length - 1].arriveTime,
+    co2TripKg,
+    co2CarKg,
+    co2SavedKg,
+    crossBorder: liveBase.crossBorder,
+    countries: liveBase.countries,
+    bikeFriendlyScore: 'hoch',
+    warnings: [],
+    isFreeRoute: true,
+  };
+}
+
 async function computeSinglePairRoutes(
   graph: KnowledgeGraph,
   from: RouteEndpoint,
@@ -1222,6 +1442,9 @@ async function computeSinglePairRoutes(
   const activeMode: 'bike' | 'walk' = profile === 'walk' ? 'walk' : 'bike';
   const directCrowKm = haversineKm(from.coordinates, to.coordinates);
   const startMin = parseMinutes(departureTime);
+  const earlyStopsIntermodal: EarlyExitStopCandidate[] = [];
+  const earlyStopsWalk: EarlyExitStopCandidate[] = [];
+  const wantEarlyExitBike = profile === 'bike' && preference === 'scenic_bike';
 
   // Live-First: Always query live European transit (Transitous) + direct OSM Bike/Walk first!
   // Curated knowledge-graph routes are only used as a fallback if live returns no transit route.
@@ -1238,7 +1461,8 @@ async function computeSinglePairRoutes(
           profile,
           'bike_and_walk',
           bikeSurfaceProfile,
-          regionalOnly
+          regionalOnly,
+          wantEarlyExitBike ? earlyStopsIntermodal : undefined
         )
       : Promise.resolve(null),
     fetchDirectTransitousRoute(
@@ -1249,7 +1473,8 @@ async function computeSinglePairRoutes(
       profile,
       'walk_only',
       bikeSurfaceProfile,
-      regionalOnly
+      regionalOnly,
+      wantEarlyExitBike ? earlyStopsWalk : undefined
     ),
   ]);
 
@@ -1263,6 +1488,19 @@ async function computeSinglePairRoutes(
     liveIntermodalRoute && liveIntermodalRoute.bikeDistanceKm > 0
       ? liveIntermodalRoute
       : await buildLiveRailPlusBikeLastMile(liveTransitBase, to, profile, bikeSurfaceProfile);
+
+  // Genuine "Mehr Rad" early-exit alternative (e.g. Freiburg -> Achern RE7 + bike to Tonbach)
+  const earlyExitBikeRoute = wantEarlyExitBike
+    ? await buildEarlyExitScenicBikeRoute(
+        liveIntermodalRoute || liveTransitWalkRoute,
+        liveIntermodalRoute ? earlyStopsIntermodal : earlyStopsWalk,
+        to,
+        bikeSurfaceProfile
+      )
+    : null;
+  if (earlyExitBikeRoute) {
+    results.push(earlyExitBikeRoute);
+  }
 
   // Fallback only: if live returned no transit route (e.g. offline/API outage), check curated backbone / hub bridge
   let curatedDirectFallback: ComputedRoute[] = [];

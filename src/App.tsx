@@ -700,12 +700,19 @@ export default function App() {
       return applyProfileToRoute(enrichedRoute, personalProfile);
     });
 
+    const effectiveBikePref =
+      preference === 'scenic_bike'
+        ? 'high'
+        : preference === 'fastest'
+          ? 'last_mile'
+          : personalProfile.bikeSharePreference || 'balanced';
+
     return rankRoutesByBikeShare(
       adjusted,
-      personalProfile.bikeSharePreference || 'balanced',
+      effectiveBikePref,
       (r) => getRouteRatingScoreOffset(routeRatings, r)
     );
-  }, [baseRoutes, osmOverrides, personalProfile, routeRatings]);
+  }, [baseRoutes, osmOverrides, personalProfile, preference, routeRatings]);
 
   const activeRoute = routes[selectedRouteIndex] || routes[0] || null;
 
