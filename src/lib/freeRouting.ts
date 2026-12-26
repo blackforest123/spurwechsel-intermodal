@@ -585,13 +585,18 @@ async function fetchDirectTransitousRoute(
   try {
     const [, m] = travelDate.split('-').map(Number);
     const offset = m > 3 && m < 10 ? '+02:00' : '+01:00';
-    const isoTime = new Date(`${travelDate}T${departureTime}:00${offset}`).toISOString();
+    const requestedMs = new Date(`${travelDate}T${departureTime}:00${offset}`).getTime();
+    const minAllowedMs = Date.now() - 60_000;
+    const effectiveMs = Number.isFinite(requestedMs)
+      ? Math.max(requestedMs, minAllowedMs)
+      : Date.now();
+    const isoTime = new Date(effectiveMs).toISOString();
 
     const url = new URL('https://api.transitous.org/api/v1/plan');
     url.searchParams.set('fromPlace', `${from.coordinates[1]},${from.coordinates[0]}`);
     url.searchParams.set('toPlace', `${to.coordinates[1]},${to.coordinates[0]}`);
     url.searchParams.set('time', isoTime);
-    url.searchParams.set('numItineraries', '2');
+    url.searchParams.set('numItineraries', '4');
     url.searchParams.set(
       'transitModes',
       'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,HIGHSPEED_RAIL,SUBWAY,METRO,TRAM,BUS,COACH'
@@ -600,7 +605,12 @@ async function fetchDirectTransitousRoute(
     const res = await fetch(url.toString(), { signal: AbortSignal.timeout(10000) });
     if (!res.ok) return null;
     const data = await res.json();
-    const itin = Array.isArray(data?.itineraries) ? data.itineraries[0] : null;
+    const itin = Array.isArray(data?.itineraries)
+      ? data.itineraries.find((it: { startTime?: string }) => {
+          const ts = it?.startTime ? new Date(it.startTime).getTime() : NaN;
+          return !Number.isFinite(ts) || ts >= minAllowedMs;
+        }) || null
+      : null;
     if (!itin || !Array.isArray(itin.legs) || itin.legs.length === 0) return null;
 
     const berlinFmt = new Intl.DateTimeFormat('de-DE', {

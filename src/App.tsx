@@ -141,12 +141,52 @@ function formatDuration(minutes: number): string {
   return `${h} Std. ${String(m).padStart(2, '0')} Min.`;
 }
 
+function formatLocalDateIso(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function todayIso(): string {
+  return formatLocalDateIso(new Date());
+}
+
+function nowLocalHHMM(): string {
   const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
+
+function addMinutesFromNow(minutes: number): { dateIso: string; timeHHMM: string } {
+  const target = new Date(Date.now() + minutes * 60_000);
+  return {
+    dateIso: formatLocalDateIso(target),
+    timeHHMM: `${String(target.getHours()).padStart(2, '0')}:${String(target.getMinutes()).padStart(2, '0')}`,
+  };
+}
+
+function tomorrowIso(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return formatLocalDateIso(d);
+}
+
+function clampFutureDateTime(dateIso: string, timeHHMM: string): { dateIso: string; timeHHMM: string } {
+  const today = todayIso();
+  const nowTime = nowLocalHHMM();
+  const safeDate = !dateIso || dateIso < today ? today : dateIso;
+  const safeTime = !timeHHMM
+    ? nowTime
+    : safeDate === today && timeHHMM < nowTime
+      ? nowTime
+      : timeHHMM;
+  return { dateIso: safeDate, timeHHMM: safeTime };
+}
+
+function formatShortDate(dateIso: string): string {
+  const parts = dateIso.split('-');
+  if (parts.length !== 3) return dateIso;
+  return `${parts[2]}.${parts[1]}.`;
 }
 
 function endpointToInspectableNode(ep: RouteEndpoint): KnowledgeNode {
@@ -186,8 +226,56 @@ export default function App() {
   const [profile, setProfile] = useState<TravelProfile>('bike');
   const [preference, setPreference] = useState<RoutePreference>('balanced');
   const [bikeRoutingProfile, setBikeRoutingProfile] = useState<BikeSurfaceProfile>('trekking');
-  const [departureTime, setDepartureTime] = useState('09:15');
+  const [isNowMode, setIsNowMode] = useState(true);
+  const [departureTime, setDepartureTime] = useState(nowLocalHHMM);
   const [travelDate, setTravelDate] = useState(todayIso);
+
+  // Keep live departure time aligned with current clock when in "Jetzt" mode
+  useEffect(() => {
+    if (!isNowMode) return;
+    const syncNow = () => {
+      const nextDate = todayIso();
+      const nextTime = nowLocalHHMM();
+      setTravelDate((prev) => (prev === nextDate ? prev : nextDate));
+      setDepartureTime((prev) => (prev === nextTime ? prev : nextTime));
+    };
+    syncNow();
+    const interval = window.setInterval(syncNow, 60_000);
+    const onFocus = () => syncNow();
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [isNowMode]);
+
+  const handleSelectNow = useCallback(() => {
+    setIsNowMode(true);
+    setTravelDate(todayIso());
+    setDepartureTime(nowLocalHHMM());
+  }, []);
+
+  const handleChangeTravelDate = useCallback(
+    (nextDate: string) => {
+      const clamped = clampFutureDateTime(nextDate, departureTime);
+      setIsNowMode(false);
+      setTravelDate(clamped.dateIso);
+      setDepartureTime(clamped.timeHHMM);
+    },
+    [departureTime]
+  );
+
+  const handleChangeDepartureTime = useCallback(
+    (nextTime: string) => {
+      const clamped = clampFutureDateTime(travelDate, nextTime);
+      setIsNowMode(false);
+      setTravelDate(clamped.dateIso);
+      setDepartureTime(clamped.timeHHMM);
+    },
+    [travelDate]
+  );
 
   const [baseRoutes, setBaseRoutes] = useState<ComputedRoute[]>([]);
   const [routingLoading, setRoutingLoading] = useState(false);
@@ -520,7 +608,10 @@ export default function App() {
     }
     setToEndpoint(targetEndpoint);
     if (item.dateIso) {
-      setTravelDate(item.dateIso);
+      const clamped = clampFutureDateTime(item.dateIso, '08:30');
+      setIsNowMode(false);
+      setTravelDate(clamped.dateIso);
+      setDepartureTime(clamped.timeHHMM);
     }
     setProfile('bike');
     setShowKnowledgeOverlay(false);
@@ -638,8 +729,12 @@ export default function App() {
 
     if (nextFrom) setFromEndpoint(nextFrom);
     if (nextTo) setToEndpoint(nextTo);
-    if (dateIso) setTravelDate(dateIso);
-    if (seq.departure_time) setDepartureTime(seq.departure_time);
+    if (dateIso || seq.departure_time) {
+      const clamped = clampFutureDateTime(dateIso || travelDate, seq.departure_time || nowLocalHHMM());
+      setIsNowMode(false);
+      setTravelDate(clamped.dateIso);
+      setDepartureTime(clamped.timeHHMM);
+    }
     setProfile('bike');
     setActiveWeekendTourId(null);
     setSelectedSequenceId(null);
@@ -656,7 +751,10 @@ export default function App() {
     }
     setToEndpoint(targetEndpoint);
     if (eventNode.event_date) {
-      setTravelDate(eventNode.event_date);
+      const clamped = clampFutureDateTime(eventNode.event_date, '08:15');
+      setIsNowMode(false);
+      setTravelDate(clamped.dateIso);
+      setDepartureTime(clamped.timeHHMM);
     }
     setProfile('bike');
     setShowKnowledgeOverlay(false);
@@ -1216,12 +1314,16 @@ export default function App() {
               >
                 <SlidersHorizontal size={13} />
                 <span className="planner-pill-summary">
-                  {departureTime} ·{' '}
-                  {profile === 'bike'
-                    ? `Rad (${BIKE_ROUTING_PROFILES[bikeRoutingProfile].shortLabel})`
-                    : profile === 'walk'
-                      ? 'Zu Fuß'
-                      : 'Stufenarm'}
+                  {isNowMode
+                    ? `Jetzt · ${departureTime}`
+                    : travelDate === todayIso()
+                      ? `Heute · ${departureTime}`
+                      : `${formatShortDate(travelDate)} ${departureTime}`}
+                  {profile === 'walk'
+                    ? ' · Fuß'
+                    : profile === 'accessible'
+                      ? ' · Stufenarm'
+                      : ''}
                 </span>
                 {showPlannerOptions ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
               </button>
@@ -1240,6 +1342,68 @@ export default function App() {
 
             {showPlannerOptions && (
               <div className="planner-options-drawer">
+                <div>
+                  <div className="field-label" style={{ marginBottom: 5 }}>
+                    Abfahrt (jetzt oder Zukunft)
+                  </div>
+                  <div className="presets-bar" style={{ marginBottom: 8 }}>
+                    <button
+                      type="button"
+                      className={`preset-chip${isNowMode ? ' preset-chip--active' : ''}`}
+                      onClick={handleSelectNow}
+                    >
+                      Jetzt
+                    </button>
+                    <button
+                      type="button"
+                      className="preset-chip"
+                      onClick={() => {
+                        const next = addMinutesFromNow(30);
+                        setIsNowMode(false);
+                        setTravelDate(next.dateIso);
+                        setDepartureTime(next.timeHHMM);
+                      }}
+                    >
+                      +30 Min.
+                    </button>
+                    <button
+                      type="button"
+                      className={`preset-chip${!isNowMode && travelDate === tomorrowIso() && departureTime === '08:00' ? ' preset-chip--active' : ''}`}
+                      onClick={() => {
+                        setIsNowMode(false);
+                        setTravelDate(tomorrowIso());
+                        setDepartureTime('08:00');
+                      }}
+                    >
+                      Morgen 08:00
+                    </button>
+                  </div>
+
+                  <div className="control-grid">
+                    <label className="compact-input" htmlFor="input-travel-date">
+                      <span className="field-label">Datum</span>
+                      <input
+                        id="input-travel-date"
+                        type="date"
+                        min={todayIso()}
+                        value={travelDate}
+                        onChange={(e) => handleChangeTravelDate(e.target.value)}
+                      />
+                    </label>
+
+                    <label className="compact-input" htmlFor="input-departure-time">
+                      <span className="field-label">Uhrzeit</span>
+                      <input
+                        id="input-departure-time"
+                        type="time"
+                        min={travelDate === todayIso() ? nowLocalHHMM() : undefined}
+                        value={departureTime}
+                        onChange={(e) => handleChangeDepartureTime(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                </div>
+
                 <div className="segmented-control" role="group" aria-label="Mobilitätsprofil">
                   <button
                     id="profile-bike"
@@ -1268,16 +1432,6 @@ export default function App() {
                 </div>
 
                 <div className="control-grid">
-                  <label className="compact-input" htmlFor="input-departure-time">
-                    <span className="field-label">Abfahrt</span>
-                    <input
-                      id="input-departure-time"
-                      type="time"
-                      value={departureTime}
-                      onChange={(e) => setDepartureTime(e.target.value)}
-                    />
-                  </label>
-
                   <label className="compact-input" htmlFor="select-preference">
                     <span className="field-label">Priorität</span>
                     <select
@@ -1285,37 +1439,34 @@ export default function App() {
                       value={preference}
                       onChange={(e) => setPreference(e.target.value as RoutePreference)}
                     >
-                      <option value="balanced">Empfohlen (Komfort)</option>
-                      <option value="fastest">Schnellste Verbindung</option>
-                      <option value="scenic_bike">Mehr Radanteil</option>
+                      <option value="balanced">Empfohlen</option>
+                      <option value="fastest">Schnellste</option>
+                      <option value="scenic_bike">Mehr Rad</option>
                     </select>
                   </label>
-                </div>
 
-                {profile === 'bike' && (
-                  <div>
-                    <div className="field-label" style={{ marginBottom: 5 }}>
-                      Wegtyp (Fahrrad)
-                    </div>
-                    <div className="presets-bar" role="group" aria-label="Rad-Routing-Profil">
-                      {(['trekking', 'gravel', 'fastbike', 'safety'] as BikeSurfaceProfile[]).map(
-                        (bp) => (
-                          <button
-                            key={bp}
-                            type="button"
-                            className={`preset-chip${bikeRoutingProfile === bp ? ' preset-chip--active' : ''}`}
-                            onClick={() => {
-                              setBikeRoutingProfile(bp);
-                              setOsmOverrides({});
-                            }}
-                          >
-                            {BIKE_ROUTING_PROFILES[bp].shortLabel}
-                          </button>
-                        )
-                      )}
-                    </div>
-                  </div>
-                )}
+                  {profile === 'bike' && (
+                    <label className="compact-input" htmlFor="select-bike-surface">
+                      <span className="field-label">Wegtyp</span>
+                      <select
+                        id="select-bike-surface"
+                        value={bikeRoutingProfile}
+                        onChange={(e) => {
+                          setBikeRoutingProfile(e.target.value as BikeSurfaceProfile);
+                          setOsmOverrides({});
+                        }}
+                      >
+                        {(['trekking', 'gravel', 'fastbike', 'safety'] as BikeSurfaceProfile[]).map(
+                          (bp) => (
+                            <option key={bp} value={bp}>
+                              {BIKE_ROUTING_PROFILES[bp].shortLabel}
+                            </option>
+                          )
+                        )}
+                      </select>
+                    </label>
+                  )}
+                </div>
               </div>
             )}
           </section>
@@ -1417,8 +1568,6 @@ export default function App() {
           {/* Active Route Detail & Itinerary */}
           {activeRoute && !routingLoading && (
             <section className="itinerary-card" aria-label="Reiseverlauf und Export">
-              <IntermodalTimelineBar route={activeRoute} />
-
               <div className="co2-strip">
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                   <Leaf size={16} />
@@ -1710,7 +1859,7 @@ export default function App() {
                   toNode={liveTransitPair.toNode}
                   travelDate={travelDate}
                   departureTime={departureTime}
-                  onApplyDepartureTime={(hhmm) => setDepartureTime(hhmm)}
+                  onApplyDepartureTime={(hhmm) => handleChangeDepartureTime(hhmm)}
                 />
               )}
 
@@ -1755,7 +1904,7 @@ export default function App() {
                   aria-expanded={showMoreRouteOptions}
                   onClick={() => setShowMoreRouteOptions((v) => !v)}
                 >
-                  <span>Weitere Optionen (Export, Datum, Hinweis)</span>
+                  <span>Weitere Optionen (Export &amp; Hinweis)</span>
                   {showMoreRouteOptions ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                 </button>
 
@@ -1825,32 +1974,6 @@ export default function App() {
                           : `Radstrecke neu berechnen (${BIKE_ROUTING_PROFILES[bikeRoutingProfile].shortLabel})`}
                       </button>
                     )}
-
-                    <label
-                      htmlFor="input-travel-date"
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        fontSize: '0.73rem',
-                        color: 'var(--ink-muted)',
-                      }}
-                    >
-                      <span>Reisedatum:</span>
-                      <input
-                        id="input-travel-date"
-                        type="date"
-                        value={travelDate}
-                        onChange={(e) => setTravelDate(e.target.value)}
-                        style={{
-                          border: '1px solid var(--border-subtle)',
-                          borderRadius: 6,
-                          padding: '2px 6px',
-                          background: 'var(--surface-card)',
-                          fontSize: '0.73rem',
-                        }}
-                      />
-                    </label>
 
                     {activeRoute.bikeDistanceKm > 0 && (
                       <div style={{ fontSize: '0.68rem', color: 'var(--ink-muted)', lineHeight: 1.38 }}>

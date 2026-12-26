@@ -35,17 +35,32 @@ function parseSbbDurationToMin(durationStr: string | undefined): number {
   return days * 1440 + hours * 60 + mins;
 }
 
-function toBerlinIsoTimestamp(dateIso: string, hhmm: string): string {
-  // Build an ISO timestamp in Central European time (CET/CEST approximated cleanly via local Date)
+function clampFutureTimestampMs(dateIso: string, hhmm: string): number {
   const [y, m, d] = dateIso.split('-').map(Number);
   const [h, min] = hhmm.split(':').map(Number);
-  if (!y || !m || !d) return new Date().toISOString();
-  // Determine CET (+01:00) vs CEST (+02:00) roughly for Europe/Berlin
+  const minAllowed = Date.now() - 60_000;
+  if (!y || !m || !d) return Date.now();
   const isSummer = m > 3 && m < 10;
   const offset = isSummer ? '+02:00' : '+01:00';
   const hh = String(Number.isFinite(h) ? h : 9).padStart(2, '0');
-  const mm = String(Number.isFinite(min) ? min : 15).padStart(2, '0');
-  return new Date(`${dateIso}T${hh}:${mm}:00${offset}`).toISOString();
+  const mm = String(Number.isFinite(min) ? min : 0).padStart(2, '0');
+  const parsed = new Date(`${dateIso}T${hh}:${mm}:00${offset}`).getTime();
+  return Number.isFinite(parsed) ? Math.max(parsed, minAllowed) : Date.now();
+}
+
+function toBerlinIsoTimestamp(dateIso: string, hhmm: string): string {
+  return new Date(clampFutureTimestampMs(dateIso, hhmm)).toISOString();
+}
+
+function formatBerlinDateAndTime(ms: number): { date: string; time: string } {
+  const d = new Date(ms);
+  const dateParts = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: 'Europe/Berlin',
+  }).format(d);
+  return { date: dateParts, time: BERLIN_TIME_FMT.format(d) };
 }
 
 async function querySbbOpenData(
@@ -56,13 +71,16 @@ async function querySbbOpenData(
 ): Promise<LiveTransitResult> {
   const fromQuery = fromNode.sbb_id || fromNode.db_name || fromNode.name;
   const toQuery = toNode.sbb_id || toNode.db_name || toNode.name;
+  const effectiveMs = clampFutureTimestampMs(travelDateIso, departureTime);
+  const { date: effDate, time: effTime } = formatBerlinDateAndTime(effectiveMs);
+  const minAllowedMs = Date.now() - 60_000;
 
   const url = new URL('https://transport.opendata.ch/v1/connections');
   url.searchParams.set('from', fromQuery);
   url.searchParams.set('to', toQuery);
-  url.searchParams.set('date', travelDateIso);
-  url.searchParams.set('time', departureTime);
-  url.searchParams.set('limit', '4');
+  url.searchParams.set('date', effDate);
+  url.searchParams.set('time', effTime);
+  url.searchParams.set('limit', '6');
 
   const res = await fetch(url.toString(), { signal: AbortSignal.timeout(7000) });
   if (!res.ok) {
@@ -73,7 +91,12 @@ async function querySbbOpenData(
   const rawConnections = Array.isArray(data?.connections) ? data.connections : [];
 
   const connections: LiveDepartureConnection[] = rawConnections
-    .filter((conn: Record<string, unknown>) => conn && conn.from && conn.to)
+    .filter((conn: Record<string, any>) => {
+      if (!conn || !conn.from || !conn.to) return false;
+      const depMs = conn.from?.departure ? new Date(conn.from.departure).getTime() : NaN;
+      return !Number.isFinite(depMs) || depMs >= minAllowedMs;
+    })
+    .slice(0, 4)
     .map((conn: Record<string, any>, idx: number) => ({
       id: `sbb-${idx}-${conn.from?.departureTimestamp || idx}`,
       provider: 'sbb-opendata' as const,
@@ -105,11 +128,12 @@ async function queryDbTransitous(
   travelDateIso: string,
   departureTime: string
 ): Promise<LiveTransitResult> {
+  const minAllowedMs = Date.now() - 60_000;
   const url = new URL('https://api.transitous.org/api/v1/plan');
   url.searchParams.set('fromPlace', `${fromNode.coordinates[1]},${fromNode.coordinates[0]}`);
   url.searchParams.set('toPlace', `${toNode.coordinates[1]},${toNode.coordinates[0]}`);
   url.searchParams.set('time', toBerlinIsoTimestamp(travelDateIso, departureTime));
-  url.searchParams.set('numItineraries', '5');
+  url.searchParams.set('numItineraries', '6');
   url.searchParams.set(
     'transitModes',
     'RAIL,REGIONAL_RAIL,REGIONAL_FAST_RAIL,LONG_DISTANCE,HIGHSPEED_RAIL,SUBWAY,METRO,TRAM,BUS,COACH'
@@ -143,6 +167,8 @@ async function queryDbTransitous(
     const lastLeg = transitLegs[transitLegs.length - 1];
     const depIso = firstLeg.startTime || itin.startTime;
     const arrIso = lastLeg.endTime || itin.endTime;
+    const depMs = depIso ? new Date(depIso).getTime() : NaN;
+    if (Number.isFinite(depMs) && depMs < minAllowedMs) continue;
     const durationMin = Math.max(
       1,
       Math.round((new Date(arrIso).getTime() - new Date(depIso).getTime()) / 60000)

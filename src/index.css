@@ -2552,78 +2552,17 @@ html.modal-open .map-stage {
   color: var(--ink-muted);
 }
 
-.intermodal-timeline {
+.im-bar-track {
   display: flex;
   align-items: center;
   width: 100%;
-  min-width: 0;
-  gap: 0;
-}
-
-.im-seg-wrap {
-  display: flex;
-  align-items: center;
-  flex: 1 1 0;
-  min-width: 56px;
-}
-
-.im-transfer {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 0 3px;
-  color: var(--ink-muted);
-  line-height: 1;
-}
-
-.im-transfer-min {
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
-  font-variant-numeric: tabular-nums;
-  margin-top: 1px;
-}
-
-.im-seg {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  flex: 1 1 0;
-  overflow: hidden;
-}
-
-.im-seg-label {
-  display: inline-flex;
-  align-items: center;
   gap: 3px;
-  font-size: 0.67rem;
-  font-weight: 700;
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.im-seg-label--rail {
-  color: var(--rail-700);
-}
-
-.im-seg-label--bike {
-  color: var(--trail-700);
-}
-
-.im-seg-label--walk {
-  color: var(--pine-700);
-}
-
-.im-seg-label--bus {
-  color: var(--bus-700);
 }
 
 .im-bar {
-  height: 6px;
-  width: 100%;
+  height: 7px;
+  min-width: 10px;
   border-radius: 999px;
 }
 
@@ -2643,12 +2582,73 @@ html.modal-open .map-stage {
   background: var(--color-hub-amber);
 }
 
-.im-seg-dur {
+.im-legs-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 5px;
+  width: 100%;
+}
+
+.im-chip-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.im-chip-sep {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: var(--ink-muted);
+  line-height: 1;
+}
+
+.im-transfer-min {
+  font-family: var(--font-mono);
+  font-size: 0.61rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.im-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.im-chip--rail {
+  background: var(--rail-100);
+  color: var(--rail-700);
+}
+
+.im-chip--bike {
+  background: var(--trail-100);
+  color: var(--trail-700);
+}
+
+.im-chip--walk {
+  background: var(--pine-100);
+  color: var(--pine-700);
+}
+
+.im-chip--bus {
+  background: var(--bus-100);
+  color: var(--bus-700);
+}
+
+.im-chip-dur {
   font-family: var(--font-mono);
   font-size: 0.64rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--ink-muted);
-  white-space: nowrap;
+  opacity: 0.85;
 }
 
 /* MODUM Brand Sheet: Hub Transfer Checklist & 1-Click Micro-Feedback */
