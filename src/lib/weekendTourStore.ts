@@ -5,6 +5,7 @@ import type {
   TourSequence,
   WeekendTour,
 } from '../types/graph';
+import { fetchResilientOsmRoute, mapBikeProfileToBrouter } from './osmBikeRouting';
 
 const STORAGE_KEY_OVERRIDES = 'spurwechsel_weekend_overrides_v1';
 const STORAGE_KEY_CUSTOM = 'spurwechsel_weekend_custom_v1';
@@ -484,7 +485,6 @@ export async function computeOsmRouteForSequence(
   elevation_gain_m: number;
   bike_duration_h: number;
 }> {
-  const { fetchResilientOsmRoute, mapBikeProfileToBrouter } = await import('./osmBikeRouting');
   const brouterProfile = mapBikeProfileToBrouter(profile);
 
   const result = await fetchResilientOsmRoute(fromCoords, toCoords, 'bike', brouterProfile);

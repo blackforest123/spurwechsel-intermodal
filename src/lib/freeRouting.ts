@@ -12,6 +12,11 @@ import type {
   ViaStop,
 } from '../types/graph';
 import { findIntermodalRoutes, formatMinutes } from './router';
+import {
+  fetchResilientOsmRoute,
+  mapBikeProfileToBrouter,
+  type AlpineWalkTailSplit,
+} from './osmBikeRouting';
 
 /**
  * Operating area: Deutschland, Schweiz, Frankreich, Österreich und Norditalien (inkl. Liechtenstein).
@@ -419,7 +424,7 @@ interface OsmBikeSegment {
   elevationGainM: number;
   durationMin: number;
   osmEnriched: boolean;
-  walkTail?: import('./osmBikeRouting').AlpineWalkTailSplit;
+  walkTail?: AlpineWalkTailSplit;
 }
 
 async function fetchBikeOrWalkSegment(
@@ -450,7 +455,6 @@ async function fetchBikeOrWalkSegment(
   }
 
   try {
-    const { fetchResilientOsmRoute, mapBikeProfileToBrouter } = await import('./osmBikeRouting');
     const brouterProfile = mode === 'bike' ? mapBikeProfileToBrouter(bikeSurfaceProfile) : 'shortest';
     const resolved = await fetchResilientOsmRoute(from, to, mode, brouterProfile);
     if (!resolved) return fallback;
@@ -599,7 +603,7 @@ function findBestHubPair(
   return bestPair;
 }
 
-interface EarlyExitStopCandidate {
+export interface EarlyExitStopCandidate {
   legIndex: number;
   name: string;
   lat: number;
@@ -1255,7 +1259,7 @@ async function buildLiveRailPlusBikeLastMile(
  * riding the rest via BRouter (e.g. Freiburg → Achern by RE7, then bike to Tonbach
  * instead of looping all the way north via Rastatt and Baiersbronn).
  */
-async function buildEarlyExitScenicBikeRoute(
+export async function buildEarlyExitScenicBikeRoute(
   liveBase: ComputedRoute | null,
   earlyStops: EarlyExitStopCandidate[],
   to: RouteEndpoint,
