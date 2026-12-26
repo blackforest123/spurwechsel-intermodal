@@ -107,6 +107,7 @@ import DiscoverSearchPanel from './components/DiscoverSearchPanel';
 import ModalPortal from './components/ModalPortal';
 import PersonalProfileModal from './components/PersonalProfileModal';
 import LegalModal, { type LegalTab } from './components/LegalModal';
+import IntermodalTimelineBar from './components/IntermodalTimelineBar';
 
 interface PresetTrip {
   id: string;
@@ -986,8 +987,10 @@ export default function App() {
               />
             </div>
             <div style={{ minWidth: 0 }}>
-              <h1>Spurwechsel</h1>
-              <p className="brand-subtitle">{graph.pilot_region.name}</p>
+              <h1>MODUM</h1>
+              <p className="brand-subtitle" title={graph.pilot_region.name}>
+                Intermodale Mobilität · DE · CH · FR · AT · IT
+              </p>
             </div>
           </div>
 
@@ -1289,7 +1292,7 @@ export default function App() {
 
             <div>
               <div className="field-label" style={{ marginBottom: 6 }}>
-                Schnellstart · Freiburg · Elsass · Schweiz
+                Schnellstart · Alpen &amp; Oberrhein
               </div>
               <div className="presets-bar">
                 {presetTrips.map((preset) => {
@@ -1382,20 +1385,7 @@ export default function App() {
                         )}
                       </div>
 
-                      <div className="mode-chain">
-                        {route.legs.map((leg, legIdx) => {
-                          const meta = MODE_META[leg.mode];
-                          return (
-                            <span
-                              key={`${leg.edgeId}-${legIdx}`}
-                              className={`badge ${meta.className}`}
-                            >
-                              <ModeIcon mode={leg.mode} size={11} />
-                              {meta.label} {leg.distanceKm} km
-                            </span>
-                          );
-                        })}
-                      </div>
+                      <IntermodalTimelineBar route={route} compact />
 
                       <div className="route-meta-row">
                         <span>{route.totalDistanceKm} km gesamt</span>
@@ -1424,6 +1414,8 @@ export default function App() {
           {/* Active Route Detail & Itinerary */}
           {activeRoute && !routingLoading && (
             <section className="itinerary-card" aria-label="Reiseverlauf und Export">
+              <IntermodalTimelineBar route={activeRoute} />
+
               <div className="co2-strip">
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                   <Leaf size={16} />

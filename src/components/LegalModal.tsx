@@ -95,7 +95,7 @@ export default function LegalModal({
             <section className="legal-section">
               <h3>1. Prototyp-Status &amp; keine Gewähr</h3>
               <p>
-                <strong>Spurwechsel</strong> ist ein experimenteller, nicht-kommerzieller Prototyp
+                <strong>MODUM (Intermodale Mobilität)</strong> ist ein experimenteller, nicht-kommerzieller Prototyp
                 für intermodale Reiseplanung (Bahn, Fernbus, Fahrrad, Fußweg) in Deutschland, der
                 Schweiz, Frankreich, Österreich und Norditalien. Sämtliche Inhalte werden ohne
                 Gewähr auf Richtigkeit, Vollständigkeit oder Aktualität bereitgestellt.
@@ -307,7 +307,7 @@ export default function LegalModal({
 
               <h3>6. Ausblick auf spätere Cloud-Version</h3>
               <p>
-                Sollte Spurwechsel künftig optional über Google Cloud Run / Firebase (z. B. mit
+                Sollte MODUM künftig optional über Google Cloud Run / Firebase (z. B. mit
                 Google Sign-In und Cloud Firestore für geteilte Community-Hinweise) betrieben
                 werden, wird diese Erklärung vorab um Auftragsverarbeiter, Speicherorte (EU) und
                 Löschprozesse für Kontodaten ergänzt.
@@ -406,7 +406,7 @@ export default function LegalModal({
 
               <h3>Projektstatus &amp; technische Version</h3>
               <p>
-                Spurwechsel ist ein nicht-kommerzieller, offener Konzept-Prototyp ohne
+                MODUM ist ein nicht-kommerzieller, offener Konzept-Prototyp ohne
                 Vertragsabschluss- oder Verkaufsfunktion.
                 <br />
                 Wissensgraph-Schema: <code>v{schemaVersion}</code> · Hosting: GitHub Pages

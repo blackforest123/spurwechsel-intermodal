@@ -152,7 +152,7 @@ export function buildBikeLegsGpxString(
 
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<gpx version="1.1" creator="Spurwechsel (OsmAnd Bike Export)" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+    `<gpx version="1.1" creator="MODUM (OsmAnd Bike Export)" xmlns="http://www.topografix.com/GPX/1/1">\n` +
     `  <metadata>\n` +
     `    <name>${escapeXml(title)}</name>\n` +
     `    <desc>${escapeXml('Reiner Fahrrad-Track ohne Bahnabschnitte – optimiert für OsmAnd Plus / Komoot / Garmin.')}</desc>\n` +
@@ -249,7 +249,7 @@ export function buildGpxString(route: ComputedRoute, nodeMap: Map<string, Knowle
 
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<gpx version="1.1" creator="Spurwechsel Intermodal Prototype" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+    `<gpx version="1.1" creator="MODUM Intermodal Prototype" xmlns="http://www.topografix.com/GPX/1/1">\n` +
     `  <metadata>\n` +
     `    <name>${escapeXml(routeTitle)}</name>\n` +
     `    <desc>${escapeXml(`Intermodale Route: ${route.totalDistanceKm} km, ${route.totalDurationMin} Min., CO2-Ersparnis ca. ${route.co2SavedKg} kg`)}</desc>\n` +
@@ -346,7 +346,7 @@ export function downloadWeekendTourGpx(tour: import('../types/graph').WeekendTou
 
   const xml =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<gpx version="1.1" creator="Spurwechsel Weekend Tour" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+    `<gpx version="1.1" creator="MODUM Weekend Tour" xmlns="http://www.topografix.com/GPX/1/1">\n` +
     `  <metadata>\n` +
     `    <name>${escapeXml(`Wochenendtour: ${tour.title}`)}</name>\n` +
     `    <desc>${escapeXml(`${tour.summary} | ${tour.rail_tip}`)}</desc>\n` +
@@ -417,7 +417,7 @@ export function downloadSequenceGpx(
 
   const xml =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<gpx version="1.1" creator="Spurwechsel Sequence Export" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+    `<gpx version="1.1" creator="MODUM Sequence Export" xmlns="http://www.topografix.com/GPX/1/1">\n` +
     `  <metadata>\n` +
     `    <name>${escapeXml(`${seq.day_label} · ${seq.title}`)}</name>\n` +
     `    <desc>${escapeXml(`${seq.summary}${seq.bailout_station ? ` | Ausstieg: ${seq.bailout_station}` : ''}`)}</desc>\n` +
@@ -517,7 +517,7 @@ export function downloadWeekendTourIcs(
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Spurwechsel//Weekend Sequence Planner//DE',
+    'PRODID:-//MODUM//Weekend Sequence Planner//DE',
     'CALSCALE:GREGORIAN',
     ...events,
     'END:VCALENDAR',
@@ -552,7 +552,7 @@ export function buildIcsString(
     firstLeg?.fromLabelOverride || nodeMap.get(firstLeg?.fromNodeId || '')?.short_name || 'Start';
   const endName =
     lastLeg?.toLabelOverride || nodeMap.get(lastLeg?.toNodeId || '')?.short_name || 'Ziel';
-  const summary = `Spurwechsel: ${startName} → ${endName} (${route.label})`;
+  const summary = `MODUM: ${startName} → ${endName} (${route.label})`;
 
   const lines: string[] = [
     `Intermodale Reise (${route.totalDurationMin} Min., ${route.totalDistanceKm} km, ~${route.co2SavedKg} kg CO2 gespart)`,
@@ -581,7 +581,7 @@ export function buildIcsString(
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Spurwechsel//Intermodal Prototype//DE',
+    'PRODID:-//MODUM//Intermodal Prototype//DE',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
     `UID:${uid}`,

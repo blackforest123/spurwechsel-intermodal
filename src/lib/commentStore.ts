@@ -94,7 +94,7 @@ export function exportCommentsAsJson(comments: NodeComment[]): void {
   const payload = {
     schema_version: '1.0.0',
     exported_at: new Date().toISOString(),
-    note: 'Lokale Kommentare aus dem Spurwechsel-Prototyp – kompatibel mit dem Sprint-2-Firestore-Schema.',
+    note: 'Lokale Kommentare aus dem MODUM-Prototyp – kompatibel mit dem Sprint-2-Firestore-Schema.',
     comments,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], {

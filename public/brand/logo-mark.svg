@@ -1,38 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="MODUM Spurwechsel logo mark">
-  <title>MODUM Spurwechsel Logo Mark</title>
-  <!-- Left structural anchor pillar (alpineForest) -->
-  <path
-    d="M12 49V17"
-    fill="none"
-    stroke="#0F4C3E"
-    stroke-width="7.5"
-    stroke-linecap="round"
-  />
-  <!-- Left-to-center rail switch diagonal (transitCyan) -->
-  <path
-    d="M12 17L32 37"
-    fill="none"
-    stroke="#0284C7"
-    stroke-width="7.5"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-  <!-- Right active bike & trail path (ecoEmerald) -->
-  <path
-    d="M32 37L52 17V49"
-    fill="none"
-    stroke="#10B981"
-    stroke-width="7.5"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-  <!-- Central intermodal transfer node (hubAmber with cleanSlate ring) -->
-  <circle
-    cx="32"
-    cy="37"
-    r="6.8"
-    fill="#F59E0B"
-    stroke="#F8FAFC"
-    stroke-width="2.6"
-  />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="MODUM Intermodale Mobilität Logo">
+  <title>MODUM Logo Mark</title>
+  <defs>
+    <mask id="modum-weave-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <rect width="64" height="64" fill="#FFFFFF" />
+      <!-- Transparent gap where Transit Cyan weaves over Alpine Forest -->
+      <path d="M 25.46 16.31 L 38.54 47.69" fill="none" stroke="#000000" stroke-width="11.6" stroke-linecap="round" />
+    </mask>
+  </defs>
+  <!-- Bottom-left loop rising diagonally (alpineForest) -->
+  <path d="M 12 30 V 45 A 7 7 0 0 0 25.46 47.69 L 34.25 26.60" fill="none" stroke="#0F4C3E" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round" mask="url(#modum-weave-gap)" />
+  <!-- Top-right peak, right pillar & bottom-right foot (ecoEmerald) -->
+  <path d="M 34.25 26.60 L 38.54 16.31 A 7 7 0 0 1 52 19 V 45 A 7 7 0 0 1 38.54 47.69" fill="none" stroke="#10B981" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Top-left peak & central crossing diagonal (transitCyan) -->
+  <path d="M 12 30 V 19 A 7 7 0 0 1 25.46 16.31 L 38.54 47.69" fill="none" stroke="#0284C7" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round" />
 </svg>

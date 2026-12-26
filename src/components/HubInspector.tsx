@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import {
   Accessibility,
+  AlertCircle,
   ArrowRight,
   Bike,
   Calendar,
+  CheckCircle2,
+  Clock,
   MapPin,
   MessageSquarePlus,
   Star,
@@ -82,6 +85,7 @@ export default function HubInspector({
   const [rating, setRating] = useState<number>(0);
   const [text, setText] = useState('');
   const [authorLabel, setAuthorLabel] = useState('');
+  const [microFeedback, setMicroFeedback] = useState<Record<string, 'dismissed' | 'answered'>>({});
 
   const elevatorMeta = ELEVATOR_LABELS[node.elevator_status];
   const isRoutable =
@@ -98,11 +102,69 @@ export default function HubInspector({
   );
   const ratingPct = Math.round((effectiveRating / 5) * 100);
   const categoryMeta = COMMENT_CATEGORY_META[category];
+  const feedbackStatus = microFeedback[node.id];
+
+  const bikeChecklistLabel =
+    effectiveRating >= 4.2
+      ? 'Sehr gut'
+      : effectiveRating >= 3.6
+        ? 'Gut'
+        : effectiveRating >= 3.0
+          ? 'Prüfen'
+          : 'Eingeschränkt';
+  const bikeChecklistTone =
+    effectiveRating >= 3.6 ? 'ok' : effectiveRating >= 3.0 ? 'warn' : 'danger';
+
+  const elevatorChecklistLabel =
+    node.elevator_status === 'operational'
+      ? 'In Betrieb'
+      : node.elevator_status === 'caution'
+        ? 'Puffer / prüfen'
+        : elevatorMeta.label;
+  const elevatorChecklistTone = node.elevator_status === 'caution' ? 'warn' : 'ok';
+
+  const microQuestion =
+    node.type === 'hub' || node.type === 'event'
+      ? 'Wie war die Fahrradmitnahme?'
+      : 'War der Zugang gut erreichbar?';
 
   const toggleTag = (tag: string) => {
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
     );
+  };
+
+  const handleQuickFeedback = (isPositive: boolean) => {
+    const targetType: NodeComment['targetType'] =
+      node.type === 'hub'
+        ? 'hub'
+        : node.type === 'region'
+          ? 'region'
+          : node.type === 'poi'
+            ? 'poi'
+            : 'custom_destination';
+    const tag =
+      node.type === 'hub' || node.type === 'event'
+        ? isPositive
+          ? 'Fahrradmitnahme gut'
+          : 'Fahrradmitnahme eng'
+        : isPositive
+          ? 'Zugang gut erreichbar'
+          : 'Zugang eingeschränkt';
+
+    onAddComment({
+      targetId: node.id,
+      targetType,
+      targetName: node.name,
+      targetCoordinates: node.coordinates,
+      targetCountry: node.country,
+      category: node.type === 'hub' ? 'bike' : 'tip',
+      rating: isPositive ? 5 : 2,
+      tags: [tag],
+      text: `${microQuestion} → ${isPositive ? 'Gut' : 'Eingeschränkt'} (1-Klick-Rückmeldung).`,
+      authorLabel: '1-Klick-Feedback',
+    });
+    setMicroFeedback((prev) => ({ ...prev, [node.id]: 'answered' }));
   };
 
   const handleSubmit = (evt: React.FormEvent) => {
@@ -186,6 +248,101 @@ export default function HubInspector({
             >
               Offizielle Event-Website öffnen ↗
             </a>
+          )}
+        </div>
+      )}
+
+      {node.type !== 'custom_destination' && (
+        <div className="hub-checklist" aria-label="Umstiegs-Checkliste">
+          <h3 className="inspector-section-title" style={{ margin: 0 }}>
+            Umstiegs-Checkliste
+          </h3>
+          <div className="hub-checklist-row">
+            <span className="hub-checklist-label">
+              <Bike size={15} />
+              <span>
+                Fahrradmitnahme: <strong>{bikeChecklistLabel}</strong>
+              </span>
+            </span>
+            {bikeChecklistTone === 'ok' ? (
+              <CheckCircle2 size={17} color="var(--color-eco-emerald)" aria-hidden="true" />
+            ) : bikeChecklistTone === 'warn' ? (
+              <AlertCircle size={17} color="var(--color-hub-amber)" aria-hidden="true" />
+            ) : (
+              <AlertCircle size={17} color="var(--color-alert-crimson)" aria-hidden="true" />
+            )}
+          </div>
+          <div className="hub-checklist-row">
+            <span className="hub-checklist-label">
+              <Accessibility size={15} />
+              <span>
+                Aufzug / Zugang: <strong>{elevatorChecklistLabel}</strong>
+              </span>
+            </span>
+            {elevatorChecklistTone === 'ok' ? (
+              <CheckCircle2 size={17} color="var(--color-eco-emerald)" aria-hidden="true" />
+            ) : (
+              <AlertCircle size={17} color="var(--color-hub-amber)" aria-hidden="true" />
+            )}
+          </div>
+          {node.type === 'hub' && (
+            <div className="hub-checklist-row">
+              <span className="hub-checklist-label">
+                <Clock size={15} />
+                <span>
+                  Umstiegspuffer:{' '}
+                  <strong style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
+                    {node.recommended_transfer_min.bike} Min. Rad · {node.recommended_transfer_min.walk} Min. Fuß
+                  </strong>
+                </span>
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {node.type !== 'custom_destination' && feedbackStatus !== 'dismissed' && (
+        <div className="micro-feedback-card" role="region" aria-label="Kurzes Feedback">
+          {feedbackStatus === 'answered' ? (
+            <div className="micro-feedback-done">
+              <CheckCircle2 size={16} color="var(--color-eco-emerald)" style={{ flexShrink: 0 }} />
+              <span>Danke! Hinweis lokal im Wissensgraphen gespeichert.</span>
+            </div>
+          ) : (
+            <>
+              <div className="micro-feedback-head">
+                <span className="micro-feedback-kicker">Kurzes, unaufdringliches Feedback</span>
+                <button
+                  type="button"
+                  className="close-btn"
+                  style={{ width: 22, height: 22 }}
+                  onClick={() => setMicroFeedback((prev) => ({ ...prev, [node.id]: 'dismissed' }))}
+                  aria-label="Feedback-Hinweis schließen"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+              <div className="micro-feedback-question">
+                <Bike size={15} color="var(--pine-700)" aria-hidden="true" />
+                <strong>{microQuestion}</strong>
+              </div>
+              <div className="micro-feedback-actions">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => handleQuickFeedback(false)}
+                >
+                  Eingeschränkt
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={() => handleQuickFeedback(true)}
+                >
+                  Gut
+                </button>
+              </div>
+            </>
           )}
         </div>
       )}
