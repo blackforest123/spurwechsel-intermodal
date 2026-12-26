@@ -18,6 +18,7 @@ import {
   Navigation,
   RefreshCw,
   Route,
+  Search,
   Tent,
   TrainFront,
 } from 'lucide-react';
@@ -56,6 +57,11 @@ import {
   saveWeekendTour,
 } from './lib/weekendTourStore';
 import {
+  buildDiscoverCatalog,
+  createWeekendTourFromDiscoverItem,
+  type DiscoverItem,
+} from './lib/discoverSearch';
+import {
   computeFreeIntermodalRoutes,
   inferCountryFromCoords,
   isWithinPilotRegion,
@@ -71,6 +77,7 @@ import PlaceSearchInput from './components/PlaceSearchInput';
 import WeekendToursPanel from './components/WeekendToursPanel';
 import type { SequenceMapPickField } from './components/SequenceDetailEditor';
 import Events2027Panel from './components/Events2027Panel';
+import DiscoverSearchPanel from './components/DiscoverSearchPanel';
 
 interface PresetTrip {
   id: string;
@@ -158,7 +165,7 @@ export default function App() {
   const [mapPickMode, setMapPickMode] = useState<'start' | 'end' | null>(null);
   const [mapNotice, setMapNotice] = useState<string | null>(null);
 
-  const [sidebarTab, setSidebarTab] = useState<'planner' | 'weekends' | 'events'>('planner');
+  const [sidebarTab, setSidebarTab] = useState<'discover' | 'planner' | 'weekends' | 'events'>('planner');
   const [weekendStoreVersion, setWeekendStoreVersion] = useState(0);
   const [activeWeekendTourId, setActiveWeekendTourId] = useState<string | null>(null);
   const [selectedSequenceId, setSelectedSequenceId] = useState<string | null>(null);
@@ -437,7 +444,15 @@ export default function App() {
     [graph]
   );
 
-  const handleSelectSidebarTab = (tab: 'planner' | 'weekends' | 'events') => {
+  const discoverCatalog = useMemo(
+    () =>
+      graph
+        ? buildDiscoverCatalog(graph, weekendTours, customDestinationNodes, comments)
+        : [],
+    [graph, weekendTours, customDestinationNodes, comments]
+  );
+
+  const handleSelectSidebarTab = (tab: 'discover' | 'planner' | 'weekends' | 'events') => {
     setSidebarTab(tab);
     setMapPickMode(null);
     setSequencePickTarget(null);
@@ -446,11 +461,99 @@ export default function App() {
       setSelectedSequenceId(null);
     } else if (tab === 'weekends') {
       setActiveWeekendTourId((prev) => prev || weekendTours[0]?.id || null);
-    } else if (tab === 'events') {
+    } else if (tab === 'events' || tab === 'discover') {
       setActiveWeekendTourId(null);
       setSelectedSequenceId(null);
       setShowKnowledgeOverlay(true);
     }
+  };
+
+  const handlePlanTripToDiscoverItem = (item: DiscoverItem) => {
+    const freiburg = nodeMap.get('freiburg-hbf');
+    let targetEndpoint: RouteEndpoint;
+    if (item.node) {
+      targetEndpoint = nodeToEndpoint(item.node);
+    } else if (item.tour) {
+      const startNode = item.tour.start_station.node_id
+        ? nodeMap.get(item.tour.start_station.node_id)
+        : undefined;
+      targetEndpoint = startNode
+        ? nodeToEndpoint(startNode)
+        : {
+            kind: 'custom',
+            id: `wknd-start:${item.tour.id}`,
+            name: item.tour.start_station.name,
+            shortName: item.tour.start_station.short_name,
+            subtitle: `Startbahnhof · ${item.tour.region}`,
+            country: item.tour.start_station.country,
+            coordinates: item.tour.start_station.coordinates,
+          };
+    } else {
+      targetEndpoint = {
+        kind: 'custom',
+        id: item.id,
+        name: item.title,
+        shortName: item.title.slice(0, 22),
+        subtitle: item.subtitle,
+        country: item.countries[0] || 'DE',
+        coordinates: item.coordinates,
+      };
+    }
+
+    if (freiburg && (!fromEndpoint || fromEndpoint.id === targetEndpoint.id)) {
+      setFromEndpoint(nodeToEndpoint(freiburg));
+    }
+    setToEndpoint(targetEndpoint);
+    if (item.dateIso) {
+      setTravelDate(item.dateIso);
+    }
+    setProfile('bike');
+    setShowKnowledgeOverlay(true);
+    setActiveWeekendTourId(null);
+    setSelectedSequenceId(null);
+    setSequencePickTarget(null);
+    setInspectedNode(null);
+    setSidebarTab('planner');
+    setMobileView('planner');
+  };
+
+  const handleStartWeekendFromDiscoverItem = (item: DiscoverItem) => {
+    if (!graph) return;
+    if (item.tour) {
+      setActiveWeekendTourId(item.tour.id);
+      setSelectedSequenceId(ensureTourSequences(item.tour)[0]?.id || null);
+      setSequencePickTarget(null);
+      setSidebarTab('weekends');
+      setMobileView('planner');
+      return;
+    }
+
+    const generated = createWeekendTourFromDiscoverItem(item, graph);
+    saveWeekendTour(generated);
+    setWeekendStoreVersion((v) => v + 1);
+    setActiveWeekendTourId(generated.id);
+    setSelectedSequenceId(generated.sequences?.[0]?.id || null);
+    setSequencePickTarget(null);
+    setInspectedNode(null);
+    setSidebarTab('weekends');
+    setMobileView('planner');
+  };
+
+  const handleFocusDiscoverItemOnMap = (item: DiscoverItem) => {
+    if (item.tour) {
+      setActiveWeekendTourId(item.tour.id);
+      setSelectedSequenceId(null);
+      setSidebarTab('weekends');
+      setMobileView('map');
+      return;
+    }
+    setShowKnowledgeOverlay(true);
+    setActiveWeekendTourId(null);
+    setSelectedSequenceId(null);
+    if (item.node) {
+      setInspectedNode(item.node);
+    }
+    setMobileView('map');
   };
 
   const handleUpdateWeekendTour = useCallback((updatedTour: WeekendTour) => {
@@ -802,12 +905,21 @@ export default function App() {
 
         <nav className="sidebar-tabs" aria-label="Bereiche">
           <button
+            id="tab-discover"
+            type="button"
+            className={`sidebar-tab${sidebarTab === 'discover' ? ' sidebar-tab--active' : ''}`}
+            onClick={() => handleSelectSidebarTab('discover')}
+          >
+            <Search size={12} />
+            <span>Entdecken</span>
+          </button>
+          <button
             id="tab-planner"
             type="button"
             className={`sidebar-tab${sidebarTab === 'planner' ? ' sidebar-tab--active' : ''}`}
             onClick={() => handleSelectSidebarTab('planner')}
           >
-            <Route size={13} />
+            <Route size={12} />
             <span>Planer</span>
           </button>
           <button
@@ -816,8 +928,8 @@ export default function App() {
             className={`sidebar-tab${sidebarTab === 'weekends' ? ' sidebar-tab--active' : ''}`}
             onClick={() => handleSelectSidebarTab('weekends')}
           >
-            <Tent size={13} />
-            <span>Wochenenden ({weekendTours.length})</span>
+            <Tent size={12} />
+            <span>Touren ({weekendTours.length})</span>
           </button>
           <button
             id="tab-events-2027"
@@ -825,13 +937,20 @@ export default function App() {
             className={`sidebar-tab${sidebarTab === 'events' ? ' sidebar-tab--active' : ''}`}
             onClick={() => handleSelectSidebarTab('events')}
           >
-            <Calendar size={13} />
-            <span>Events 2027 ({eventNodes2027.length})</span>
+            <Calendar size={12} />
+            <span>Events ({eventNodes2027.length})</span>
           </button>
         </nav>
 
         <div className="sidebar-scroll">
-          {sidebarTab === 'weekends' ? (
+          {sidebarTab === 'discover' ? (
+            <DiscoverSearchPanel
+              catalog={discoverCatalog}
+              onPlanTripToItem={handlePlanTripToDiscoverItem}
+              onStartWeekendFromItem={handleStartWeekendFromDiscoverItem}
+              onFocusItemOnMap={handleFocusDiscoverItemOnMap}
+            />
+          ) : sidebarTab === 'weekends' ? (
             <WeekendToursPanel
               tours={weekendTours}
               editedCuratedIds={editedCuratedIds}

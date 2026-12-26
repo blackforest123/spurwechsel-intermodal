@@ -545,15 +545,16 @@ export async function computeFreeIntermodalRoutes(
 ): Promise<ComputedRoute[]> {
   if (from.id === to.id) return [];
 
-  // Fast synchronous path when both endpoints are curated Knowledge Graph nodes
+  // Fast synchronous path when both endpoints are curated Knowledge Graph nodes with edges
   if (from.kind === 'node' && to.kind === 'node' && from.nodeId && to.nodeId) {
-    return findIntermodalRoutes(graph, {
+    const curated = findIntermodalRoutes(graph, {
       fromId: from.nodeId,
       toId: to.nodeId,
       departureTime,
       profile,
       preference,
     });
+    if (curated.length > 0) return curated;
   }
 
   const results: ComputedRoute[] = [];
@@ -573,10 +574,10 @@ export async function computeFreeIntermodalRoutes(
 
   // Run OSM BRouter segments + Direct Bike + Live Door-to-Door Transit in parallel!
   const [firstMileSeg, lastMileSeg, directBikeSeg, liveTransitRoute] = await Promise.all([
-    shouldBuildHubBridge && entry && from.kind === 'custom'
+    shouldBuildHubBridge && entry && entry.node.id !== from.id
       ? fetchBikeOrWalkSegment(from.coordinates, entry.node.coordinates, activeMode)
       : Promise.resolve(null),
-    shouldBuildHubBridge && exit && to.kind === 'custom'
+    shouldBuildHubBridge && exit && exit.node.id !== to.id
       ? fetchBikeOrWalkSegment(exit.node.coordinates, to.coordinates, activeMode)
       : Promise.resolve(null),
     directCrowKm <= 95

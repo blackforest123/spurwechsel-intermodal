@@ -87,6 +87,7 @@ export default function HubInspector({
     node.type === 'region' ||
     node.type === 'poi' ||
     node.type === 'event' ||
+    node.type === 'accommodation' ||
     node.type === 'custom_destination';
 
   const { rating: effectiveRating, userRatingCount } = computeEffectiveRating(

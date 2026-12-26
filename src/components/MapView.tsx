@@ -420,6 +420,21 @@ export default function MapView({
     }
   }, [activeRoute, activeWeekendTour, selectedSequenceId, mapReady]);
 
+  // Fly smoothly to an inspected node (e.g. from Discover search or Events 2027)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !selectedNodeId || activeWeekendTour) return;
+    const node =
+      graph.nodes.find((n) => n.id === selectedNodeId) ||
+      customDestinationNodes.find((n) => n.id === selectedNodeId);
+    if (!node) return;
+    map.flyTo({
+      center: node.coordinates,
+      zoom: Math.max(map.getZoom(), 11.4),
+      duration: 600,
+    });
+  }, [selectedNodeId, mapReady, activeWeekendTour, graph, customDestinationNodes]);
+
   // Render interactive markers for hubs, regions, custom community destinations, weekend sequences, and free start/end pins
   useEffect(() => {
     const map = mapRef.current;

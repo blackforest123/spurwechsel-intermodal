@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.3.0",
+  "schema_version": "1.4.0",
   "pilot_region": {
     "id": "suedbaden-schwarzwald-vogesen-ch",
     "name": "Südbaden · Schwarzwald · Vogesen · Nordschweiz",
@@ -677,87 +677,6 @@
       }
     },
     {
-      "id": "acc-feldberg-nfh",
-      "type": "accommodation",
-      "is_core_hub": false,
-      "name": "Naturfreundehaus Feldberg (Platzhalter)",
-      "short_name": "NFH Feldberg",
-      "region_label": "Kuratierte Unterkunft",
-      "country": "DE",
-      "coordinates": [
-        8.062,
-        47.878
-      ],
-      "elevation_m": 1120,
-      "available_modes": [
-        "bike",
-        "walk"
-      ],
-      "accessibility_notes": "Fahrradfreundliche Berghütte mit abschließbarem Radraum und Trockenraum für Bikepacker & Wandernde.",
-      "elevator_status": "step_free",
-      "elevator_notes": "Unterkunfts-Knoten im Wissensgraphen (Ausbau in Sprint 2).",
-      "bike_transfer_rating": 4.6,
-      "recommended_transfer_min": {
-        "walk": 0,
-        "bike": 0,
-        "accessible": 0
-      },
-      "bike_infrastructure": [
-        "Abschließbarer Radraum",
-        "E-Bike-Steckdosen",
-        "ÖPNV-Gästekarte KONUS"
-      ],
-      "community_notes": [
-        "Anreise komplett autofrei über Titisee oder Bärental möglich."
-      ],
-      "last_verified_at": "2026-12-25",
-      "placeholders": {
-        "community_feedback_count": 0,
-        "linked_accommodations": [],
-        "linked_events": []
-      }
-    },
-    {
-      "id": "acc-colmar-cyclo",
-      "type": "accommodation",
-      "is_core_hub": false,
-      "name": "Gîte Cyclo Petite Venise (Platzhalter)",
-      "short_name": "Gîte Colmar",
-      "region_label": "Kuratierte Unterkunft",
-      "country": "FR",
-      "coordinates": [
-        7.358,
-        48.071
-      ],
-      "elevation_m": 195,
-      "available_modes": [
-        "bike",
-        "walk"
-      ],
-      "accessibility_notes": "Accueil-Vélo-zertifizierte Unterkunft 600 m vom Bahnhof Colmar mit Innenhof für Räder.",
-      "elevator_status": "step_free",
-      "elevator_notes": "Unterkunfts-Knoten im Wissensgraphen (Ausbau in Sprint 2).",
-      "bike_transfer_rating": 4.7,
-      "recommended_transfer_min": {
-        "walk": 0,
-        "bike": 0,
-        "accessible": 0
-      },
-      "bike_infrastructure": [
-        "Accueil Vélo zertifiziert",
-        "Werkzeug-Set & Waschplatz"
-      ],
-      "community_notes": [
-        "Perfekte Basis für ein autofreies Vogesen-Wochenende."
-      ],
-      "last_verified_at": "2026-12-25",
-      "placeholders": {
-        "community_feedback_count": 0,
-        "linked_accommodations": [],
-        "linked_events": []
-      }
-    },
-    {
       "id": "evt-gravel-rhine-2027",
       "type": "event",
       "is_core_hub": false,
@@ -1209,6 +1128,477 @@
       "event_category": "Radsport-Wochenende",
       "placeholders": {
         "community_feedback_count": 0,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
+    },
+    {
+      "id": "region-jura-doubs",
+      "type": "region",
+      "is_core_hub": false,
+      "name": "Schweizer Jura · Franches-Montagnes",
+      "short_name": "Jura / Doubs",
+      "region_label": "Jura & Drei-Seen-Land",
+      "country": "CH",
+      "coordinates": [
+        7.065,
+        47.275
+      ],
+      "elevation_m": 1020,
+      "available_modes": [
+        "rail",
+        "bike"
+      ],
+      "accessibility_notes": "SBB-Zugang über St-Ursanne, Delémont oder Saignelégier (CJ-Schmalspurbahn).",
+      "elevator_status": "step_free",
+      "elevator_notes": "Stufenfreie Niederflur-Regiozüge ab Basel SBB und Delémont.",
+      "bike_transfer_rating": 4.8,
+      "recommended_transfer_min": {
+        "walk": 5,
+        "bike": 10,
+        "accessible": 12
+      },
+      "bike_infrastructure": [
+        "Veloland-Route Nr. 7 (Jura-Route)",
+        "Weitläufiges Gravel-Netz",
+        "SBB & CJ Velomitnahme"
+      ],
+      "community_notes": [
+        "Einsame Wytweiden mit Pferden, urige Métairies und direkter Zugang ab St-Ursanne."
+      ],
+      "last_verified_at": "2026-12-25",
+      "placeholders": {
+        "community_feedback_count": 2,
+        "linked_accommodations": [
+          "acc-tariche-doubs",
+          "acc-erlach-bielersee"
+        ],
+        "linked_events": [
+          "evt-trans-jura-2027"
+        ]
+      }
+    },
+    {
+      "id": "region-oberes-donautal",
+      "type": "region",
+      "is_core_hub": false,
+      "name": "Naturpark Obere Donau · Beuron",
+      "short_name": "Oberes Donautal",
+      "region_label": "Schwäbische Alb & Donautal",
+      "country": "DE",
+      "coordinates": [
+        8.969,
+        48.051
+      ],
+      "elevation_m": 620,
+      "available_modes": [
+        "rail",
+        "bike"
+      ],
+      "accessibility_notes": "Naturpark-Express & RE-Züge halten direkt im Tal (Beuron, Hausen im Tal, Fridingen).",
+      "elevator_status": "step_free",
+      "elevator_notes": "Ebenerdige Einstiege im bwegt-Regionalverkehr ab Donaueschingen.",
+      "bike_transfer_rating": 4.7,
+      "recommended_transfer_min": {
+        "walk": 5,
+        "bike": 8,
+        "accessible": 10
+      },
+      "bike_infrastructure": [
+        "Donauradweg (EuroVelo 6)",
+        "Alb-Schotterwege im Schmeietal",
+        "Kostenlose bwegt-Radmitnahme"
+      ],
+      "community_notes": [
+        "Kalkfelsen-Durchbruchstal, familien- und graveltauglich mit Bahnstationen alle 10 km."
+      ],
+      "last_verified_at": "2026-12-25",
+      "placeholders": {
+        "community_feedback_count": 1,
+        "linked_accommodations": [
+          "acc-donautalhuette"
+        ],
+        "linked_events": [
+          "evt-silva-nigra-2027"
+        ]
+      }
+    },
+    {
+      "id": "region-entlebuch",
+      "type": "region",
+      "is_core_hub": false,
+      "name": "UNESCO Biosphäre Entlebuch · Sörenberg",
+      "short_name": "Entlebuch",
+      "region_label": "Zentralschweiz & Alpenvorland",
+      "country": "CH",
+      "coordinates": [
+        8.0345,
+        46.8211
+      ],
+      "elevation_m": 1165,
+      "available_modes": [
+        "rail",
+        "bus",
+        "bike"
+      ],
+      "accessibility_notes": "SBB-Anreise über Luzern nach Schüpfheim, weiter per Rad oder PostAuto nach Sörenberg.",
+      "elevator_status": "step_free",
+      "elevator_notes": "Bahnhof Schüpfheim barrierefrei ausgebaut.",
+      "bike_transfer_rating": 4.6,
+      "recommended_transfer_min": {
+        "walk": 6,
+        "bike": 10,
+        "accessible": 12
+      },
+      "bike_infrastructure": [
+        "Glaubenbielen-Panoramastraße",
+        "Moor- & Alprouten",
+        "Anschluss an Seen-Route Nr. 9"
+      ],
+      "community_notes": [
+        "Perfektes autofreies Alpen-Wochenende ab Freiburg mit Übergang zum Brienzersee."
+      ],
+      "last_verified_at": "2026-12-25",
+      "placeholders": {
+        "community_feedback_count": 1,
+        "linked_accommodations": [
+          "acc-brienz-camping"
+        ],
+        "linked_events": []
+      }
+    },
+    {
+      "id": "acc-feldberg-nfh",
+      "type": "accommodation",
+      "is_core_hub": false,
+      "name": "Naturfreundehaus Feldberg",
+      "short_name": "NFH Feldberg",
+      "region_label": "Hütte · Hochschwarzwald",
+      "country": "DE",
+      "coordinates": [
+        8.0215,
+        47.8615
+      ],
+      "elevation_m": 1320,
+      "available_modes": [
+        "bike",
+        "walk",
+        "bus"
+      ],
+      "accessibility_notes": "Anreise per S10 bis Feldberg-Bärental, dann 6 km Auffahrt per Rad oder Bus 7300.",
+      "elevator_status": "caution",
+      "elevator_notes": "Typische Berghütte mit Treppen zu den Mehrbettzimmern.",
+      "bike_transfer_rating": 4.6,
+      "recommended_transfer_min": {
+        "walk": 5,
+        "bike": 5,
+        "accessible": 10
+      },
+      "bike_infrastructure": [
+        "Abschließbarer Radraum",
+        "Trockenraum",
+        "E-Bike-Lademöglichkeit",
+        "Halbpension"
+      ],
+      "community_notes": [
+        "Ideal als Freitags-Hütte nach der S10-Anreise ab Freiburg."
+      ],
+      "last_verified_at": "2026-12-25",
+      "placeholders": {
+        "community_feedback_count": 3,
+        "linked_accommodations": [],
+        "linked_events": [
+          "evt-gravel-blackforest-2027"
+        ]
+      }
+    },
+    {
+      "id": "acc-colmar-cyclo",
+      "type": "accommodation",
+      "is_core_hub": false,
+      "name": "Gîte Accueil Vélo Colmar · Petite Venise",
+      "short_name": "Gîte Colmar",
+      "region_label": "Gîte / Accueil Vélo · Elsass",
+      "country": "FR",
+      "coordinates": [
+        7.3592,
+        48.0736
+      ],
+      "elevation_m": 196,
+      "available_modes": [
+        "bike",
+        "walk"
+      ],
+      "accessibility_notes": "8 Minuten per Rad ab Gare de Colmar; direkter Start auf die Elsässer Weinstraße.",
+      "elevator_status": "step_free",
+      "elevator_notes": "Ebenerdiger Innenhof zum Abstellen und Laden der Räder.",
+      "bike_transfer_rating": 4.8,
+      "recommended_transfer_min": {
+        "walk": 3,
+        "bike": 5,
+        "accessible": 6
+      },
+      "bike_infrastructure": [
+        "Accueil Vélo zertifiziert",
+        "Werkzeug & Pumpe",
+        "Abgeschlossener Innenhof"
+      ],
+      "community_notes": [
+        "Perfekter Ausgangspunkt für Weinstraße & TER-Weiterfahrt ins Münstertal."
+      ],
+      "last_verified_at": "2026-12-25",
+      "placeholders": {
+        "community_feedback_count": 2,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
+    },
+    {
+      "id": "acc-trois-fours",
+      "type": "accommodation",
+      "is_core_hub": false,
+      "name": "Chalet Refuge des Trois Fours",
+      "short_name": "Refuge Trois Fours",
+      "region_label": "Berghütte · Hochvogesen",
+      "country": "FR",
+      "coordinates": [
+        7.0185,
+        48.0555
+      ],
+      "elevation_m": 1230,
+      "available_modes": [
+        "bike",
+        "walk"
+      ],
+      "accessibility_notes": "Ab Bahnhof Munster (TER) ca. 21 km / +760 hm Auffahrt Richtung Col de la Schlucht.",
+      "elevator_status": "caution",
+      "elevator_notes": "Klassische CAF-Berghütte am Vogesenkamm; Hüttenschlafsack mitbringen.",
+      "bike_transfer_rating": 4.5,
+      "recommended_transfer_min": {
+        "walk": 5,
+        "bike": 5,
+        "accessible": 10
+      },
+      "bike_infrastructure": [
+        "Rad- & Skiraum",
+        "Warme Halbpension um 19 Uhr",
+        "Direkt an der Route des Crêtes"
+      ],
+      "community_notes": [
+        "Sonnenaufgang über dem Rheintal und Schwarzwald direkt vor der Hüttentür."
+      ],
+      "last_verified_at": "2026-12-25",
+      "placeholders": {
+        "community_feedback_count": 2,
+        "linked_accommodations": [],
+        "linked_events": [
+          "evt-alsacienne-2027"
+        ]
+      }
+    },
+    {
+      "id": "acc-kruth-gite",
+      "type": "accommodation",
+      "is_core_hub": false,
+      "name": "Camping & Gîte Lac de Kruth (Thur-Tal)",
+      "short_name": "Camping Kruth",
+      "region_label": "Camping & Gîte · Südvogesen",
+      "country": "FR",
+      "coordinates": [
+        7.1012,
+        47.8089
+      ],
+      "elevation_m": 540,
+      "available_modes": [
+        "bike",
+        "rail"
+      ],
+      "accessibility_notes": "Direkte Tram-Train-Anbindung im Thur-Tal (Kruth / Thann) nach Mulhouse.",
+      "elevator_status": "step_free",
+      "elevator_notes": "Ebene Zeltwiesen & fahrradfreundliche Gîtes entlang des Tals.",
+      "bike_transfer_rating": 4.7,
+      "recommended_transfer_min": {
+        "walk": 4,
+        "bike": 5,
+        "accessible": 8
+      },
+      "bike_infrastructure": [
+        "Zeltwiese für Radreisende",
+        "Accueil Vélo Partner",
+        "Waschplatz & Strom"
+      ],
+      "community_notes": [
+        "Perfekter Stützpunkt für L'Alsacienne und die Abfahrt vom Grand Ballon."
+      ],
+      "last_verified_at": "2026-12-25",
+      "placeholders": {
+        "community_feedback_count": 1,
+        "linked_accommodations": [],
+        "linked_events": [
+          "evt-alsacienne-2027"
+        ]
+      }
+    },
+    {
+      "id": "acc-tariche-doubs",
+      "type": "accommodation",
+      "is_core_hub": false,
+      "name": "Camping de Tariche (Doubs-Ufer)",
+      "short_name": "Camping Tariche",
+      "region_label": "Naturcamping · Schweizer Jura",
+      "country": "CH",
+      "coordinates": [
+        7.0018,
+        47.2557
+      ],
+      "elevation_m": 440,
+      "available_modes": [
+        "bike"
+      ],
+      "accessibility_notes": "Ca. 20 km flussaufwärts ab Bahnhof St-Ursanne (SBB).",
+      "elevator_status": "step_free",
+      "elevator_notes": "Flache Uferwiese direkt am Doubs, rustikale Auberge nebenan.",
+      "bike_transfer_rating": 4.8,
+      "recommended_transfer_min": {
+        "walk": 3,
+        "bike": 5,
+        "accessible": 5
+      },
+      "bike_infrastructure": [
+        "Direkt am Fluss-Radweg",
+        "Bikepacking-Zeltwiese",
+        "Restaurant/Auberge"
+      ],
+      "community_notes": [
+        "Einer der ruhigsten Bikepacking-Zeltplätze im Jura."
+      ],
+      "last_verified_at": "2026-12-25",
+      "placeholders": {
+        "community_feedback_count": 2,
+        "linked_accommodations": [],
+        "linked_events": [
+          "evt-trans-jura-2027"
+        ]
+      }
+    },
+    {
+      "id": "acc-erlach-bielersee",
+      "type": "accommodation",
+      "is_core_hub": false,
+      "name": "Camping Erlach am Bielersee",
+      "short_name": "Camping Erlach",
+      "region_label": "Seecamping · Drei-Seen-Land",
+      "country": "CH",
+      "coordinates": [
+        7.0947,
+        47.0445
+      ],
+      "elevation_m": 432,
+      "available_modes": [
+        "bike"
+      ],
+      "accessibility_notes": "Direkt an der Veloland-Route Nr. 5 Richtung Biel/Bienne (SBB).",
+      "elevator_status": "step_free",
+      "elevator_notes": "Barrierefreies Camping-Gelände direkt am Seeufer.",
+      "bike_transfer_rating": 4.7,
+      "recommended_transfer_min": {
+        "walk": 3,
+        "bike": 5,
+        "accessible": 5
+      },
+      "bike_infrastructure": [
+        "Velostellplätze",
+        "E-Bike-Laden",
+        "Badestrand & Blick zur St. Petersinsel"
+      ],
+      "community_notes": [
+        "Ideal für die Samstagnacht nach der Chasseral-Überquerung."
+      ],
+      "last_verified_at": "2026-12-25",
+      "placeholders": {
+        "community_feedback_count": 1,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
+    },
+    {
+      "id": "acc-donautalhuette",
+      "type": "accommodation",
+      "is_core_hub": false,
+      "name": "DAV Donautalhütte (Hausen im Tal)",
+      "short_name": "DAV Donautalhütte",
+      "region_label": "DAV-Hütte · Oberes Donautal",
+      "country": "DE",
+      "coordinates": [
+        9.0124,
+        48.0748
+      ],
+      "elevation_m": 645,
+      "available_modes": [
+        "bike",
+        "walk"
+      ],
+      "accessibility_notes": "Nur 20 Min. ab Bahnhof Hausen im Tal (bwegt-Regionalzug ab Donaueschingen).",
+      "elevator_status": "caution",
+      "elevator_notes": "Gemütliche DAV-Hütte mit Selbstversorgerküche; Voranmeldung empfohlen.",
+      "bike_transfer_rating": 4.6,
+      "recommended_transfer_min": {
+        "walk": 5,
+        "bike": 5,
+        "accessible": 10
+      },
+      "bike_infrastructure": [
+        "Überdachter Radständer",
+        "Direkt am Donauradweg",
+        "DAV-Ermäßigung"
+      ],
+      "community_notes": [
+        "Perfekter Freitags-Startpunkt mit Blick auf die Donautal-Kalkfelsen."
+      ],
+      "last_verified_at": "2026-12-25",
+      "placeholders": {
+        "community_feedback_count": 1,
+        "linked_accommodations": [],
+        "linked_events": []
+      }
+    },
+    {
+      "id": "acc-brienz-camping",
+      "type": "accommodation",
+      "is_core_hub": false,
+      "name": "Campingplatz Brienz (Brienzersee)",
+      "short_name": "Camping Brienz",
+      "region_label": "Seecamping · Berner Oberland",
+      "country": "CH",
+      "coordinates": [
+        8.0369,
+        46.7545
+      ],
+      "elevation_m": 566,
+      "available_modes": [
+        "bike",
+        "rail"
+      ],
+      "accessibility_notes": "Direkt an der Zentralbahn (Brienz) und der Seen-Route Nr. 9 nach Interlaken & Thun.",
+      "elevator_status": "step_free",
+      "elevator_notes": "Ebene Zeltplätze am Seeufer, 5 Min. bis Bahnhof Brienz.",
+      "bike_transfer_rating": 4.8,
+      "recommended_transfer_min": {
+        "walk": 4,
+        "bike": 5,
+        "accessible": 6
+      },
+      "bike_infrastructure": [
+        "Zeltwiese für Veloreisende",
+        "Badesteg",
+        "Bahnanschluss in 5 Min."
+      ],
+      "community_notes": [
+        "Traumhafter Abschluss der Glaubenbielen-Etappe am türkisfarbenen See."
+      ],
+      "last_verified_at": "2026-12-25",
+      "placeholders": {
+        "community_feedback_count": 1,
         "linked_accommodations": [],
         "linked_events": []
       }

@@ -1436,9 +1436,9 @@ select {
 /* Sidebar Navigation Tabs */
 .sidebar-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
-  padding: 8px 18px;
+  padding: 8px 14px;
   background: var(--surface-card);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -1447,15 +1447,16 @@ select {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 7px 6px;
+  gap: 4px;
+  padding: 7px 4px;
   border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
-  font-size: 0.77rem;
+  font-size: 0.72rem;
   font-weight: 700;
   color: var(--ink-secondary);
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
 }
 
@@ -1765,6 +1766,76 @@ select {
   gap: 6px;
   padding-top: 4px;
   border-top: 1px solid var(--border-subtle);
+}
+
+/* Discover & Search Panel */
+.discover-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.discover-search-box:focus-within {
+  border-color: var(--pine-700);
+  box-shadow: 0 0 0 2px rgba(27, 67, 50, 0.14);
+}
+
+.discover-search-box input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.discover-search-box input::placeholder {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.discover-clear-btn {
+  border: none;
+  background: var(--surface-elevated);
+  color: var(--ink-secondary);
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.discover-quick-tag {
+  border: none;
+  background: transparent;
+  color: var(--pine-700);
+  font-size: 0.71rem;
+  font-weight: 700;
+  padding: 2px 5px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.discover-quick-tag:hover {
+  background: var(--pine-100);
+}
+
+.discover-result-card {
+  gap: 8px;
+}
+
+.discover-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
 }
 
 /* Mobile Responsive Switcher */
