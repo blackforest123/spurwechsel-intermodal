@@ -19,14 +19,18 @@ import {
   RefreshCw,
   Route,
   Search,
+  SlidersHorizontal,
   Tent,
   TrainFront,
+  Zap,
 } from 'lucide-react';
 import type {
+  AssistLevel,
   ComputedRoute,
   KnowledgeGraph,
   KnowledgeNode,
   NodeComment,
+  PersonalProfile,
   RouteEndpoint,
   RoutePreference,
   TourSequence,
@@ -62,6 +66,15 @@ import {
   type DiscoverItem,
 } from './lib/discoverSearch';
 import {
+  ASSIST_SPECS,
+  evaluateRouteForProfile,
+  getTotalSystemMassKg,
+  getUsableBatteryWh,
+  loadPersonalProfile,
+  savePersonalProfile,
+  VEHICLE_SPECS,
+} from './lib/personalProfile';
+import {
   computeFreeIntermodalRoutes,
   inferCountryFromCoords,
   isWithinPilotRegion,
@@ -78,6 +91,7 @@ import WeekendToursPanel from './components/WeekendToursPanel';
 import type { SequenceMapPickField } from './components/SequenceDetailEditor';
 import Events2027Panel from './components/Events2027Panel';
 import DiscoverSearchPanel from './components/DiscoverSearchPanel';
+import PersonalProfileModal from './components/PersonalProfileModal';
 
 interface PresetTrip {
   id: string;
@@ -176,6 +190,10 @@ export default function App() {
   const [showKnowledgeOverlay, setShowKnowledgeOverlay] = useState(false);
   const [showJourneyMode, setShowJourneyMode] = useState(false);
   const [showGraphDrawer, setShowGraphDrawer] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [personalProfile, setPersonalProfile] = useState<PersonalProfile>(() =>
+    loadPersonalProfile()
+  );
   const [mobileView, setMobileView] = useState<'planner' | 'map'>('planner');
 
   // Optional live BRouter OSM bike-geometry enrichment for curated routes
@@ -419,6 +437,25 @@ export default function App() {
     if (!fromNode || !toNode) return null;
     return { fromNode, toNode };
   }, [activeRoute, nodeMap]);
+
+  const handleUpdatePersonalProfile = useCallback((next: PersonalProfile) => {
+    setPersonalProfile(next);
+    savePersonalProfile(next);
+  }, []);
+
+  const handleApplyAssistMode = useCallback((mode: AssistLevel) => {
+    setPersonalProfile((prev) => {
+      const next = { ...prev, assistMode: mode };
+      savePersonalProfile(next);
+      return next;
+    });
+  }, []);
+
+  const routeProfileAssessment = useMemo(
+    () =>
+      activeRoute ? evaluateRouteForProfile(activeRoute, personalProfile, nodeMap) : null,
+    [activeRoute, personalProfile, nodeMap]
+  );
 
   const { tours: weekendTours, editedCuratedIds } = useMemo(
     () => loadMergedWeekendTours(graph?.weekend_tours || []),
@@ -891,16 +928,32 @@ export default function App() {
             </div>
           </div>
 
-          <button
-            id="btn-open-graph-drawer"
-            type="button"
-            className="icon-btn"
-            onClick={() => setShowGraphDrawer(true)}
-            title="Wissensgraph & eigene Kommentare ansehen"
-          >
-            <Database size={14} />
-            <span>Graph{comments.length > 0 ? ` (${comments.length})` : ''}</span>
-          </button>
+          <div className="header-actions-row">
+            <button
+              id="btn-open-profile"
+              type="button"
+              className="profile-pill-btn"
+              onClick={() => setShowProfileModal(true)}
+              title="Persönliches Fahrzeug-, Fitness- & Akku-Profil anpassen"
+            >
+              {personalProfile.isElectric ? <Zap size={12} /> : <SlidersHorizontal size={12} />}
+              <span>
+                {VEHICLE_SPECS[personalProfile.vehicleType].shortLabel}
+                {personalProfile.isElectric ? ` · ${getUsableBatteryWh(personalProfile)} Wh` : ''}
+              </span>
+            </button>
+
+            <button
+              id="btn-open-graph-drawer"
+              type="button"
+              className="icon-btn"
+              onClick={() => setShowGraphDrawer(true)}
+              title="Wissensgraph & eigene Kommentare ansehen"
+            >
+              <Database size={14} />
+              <span>Graph{comments.length > 0 ? ` (${comments.length})` : ''}</span>
+            </button>
+          </div>
         </header>
 
         <nav className="sidebar-tabs" aria-label="Bereiche">
@@ -959,6 +1012,7 @@ export default function App() {
               activePickTarget={sequencePickTarget}
               hubNodes={hubNodes}
               nodeMap={nodeMap}
+              personalProfile={personalProfile}
               onSelectTour={(tour) => {
                 setActiveWeekendTourId(tour.id);
                 setSelectedSequenceId(null);
@@ -986,6 +1040,8 @@ export default function App() {
               onDownloadSequenceGpx={downloadSequenceGpx}
               onDownloadTourIcs={downloadWeekendTourIcs}
               onDownloadTourJson={downloadWeekendTourJson}
+              onApplyAssistMode={handleApplyAssistMode}
+              onOpenProfileModal={() => setShowProfileModal(true)}
             />
           ) : sidebarTab === 'events' ? (
             <Events2027Panel
@@ -1250,6 +1306,110 @@ export default function App() {
                   {activeRoute.co2TripKg.toFixed(1)} vs. {activeRoute.co2CarKg.toFixed(1)} kg
                 </span>
               </div>
+
+              {routeProfileAssessment && (
+                <div
+                  className={`profile-check-card${
+                    routeProfileAssessment.batteryEstimate?.status === 'charge_needed' ||
+                    routeProfileAssessment.railStatus === 'warning'
+                      ? ' profile-check-card--danger'
+                      : routeProfileAssessment.batteryEstimate?.status === 'tight' ||
+                          routeProfileAssessment.railStatus === 'caution'
+                        ? ' profile-check-card--warn'
+                        : ''
+                  }`}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.77rem', fontWeight: 800 }}>
+                      {personalProfile.isElectric ? (
+                        <Zap size={13} color="var(--pine-700)" />
+                      ) : (
+                        <Bike size={13} color="var(--pine-700)" />
+                      )}
+                      <span>
+                        Profil: {routeProfileAssessment.vehicleSpec.shortLabel} ({getTotalSystemMassKg(personalProfile)} kg ·{' '}
+                        {personalProfile.humanPowerW} W)
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      className="discover-quick-tag"
+                      onClick={() => setShowProfileModal(true)}
+                    >
+                      Anpassen
+                    </button>
+                  </div>
+
+                  {routeProfileAssessment.railAdvice.map((note) => (
+                    <div
+                      key={note}
+                      style={{ fontSize: '0.74rem', color: 'var(--ink-secondary)', lineHeight: 1.4 }}
+                    >
+                      🚆 {note}
+                    </div>
+                  ))}
+
+                  {routeProfileAssessment.bikeTotalDistanceKm > 0 && (
+                    <div style={{ fontSize: '0.74rem', color: 'var(--ink-secondary)', lineHeight: 1.42 }}>
+                      🚲 Radanteil ({routeProfileAssessment.bikeTotalDistanceKm} km
+                      {routeProfileAssessment.bikeTotalElevationM > 0
+                        ? `, ↗ ${routeProfileAssessment.bikeTotalElevationM} hm`
+                        : ''}
+                      ): realistisch{' '}
+                      <strong>~{formatDuration(routeProfileAssessment.personalBikeDurationMin)}</strong>
+                      {routeProfileAssessment.batteryEstimate && (
+                        <>
+                          <br />
+                          ⚡ Akku ({ASSIST_SPECS[personalProfile.assistMode].label}):{' '}
+                          <strong>
+                            {routeProfileAssessment.batteryEstimate.startSocPct} % →{' '}
+                            {Math.max(0, routeProfileAssessment.batteryEstimate.endSocPct)} %
+                          </strong>{' '}
+                          (~{routeProfileAssessment.batteryEstimate.energyWh} Wh,{' '}
+                          {routeProfileAssessment.batteryEstimate.whPerKm} Wh/km)
+                          {routeProfileAssessment.batteryEstimate.status === 'ok' && (
+                            <span className="badge battery-pill--ok" style={{ marginLeft: 6, fontSize: '0.68rem' }}>
+                              Reicht locker
+                            </span>
+                          )}
+                          {routeProfileAssessment.batteryEstimate.status === 'tight' && (
+                            <span className="badge battery-pill--tight" style={{ marginLeft: 6, fontSize: '0.68rem' }}>
+                              Knapp (Reserve)
+                            </span>
+                          )}
+                          {routeProfileAssessment.batteryEstimate.status === 'charge_needed' && (
+                            <span className="badge battery-pill--charge" style={{ marginLeft: 6, fontSize: '0.68rem' }}>
+                              Ladestopp ~{routeProfileAssessment.batteryEstimate.chargeMinutesNeeded} Min. @ {personalProfile.chargerAmps} A
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {routeProfileAssessment.batteryEstimate?.recommendedLowerAssist && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--pine-700)', fontWeight: 600 }}>
+                        Smart-Tipp: Stufe „
+                        {routeProfileAssessment.batteryEstimate.recommendedLowerAssist.assistLabel}“
+                        reicht ohne Ladestopp (Rest ca.{' '}
+                        {routeProfileAssessment.batteryEstimate.recommendedLowerAssist.endSocPct} %)
+                      </span>
+                      <button
+                        type="button"
+                        className="preset-chip"
+                        onClick={() =>
+                          handleApplyAssistMode(
+                            routeProfileAssessment.batteryEstimate!.recommendedLowerAssist!.assistMode
+                          )
+                        }
+                      >
+                        Wechseln
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {activeRoute.warnings.length > 0 && (
                 <div role="alert" className="alert-banner alert-banner--warning">
@@ -1667,6 +1827,14 @@ export default function App() {
           graph={graph}
           comments={comments}
           onClose={() => setShowGraphDrawer(false)}
+        />
+      )}
+
+      {showProfileModal && (
+        <PersonalProfileModal
+          profile={personalProfile}
+          onChange={handleUpdatePersonalProfile}
+          onClose={() => setShowProfileModal(false)}
         />
       )}
 

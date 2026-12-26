@@ -16,9 +16,11 @@ import {
   Trash2,
 } from 'lucide-react';
 import type {
+  AssistLevel,
   BikeSurfaceProfile,
   KnowledgeNode,
   LiveDepartureConnection,
+  PersonalProfile,
   SequenceStatus,
   TourSequence,
   WeekendTour,
@@ -29,6 +31,12 @@ import {
 } from '../lib/weekendTourStore';
 import { fetchLiveRailDepartures } from '../lib/liveTransit';
 import { inferCountryFromCoords } from '../lib/freeRouting';
+import {
+  ASSIST_SPECS,
+  getTotalSystemMassKg,
+  VEHICLE_SPECS,
+  type StageEnergyEstimate,
+} from '../lib/personalProfile';
 
 export type SequenceMapPickField = 'from' | 'to' | 'location';
 
@@ -38,6 +46,8 @@ interface SequenceDetailEditorProps {
   index: number;
   totalCount: number;
   nodeMap: Map<string, KnowledgeNode>;
+  personalProfile: PersonalProfile;
+  stageEstimate?: StageEnergyEstimate;
   activePickField: SequenceMapPickField | null;
   onChange: (updated: TourSequence) => void;
   onMove: (direction: 'up' | 'down') => void;
@@ -45,6 +55,8 @@ interface SequenceDetailEditorProps {
   onRequestMapPick: (field: SequenceMapPickField) => void;
   onOpenTransitInPlanner: (seq: TourSequence, dateIso: string) => void;
   onDownloadSequenceGpx: (seq: TourSequence) => void;
+  onApplyAssistMode: (mode: AssistLevel) => void;
+  onOpenProfileModal: () => void;
 }
 
 const STATUS_OPTIONS: Array<{ value: SequenceStatus; label: string }> = [
@@ -94,6 +106,8 @@ export default function SequenceDetailEditor({
   index,
   totalCount,
   nodeMap,
+  personalProfile,
+  stageEstimate,
   activePickField,
   onChange,
   onMove,
@@ -101,6 +115,8 @@ export default function SequenceDetailEditor({
   onRequestMapPick,
   onOpenTransitInPlanner,
   onDownloadSequenceGpx,
+  onApplyAssistMode,
+  onOpenProfileModal,
 }: SequenceDetailEditorProps) {
   const [osmLoading, setOsmLoading] = useState(false);
   const [osmNotice, setOsmNotice] = useState<{ kind: 'info' | 'warning'; text: string } | null>(
@@ -423,12 +439,95 @@ export default function SequenceDetailEditor({
               ))}
             </div>
           )}
+
+          <div className="profile-check-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+              <strong style={{ fontSize: '0.75rem' }}>
+                Fahrzeug-Check: {VEHICLE_SPECS[personalProfile.vehicleType].shortLabel}
+              </strong>
+              <button type="button" className="discover-quick-tag" onClick={onOpenProfileModal}>
+                Profil ändern
+              </button>
+            </div>
+            <span style={{ fontSize: '0.73rem', color: 'var(--ink-secondary)', lineHeight: 1.4 }}>
+              {VEHICLE_SPECS[personalProfile.vehicleType].railSummary}
+            </span>
+          </div>
         </>
       )}
 
       {/* BIKE STAGE FIELDS */}
       {sequence.kind === 'bike_stage' && (
         <>
+          {stageEstimate && (
+            <div
+              className={`profile-check-card${
+                stageEstimate.status === 'charge_needed'
+                  ? ' profile-check-card--danger'
+                  : stageEstimate.status === 'tight'
+                    ? ' profile-check-card--warn'
+                    : ''
+              }`}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <strong style={{ fontSize: '0.76rem' }}>
+                  {stageEstimate.isElectric
+                    ? `Akku-Check (${ASSIST_SPECS[personalProfile.assistMode].label} · ${getTotalSystemMassKg(personalProfile)} kg)`
+                    : `Fitness-Check (${personalProfile.humanPowerW} W · ${getTotalSystemMassKg(personalProfile)} kg)`}
+                </strong>
+                <button type="button" className="discover-quick-tag" onClick={onOpenProfileModal}>
+                  Profil ändern
+                </button>
+              </div>
+
+              <div style={{ fontSize: '0.74rem', color: 'var(--ink-secondary)', lineHeight: 1.42 }}>
+                Realistische Fahrzeit: <strong>~{stageEstimate.durationH} Std.</strong> (Ø{' '}
+                {stageEstimate.avgSpeedKmh} km/h)
+                {stageEstimate.isElectric && (
+                  <>
+                    {' · '}Verbrauch: <strong>~{stageEstimate.energyWh} Wh</strong> (
+                    {stageEstimate.whPerKm} Wh/km)
+                    <br />
+                    Akku:{' '}
+                    <strong>
+                      {stageEstimate.startSocPct} % → {Math.max(0, stageEstimate.endSocPct)} %
+                    </strong>{' '}
+                    (von {stageEstimate.usableBatteryWh} Wh nutzbar)
+                    {stageEstimate.status === 'ok' && ' · Reicht locker ohne Ladestopp.'}
+                    {stageEstimate.status === 'tight' && ' · Knapp – Reserve beachten.'}
+                    {stageEstimate.status === 'charge_needed' && (
+                      <>
+                        {' · '}
+                        <strong style={{ color: 'var(--danger-600)' }}>
+                          Ladestopp nötig (~{stageEstimate.chargeMinutesNeeded} Min. @{' '}
+                          {personalProfile.chargerAmps} A)
+                        </strong>
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
+
+              {stageEstimate.recommendedLowerAssist && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--pine-700)', fontWeight: 600 }}>
+                    Smart-Tipp: In Stufe „{stageEstimate.recommendedLowerAssist.assistLabel}“ ohne
+                    Ladestopp (Rest ca. {stageEstimate.recommendedLowerAssist.endSocPct} %)
+                  </span>
+                  <button
+                    type="button"
+                    className="preset-chip"
+                    onClick={() =>
+                      onApplyAssistMode(stageEstimate.recommendedLowerAssist!.assistMode)
+                    }
+                  >
+                    Auf {stageEstimate.recommendedLowerAssist.assistLabel} setzen
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="seq-endpoint-row">
             <label className="seq-field" style={{ flex: 1 }}>
               <span className="field-label">Etappenstart</span>

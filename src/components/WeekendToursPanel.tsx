@@ -16,7 +16,9 @@ import {
   Trash2,
 } from 'lucide-react';
 import type {
+  AssistLevel,
   KnowledgeNode,
+  PersonalProfile,
   SequenceKind,
   SequenceStatus,
   TourSequence,
@@ -28,6 +30,7 @@ import {
   ensureTourSequences,
   getNextFridayIso,
 } from '../lib/weekendTourStore';
+import { simulateWeekendTourBattery } from '../lib/personalProfile';
 import SequenceDetailEditor, { type SequenceMapPickField } from './SequenceDetailEditor';
 
 interface WeekendToursPanelProps {
@@ -38,6 +41,7 @@ interface WeekendToursPanelProps {
   activePickTarget: { sequenceId: string; field: SequenceMapPickField } | null;
   hubNodes: KnowledgeNode[];
   nodeMap: Map<string, KnowledgeNode>;
+  personalProfile: PersonalProfile;
   onSelectTour: (tour: WeekendTour) => void;
   onSelectSequence: (sequenceId: string | null) => void;
   onUpdateTour: (updatedTour: WeekendTour) => void;
@@ -50,6 +54,8 @@ interface WeekendToursPanelProps {
   onDownloadSequenceGpx: (tour: WeekendTour, seq: TourSequence) => void;
   onDownloadTourIcs: (tour: WeekendTour, startFridayIso: string) => void;
   onDownloadTourJson: (tour: WeekendTour) => void;
+  onApplyAssistMode: (mode: AssistLevel) => void;
+  onOpenProfileModal: () => void;
 }
 
 const STATUS_META: Record<SequenceStatus, { label: string; className: string }> = {
@@ -76,6 +82,7 @@ export default function WeekendToursPanel({
   activePickTarget,
   hubNodes,
   nodeMap,
+  personalProfile,
   onSelectTour,
   onSelectSequence,
   onUpdateTour,
@@ -88,6 +95,8 @@ export default function WeekendToursPanel({
   onDownloadSequenceGpx,
   onDownloadTourIcs,
   onDownloadTourJson,
+  onApplyAssistMode,
+  onOpenProfileModal,
 }: WeekendToursPanelProps) {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newTitle, setNewTitle] = useState('');
@@ -393,10 +402,14 @@ export default function WeekendToursPanel({
           </div>
 
           {/* Sequence Timeline List */}
+          {(() => {
+            const batteryBySeq = simulateWeekendTourBattery(activeMetrics.seqs, personalProfile);
+            return (
           <div className="sequence-list">
             {activeMetrics.seqs.map((seq, idx) => {
               const isSelected = selectedSequenceId === seq.id;
               const statusMeta = STATUS_META[seq.status] || STATUS_META.planned;
+              const stageEst = batteryBySeq[seq.id];
 
               return (
                 <div
@@ -424,6 +437,27 @@ export default function WeekendToursPanel({
                             <CheckCircle2 size={10} /> OSM
                           </span>
                         )}
+                        {seq.kind === 'bike_stage' && stageEst?.isElectric && (
+                          <span
+                            className={`badge ${
+                              stageEst.status === 'charge_needed'
+                                ? 'battery-pill--charge'
+                                : stageEst.status === 'tight'
+                                  ? 'battery-pill--tight'
+                                  : 'battery-pill--ok'
+                            }`}
+                            style={{ fontSize: '0.66rem' }}
+                          >
+                            {stageEst.status === 'charge_needed'
+                              ? `⚡ Ladestopp ~${stageEst.chargeMinutesNeeded}m`
+                              : `⚡ ${stageEst.startSocPct}%→${Math.max(0, stageEst.endSocPct)}%`}
+                          </span>
+                        )}
+                        {seq.kind === 'overnight' && personalProfile.isElectric && (
+                          <span className="badge battery-pill--ok" style={{ fontSize: '0.66rem' }}>
+                            ⚡ Laden → 100%
+                          </span>
+                        )}
                       </div>
 
                       <div className="sequence-item-title">{seq.title}</div>
@@ -445,11 +479,15 @@ export default function WeekendToursPanel({
                           <>
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                               <Bike size={11} color="var(--trail-600)" />
-                              {seq.distance_km ?? '?'} km (~{seq.bike_duration_h ?? '?'} Std.)
+                              {seq.distance_km ?? '?'} km (~
+                              {stageEst ? stageEst.durationH : seq.bike_duration_h ?? '?'} Std.)
                             </span>
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
                               <Mountain size={11} /> ↗ {seq.elevation_gain_m ?? 0} hm
                             </span>
+                            {stageEst?.isElectric && (
+                              <span>· ~{stageEst.energyWh} Wh</span>
+                            )}
                           </>
                         )}
                         {seq.kind === 'overnight' && (
@@ -473,6 +511,8 @@ export default function WeekendToursPanel({
                       index={idx}
                       totalCount={activeMetrics.seqs.length}
                       nodeMap={nodeMap}
+                      personalProfile={personalProfile}
+                      stageEstimate={stageEst}
                       activePickField={
                         activePickTarget?.sequenceId === seq.id ? activePickTarget.field : null
                       }
@@ -482,12 +522,16 @@ export default function WeekendToursPanel({
                       onRequestMapPick={(field) => onRequestSequenceMapPick(seq.id, field)}
                       onOpenTransitInPlanner={onOpenTransitInPlanner}
                       onDownloadSequenceGpx={(s) => onDownloadSequenceGpx(activeTour, s)}
+                      onApplyAssistMode={onApplyAssistMode}
+                      onOpenProfileModal={onOpenProfileModal}
                     />
                   )}
                 </div>
               );
             })}
           </div>
+            );
+          })()}
 
           {/* Add New Sequence Buttons */}
           <div>

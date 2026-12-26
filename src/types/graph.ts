@@ -273,3 +273,31 @@ export interface LiveDepartureConnection {
   products: string[];
   realTime?: boolean;
 }
+
+export type VehicleType =
+  | 'folding_handluggage'
+  | 'standard_bike'
+  | 'ebike'
+  | 'compact_cargo_185'
+  | 'long_bike_199';
+
+export type FitnessLevel = 'locker' | 'moderat' | 'ballern';
+export type AssistLevel = 'eco' | 'tour' | 'sport' | 'sport_plus' | 'boost';
+
+export interface PersonalProfile {
+  vehicleType: VehicleType;
+  isElectric: boolean;
+  fitnessLevel: FitnessLevel;
+  humanPowerW: number;
+  riderWeightKg: number;
+  bikeWeightKg: number;
+  luggageWeightKg: number;
+  batteryWh: number;
+  dualBattery: boolean;
+  startSocPct: number;
+  reserveSocPct: number;
+  assistMode: AssistLevel;
+  chargerAmps: number;
+  tempC: number;
+  updatedAt?: string;
+}

@@ -1838,6 +1838,141 @@ select {
   gap: 6px;
 }
 
+/* Personal Profile Modal & Battery / Vehicle Checks */
+.header-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.profile-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--pine-600);
+  background: var(--pine-50);
+  color: var(--pine-700);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.profile-pill-btn:hover {
+  background: var(--pine-100);
+  border-color: var(--pine-700);
+}
+
+.profile-modal {
+  max-width: 600px;
+}
+
+.profile-section {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.profile-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.vehicle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.vehicle-card {
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  cursor: pointer;
+  font-size: 0.78rem;
+  color: var(--ink-primary);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.vehicle-card:hover {
+  border-color: var(--pine-600);
+}
+
+.vehicle-card--selected {
+  border-color: var(--pine-700);
+  background: var(--pine-50);
+  box-shadow: 0 0 0 1px var(--pine-700);
+}
+
+.profile-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: var(--pine-700);
+  cursor: pointer;
+}
+
+.profile-summary-strip {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--pine-50);
+  border: 1px solid var(--pine-100);
+  color: var(--ink-primary);
+}
+
+.profile-check-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.profile-check-card--warn {
+  background: #fef8eb;
+  border-color: #eab308;
+}
+
+.profile-check-card--danger {
+  background: #fef2f2;
+  border-color: #ef4444;
+}
+
+.battery-pill--ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.battery-pill--tight {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.battery-pill--charge {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
 /* Mobile Responsive Switcher */
 .mobile-view-toggle {
   display: none;
