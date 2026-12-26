@@ -1010,19 +1010,34 @@ async function fetchDirectTransitousRoute(
           : undefined,
       });
 
-      if (outEarlyStops && (mode === 'rail' || mode === 'sbahn') && Array.isArray(raw.intermediateStops)) {
+      if (outEarlyStops && (mode === 'rail' || mode === 'sbahn')) {
         const currentLegIndex = legs.length - 1;
-        for (const st of raw.intermediateStops) {
-          const sLat = Number(st?.lat);
-          const sLon = Number(st?.lon);
-          const sName = String(st?.name || '').trim();
-          if (!sName || !Number.isFinite(sLat) || !Number.isFinite(sLon)) continue;
+        if (Array.isArray(raw.intermediateStops)) {
+          for (const st of raw.intermediateStops) {
+            const sLat = Number(st?.lat);
+            const sLon = Number(st?.lon);
+            const sName = String(st?.name || '').trim();
+            if (!sName || !Number.isFinite(sLat) || !Number.isFinite(sLon)) continue;
+            outEarlyStops.push({
+              legIndex: currentLegIndex,
+              name: sName,
+              lat: sLat,
+              lon: sLon,
+              arrivalIso: typeof st?.arrival === 'string' ? st.arrival : undefined,
+            });
+          }
+        }
+        // Also include the leg's transfer hub endpoint (raw.to), e.g. Freiburg Hauptbahnhof
+        const endLat = Number(raw.to?.lat);
+        const endLon = Number(raw.to?.lon);
+        const endName = String(raw.to?.name || '').trim();
+        if (endName && endName !== 'END' && Number.isFinite(endLat) && Number.isFinite(endLon)) {
           outEarlyStops.push({
             legIndex: currentLegIndex,
-            name: sName,
-            lat: sLat,
-            lon: sLon,
-            arrivalIso: typeof st?.arrival === 'string' ? st.arrival : undefined,
+            name: endName,
+            lat: endLat,
+            lon: endLon,
+            arrivalIso: typeof raw.endTime === 'string' ? raw.endTime : undefined,
           });
         }
       }
@@ -1245,22 +1260,34 @@ async function buildEarlyExitScenicBikeRoute(
 ): Promise<ComputedRoute | null> {
   if (!liveBase || earlyStops.length === 0) return null;
 
-  // Score stops: prefer exiting on an earlier train leg to avoid rail loops/extra transfers
-  // (e.g. Freiburg → Achern RE7 beats looping north via Rastatt → Forbach RE40)
+  // Score stops: prefer exiting on an earlier train leg to avoid rail loops/extra transfers,
+  // and strongly prefer major hubs (e.g. Freiburg Hbf, Basel SBB) over nearby suburban stops (e.g. Denzlingen).
   const ranked = earlyStops
     .map((st) => {
       const distKm = haversineKm([st.lon, st.lat], to.coordinates);
-      const isMajor = /\b(hbf|hauptbahnhof|bahnhof|bf)\b/i.test(st.name);
+      const isMainHub = /\b(hbf|hauptbahnhof|hb|sbb|centrale|part-dieu)\b/i.test(st.name);
+      const isStation = /\b(bahnhof|bf\.?)\b/i.test(st.name);
       const priorTransitLegs = liveBase.legs
         .slice(0, st.legIndex)
         .filter((l) => l.mode === 'rail' || l.mode === 'sbahn' || l.mode === 'bus').length;
+      const hubBonus = isMainHub ? 10 : isStation ? 2 : 0;
       return {
         st,
         distKm,
-        score: distKm + priorTransitLegs * 18 - (isMajor ? 2 : 0),
+        score: distKm + priorTransitLegs * 18 - hubBonus,
       };
     })
-    .filter((x) => x.distKm >= 12 && x.distKm <= 65)
+    .filter((x) => {
+      if (x.distKm < 12 || x.distKm > 65) return false;
+      const targetLeg = liveBase.legs[x.st.legIndex];
+      if (!targetLeg || (targetLeg.mode !== 'rail' && targetLeg.mode !== 'sbahn')) return false;
+      const hasLaterTransit = liveBase.legs
+        .slice(x.st.legIndex + 1)
+        .some((l) => l.mode === 'rail' || l.mode === 'sbahn' || l.mode === 'bus');
+      const legEndPt = targetLeg.geometry[targetLeg.geometry.length - 1];
+      const distFromLegEnd = legEndPt ? haversineKm(legEndPt, [x.st.lon, x.st.lat]) : 0;
+      return hasLaterTransit || distFromLegEnd >= 8;
+    })
     .sort((a, b) => a.score - b.score);
 
   const pick = ranked[0];
@@ -1269,14 +1296,6 @@ async function buildEarlyExitScenicBikeRoute(
   const { st } = pick;
   const targetLeg = liveBase.legs[st.legIndex];
   if (!targetLeg || (targetLeg.mode !== 'rail' && targetLeg.mode !== 'sbahn')) return null;
-
-  // Guard: must genuinely be an early exit (not right next to the destination or same station as live bike exit)
-  const legEndPt = targetLeg.geometry[targetLeg.geometry.length - 1];
-  const distFromLegEnd = legEndPt ? haversineKm(legEndPt, [st.lon, st.lat]) : 0;
-  const hasLaterTransit = liveBase.legs
-    .slice(st.legIndex + 1)
-    .some((l) => l.mode === 'rail' || l.mode === 'sbahn' || l.mode === 'bus');
-  if (!hasLaterTransit && distFromLegEnd < 8) return null;
 
   // Slice the rail leg's geometry up to the chosen station
   let bestGeomIdx = targetLeg.geometry.length - 1;
