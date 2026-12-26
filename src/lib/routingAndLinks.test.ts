@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ComputedRoute, KnowledgeNode, RouteLeg } from '../types/graph';
+import type { ComputedRoute, KnowledgeNode, RouteEndpoint, RouteLeg } from '../types/graph';
 import { getBookingLinks } from './exporters';
 import {
   buildEarlyExitScenicBikeRoute,
   type EarlyExitStopCandidate,
-  type RouteEndpoint,
 } from './freeRouting';
 import { VEHICLE_SPECS, rankRoutesByBikeShare } from './personalProfile';
 
@@ -44,11 +43,12 @@ function makeLeg(overrides: Partial<RouteLeg> = {}): RouteLeg {
     departTime: overrides.departTime ?? '10:00',
     arriveTime: overrides.arriveTime ?? '11:00',
     bookingProvider: overrides.bookingProvider ?? 'db',
+    accessibility: overrides.accessibility ?? 'Niederflur',
     bikeCarriage: overrides.bikeCarriage ?? {
       allowed: true,
-      reservationRequired: false,
-      costHint: 'Kostenlos ab 9 Uhr',
-      status: 'good',
+      rating: 'good',
+      cost: 'Kostenlos ab 9 Uhr',
+      notes: 'Mehrzweckabteil',
     },
     ...overrides,
   };
@@ -57,8 +57,8 @@ function makeLeg(overrides: Partial<RouteLeg> = {}): RouteLeg {
 function makeRoute(overrides: Partial<ComputedRoute> = {}): ComputedRoute {
   return {
     id: overrides.id ?? 'route-1',
-    title: overrides.title ?? 'Testroute',
-    summary: overrides.summary ?? 'Zusammenfassung',
+    label: overrides.label ?? 'Testroute',
+    subtitle: overrides.subtitle ?? 'Zusammenfassung',
     legs: overrides.legs ?? [makeLeg()],
     totalDurationMin: overrides.totalDurationMin ?? 120,
     totalDistanceKm: overrides.totalDistanceKm ?? 100,
@@ -68,11 +68,15 @@ function makeRoute(overrides: Partial<ComputedRoute> = {}): ComputedRoute {
     busDistanceKm: overrides.busDistanceKm ?? 0,
     totalElevationGainM: overrides.totalElevationGainM ?? 0,
     transferCount: overrides.transferCount ?? 0,
+    departTime: overrides.departTime ?? '10:00',
+    arriveTime: overrides.arriveTime ?? '12:00',
+    co2TripKg: overrides.co2TripKg ?? 3.2,
+    co2CarKg: overrides.co2CarKg ?? 16.5,
+    co2SavedKg: overrides.co2SavedKg ?? 13.3,
+    crossBorder: overrides.crossBorder ?? false,
     countries: overrides.countries ?? ['DE'],
-    overallStatus: overrides.overallStatus ?? 'good',
-    bikeWarnings: overrides.bikeWarnings ?? [],
-    departureTime: overrides.departureTime ?? '10:00',
-    arrivalTime: overrides.arrivalTime ?? '12:00',
+    bikeFriendlyScore: overrides.bikeFriendlyScore ?? 'hoch',
+    warnings: overrides.warnings ?? [],
     ...overrides,
   };
 }
@@ -80,8 +84,11 @@ function makeRoute(overrides: Partial<ComputedRoute> = {}): ComputedRoute {
 describe('buildEarlyExitScenicBikeRoute', () => {
   it('Freiburg -> Tonbach: picks Achern Bahnhof on RE7 over Forbach after Rastatt loop', async () => {
     const toTonbach: RouteEndpoint = {
+      kind: 'custom',
       id: 'tonbach',
       name: 'Tonbach',
+      shortName: 'Tonbach',
+      subtitle: 'Baiersbronn (DE)',
       coordinates: [8.3568, 48.5326],
       country: 'DE',
     };
@@ -141,8 +148,11 @@ describe('buildEarlyExitScenicBikeRoute', () => {
 
   it('Tonbach -> Schluchsee: prefers Freiburg Hauptbahnhof over nearby suburban Denzlingen', async () => {
     const toSchluchsee: RouteEndpoint = {
+      kind: 'custom',
       id: 'schluchsee-aha',
       name: 'Schluchsee Aha',
+      shortName: 'Schluchsee',
+      subtitle: 'Hochschwarzwald (DE)',
       coordinates: [8.1445, 47.8266],
       country: 'DE',
     };
@@ -200,8 +210,11 @@ describe('buildEarlyExitScenicBikeRoute', () => {
 
   it('returns null when no intermediate stop lies within 12–65 km crow-flies', async () => {
     const toTarget: RouteEndpoint = {
+      kind: 'custom',
       id: 'target',
       name: 'Zielort',
+      shortName: 'Zielort',
+      subtitle: 'Test (DE)',
       coordinates: [8.0752, 48.6311],
       country: 'DE',
     };
@@ -339,7 +352,7 @@ describe('Bus filter for Cargo / E-Bike / non-folding bikes', () => {
       legs: [
         makeLeg({
           mode: 'bus',
-          bikeCarriage: { allowed: false, reservationRequired: false, costHint: 'Nein', status: 'warning' },
+          bikeCarriage: { allowed: false, rating: 'restricted', cost: 'Nein', notes: 'Kein Rad' },
         }),
       ],
     });
@@ -362,7 +375,7 @@ describe('Bus filter for Cargo / E-Bike / non-folding bikes', () => {
       legs: [
         makeLeg({
           mode: 'bus',
-          bikeCarriage: { allowed: true, reservationRequired: true, costHint: 'Radträger', status: 'good' },
+          bikeCarriage: { allowed: true, rating: 'good', cost: 'Radträger', notes: 'Mit Reservierung' },
         }),
       ],
     });
@@ -372,7 +385,7 @@ describe('Bus filter for Cargo / E-Bike / non-folding bikes', () => {
       legs: [
         makeLeg({
           mode: 'bus',
-          bikeCarriage: { allowed: false, reservationRequired: false, costHint: 'Nein', status: 'warning' },
+          bikeCarriage: { allowed: false, rating: 'restricted', cost: 'Nein', notes: 'Kein Rad' },
         }),
       ],
     });
@@ -393,8 +406,8 @@ describe('DB and SBB deep-link generation (exporters.ts)', () => {
       legs: [makeLeg({ bookingProvider: 'db', departTime: '09:15' })],
     });
     const links = getBookingLinks(route, emptyNodeMap, '2026-12-27', '09:00', true, {
-      from: { name: 'Freiburg (Breisgau) Hbf', dbId: '8000107' },
-      to: { name: 'Bludenz', dbId: '8100067' },
+      from: { name: 'Freiburg (Breisgau) Hbf', dbId: '8000107', source: 'index' },
+      to: { name: 'Bludenz', dbId: '8100067', source: 'index' },
       transitDepartTime: '09:15',
     });
 
@@ -414,15 +427,15 @@ describe('DB and SBB deep-link generation (exporters.ts)', () => {
       legs: [makeLeg({ bookingProvider: 'db', departTime: '08:30' })],
     });
     const linksNoBike = getBookingLinks(route, emptyNodeMap, '2026-12-27', '08:00', false, {
-      from: { name: 'Freiburg Hbf', dbId: '8000107' },
-      to: { name: 'Offenburg', dbId: '8000290' },
+      from: { name: 'Freiburg Hbf', dbId: '8000107', source: 'index' },
+      to: { name: 'Offenburg', dbId: '8000290', source: 'index' },
       transitDepartTime: '08:30',
     });
     expect(linksNoBike.find((l) => l.provider === 'Deutsche Bahn')?.url).toContain('fm=false');
 
     const linksNoIds = getBookingLinks(route, emptyNodeMap, '2026-12-27', '08:00', true, {
-      from: { name: 'Unbekannt A' },
-      to: { name: 'Unbekannt B' },
+      from: { name: 'Unbekannt A', source: 'index' },
+      to: { name: 'Unbekannt B', source: 'index' },
     });
     const fallbackDb = linksNoIds.find((l) => l.provider === 'Deutsche Bahn');
     expect(fallbackDb?.url).toBe('https://www.bahn.de/');
@@ -435,8 +448,8 @@ describe('DB and SBB deep-link generation (exporters.ts)', () => {
       legs: [makeLeg({ bookingProvider: 'sbb', departTime: '14:22' })],
     });
     const links = getBookingLinks(route, emptyNodeMap, '2026-12-27', '14:00', true, {
-      from: { name: 'Basel SBB', sbbId: '8500010' },
-      to: { name: 'Grindelwald', sbbId: '8507380' },
+      from: { name: 'Basel SBB', sbbId: '8500010', source: 'index' },
+      to: { name: 'Grindelwald', sbbId: '8507380', source: 'index' },
       transitDepartTime: '14:22',
     });
 
@@ -457,8 +470,8 @@ describe('DB and SBB deep-link generation (exporters.ts)', () => {
       legs: [makeLeg({ bookingProvider: 'oebb', departTime: '11:05' })],
     });
     const links = getBookingLinks(route, emptyNodeMap, '2026-12-27', '11:00', true, {
-      from: { name: 'Bludenz', dbId: '8100067' },
-      to: { name: 'Innsbruck Hbf', dbId: '8100108' },
+      from: { name: 'Bludenz', dbId: '8100067', source: 'index' },
+      to: { name: 'Innsbruck Hbf', dbId: '8100108', source: 'index' },
     });
 
     const oebb = links.find((l) => l.provider === 'ÖBB (AT)');

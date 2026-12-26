@@ -2895,6 +2895,81 @@ export default function App() {
           setSequencePickTarget(null);
         }}
         onToggleKnowledgeOverlay={() => setShowKnowledgeOverlay((v) => !v)}
+        onOverrideRouteSegment={(leg, _legIndex, targetMode) => {
+          const coords = leg.geometry;
+          if (!coords || coords.length < 2) return;
+          const startCoord = coords[0];
+          const endCoord = coords[coords.length - 1];
+
+          const approxDistKm = (a: [number, number], b: [number, number]) => {
+            const R = 6371;
+            const dLat = ((b[1] - a[1]) * Math.PI) / 180;
+            const dLng = ((b[0] - a[0]) * Math.PI) / 180;
+            const s1 = Math.sin(dLat / 2);
+            const s2 = Math.sin(dLng / 2);
+            const h =
+              s1 * s1 +
+              Math.cos((a[1] * Math.PI) / 180) *
+                Math.cos((b[1] * Math.PI) / 180) *
+                s2 *
+                s2;
+            return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+          };
+
+          const makeEp = (
+            nodeId: string,
+            labelOverride: string | undefined,
+            coord: [number, number],
+            tag: string
+          ): RouteEndpoint => {
+            const known = nodeMap.get(nodeId);
+            if (known) return nodeToEndpoint(known);
+            const name = (labelOverride || nodeId || tag).trim();
+            return {
+              kind: 'custom',
+              id: `seg-${tag}-${coord[0].toFixed(4)}-${coord[1].toFixed(4)}`,
+              name,
+              shortName: name.split(',')[0].slice(0, 26),
+              subtitle: 'Streckenpunkt aus Karte',
+              country: inferCountryFromCoords(coord[0], coord[1]),
+              coordinates: coord,
+            };
+          };
+
+          const nearStart = approxDistKm(startCoord, fromEndpoint.coordinates) < 0.8;
+          const nearEnd = approxDistKm(endCoord, toEndpoint.coordinates) < 0.8;
+          const segStartEp = makeEp(leg.fromNodeId, leg.fromLabelOverride, startCoord, 'start');
+          const segEndEp = makeEp(leg.toNodeId, leg.toLabelOverride, endCoord, 'end');
+
+          if (targetMode === 'bike' && profile === 'walk') {
+            setProfile('bike');
+          }
+
+          if (nearStart && nearEnd) {
+            setViaStops([]);
+            setViaFinalMode(targetMode);
+          } else if (nearStart) {
+            setViaStops([
+              { id: `via-${Date.now()}-end`, endpoint: segEndEp, incomingMode: targetMode },
+            ]);
+            setViaFinalMode('auto');
+          } else if (nearEnd) {
+            setViaStops([
+              { id: `via-${Date.now()}-start`, endpoint: segStartEp, incomingMode: 'auto' },
+            ]);
+            setViaFinalMode(targetMode);
+          } else {
+            setViaStops([
+              { id: `via-${Date.now()}-start`, endpoint: segStartEp, incomingMode: 'auto' },
+              { id: `via-${Date.now()}-end`, endpoint: segEndEp, incomingMode: targetMode },
+            ]);
+            setViaFinalMode('auto');
+          }
+
+          setActiveWeekendTourId(null);
+          setSelectedSequenceId(null);
+          setMobileSheetSnap('peek');
+        }}
         onSelectSequence={(seqId) => {
           setSelectedSequenceId(seqId);
           setSequencePickTarget(null);

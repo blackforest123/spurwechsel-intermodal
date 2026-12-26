@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import {
   AlertTriangle,
+  Bike,
   Compass,
   Crosshair,
   ExternalLink,
@@ -10,6 +11,7 @@ import {
   Layers,
   MapPin,
   Share2,
+  TrainFront,
   X,
 } from 'lucide-react';
 import { getDesignTokens, getModeColorMap } from '../lib/designTokens';
@@ -18,7 +20,9 @@ import type {
   KnowledgeGraph,
   KnowledgeNode,
   RouteEndpoint,
+  RouteLeg,
   TourSequence,
+  ViaSegmentMode,
   ViaStop,
   WeekendTour,
 } from '../types/graph';
@@ -47,7 +51,25 @@ interface MapViewProps {
   onSetEndNode: (node: KnowledgeNode) => void;
   onSelectSequence: (sequenceId: string | null) => void;
   onShareSequenceGpx?: (sequence: TourSequence) => void;
+  onOverrideRouteSegment?: (
+    leg: RouteLeg,
+    legIndex: number,
+    targetMode: Exclude<ViaSegmentMode, 'auto'>
+  ) => void;
   onMapClickLocation: (lng: number, lat: number) => void;
+}
+
+interface HoveredSegment {
+  legIndex: number;
+  leg: RouteLeg;
+  x: number;
+  y: number;
+  placeBelow: boolean;
+  fromLabel: string;
+  toLabel: string;
+  modeLabel: string;
+  badgeTone: 'rail' | 'bike' | 'overnight' | 'event';
+  coordinates: [number, number];
 }
 
 interface HoveredPin {
@@ -277,6 +299,43 @@ function buildActiveRouteGeoJson(
   };
 }
 
+function buildRouteJunctionsGeoJson(
+  route: ComputedRoute | null
+): GeoJSON.FeatureCollection {
+  if (!route || route.legs.length < 2) {
+    return { type: 'FeatureCollection', features: [] };
+  }
+  const tokens = getDesignTokens();
+  const modeColors = getModeColorMap(tokens);
+  const features: GeoJSON.Feature[] = [];
+  for (let i = 1; i < route.legs.length; i += 1) {
+    const leg = route.legs[i];
+    const pt = leg.geometry?.[0];
+    if (!pt || pt.length < 2) continue;
+    features.push({
+      type: 'Feature',
+      properties: {
+        legIndex: i,
+        mode: leg.mode,
+        color: modeColors[leg.mode] || tokens.inkCharcoal,
+      },
+      geometry: {
+        type: 'Point',
+        coordinates: pt,
+      },
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+function legModeLabel(mode: RouteLeg['mode']): string {
+  if (mode === 'rail') return 'Bahn';
+  if (mode === 'sbahn') return 'S-Bahn';
+  if (mode === 'bus') return 'Bus';
+  if (mode === 'bike') return 'Rad';
+  return 'Fuß';
+}
+
 export default function MapView({
   graph,
   customDestinationNodes,
@@ -300,6 +359,7 @@ export default function MapView({
   onSetEndNode,
   onSelectSequence,
   onShareSequenceGpx,
+  onOverrideRouteSegment,
   onMapClickLocation,
 }: MapViewProps) {
   const stageRef = useRef<HTMLElement | null>(null);
@@ -308,20 +368,43 @@ export default function MapView({
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const fallbackAppliedRef = useRef(false);
   const mapClickCbRef = useRef(onMapClickLocation);
+  const activeRouteRef = useRef<ComputedRoute | null>(activeRoute);
+  const activeWeekendTourRef = useRef<WeekendTour | null>(activeWeekendTour);
+  const nodeNameLookupRef = useRef<Map<string, string>>(new Map());
   const hoverCloseTimerRef = useRef<number | null>(null);
+  const segmentCloseTimerRef = useRef<number | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
   const [hoveredPin, setHoveredPin] = useState<HoveredPin | null>(null);
+  const [hoveredSegment, setHoveredSegment] = useState<HoveredSegment | null>(null);
 
   useEffect(() => {
     mapClickCbRef.current = onMapClickLocation;
   }, [onMapClickLocation]);
 
   useEffect(() => {
+    activeRouteRef.current = activeRoute;
+  }, [activeRoute]);
+
+  useEffect(() => {
+    activeWeekendTourRef.current = activeWeekendTour;
+  }, [activeWeekendTour]);
+
+  useEffect(() => {
+    const map = new Map<string, string>();
+    for (const n of graph.nodes) map.set(n.id, n.short_name || n.name);
+    for (const n of customDestinationNodes) map.set(n.id, n.short_name || n.name);
+    map.set(fromEndpoint.id, fromEndpoint.shortName || fromEndpoint.name);
+    map.set(toEndpoint.id, toEndpoint.shortName || toEndpoint.name);
+    nodeNameLookupRef.current = map;
+  }, [graph.nodes, customDestinationNodes, fromEndpoint, toEndpoint]);
+
+  useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     if (isModalOpen) {
       setHoveredPin(null);
+      setHoveredSegment(null);
       map.scrollZoom.disable();
       map.dragPan.disable();
       map.touchZoomRotate.disable();
@@ -335,6 +418,24 @@ export default function MapView({
       map.boxZoom.enable();
     }
   }, [isModalOpen, mapReady]);
+
+  const cancelCloseSegment = useCallback(() => {
+    if (segmentCloseTimerRef.current !== null) {
+      window.clearTimeout(segmentCloseTimerRef.current);
+      segmentCloseTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleCloseSegment = useCallback(
+    (delayMs = 180) => {
+      cancelCloseSegment();
+      segmentCloseTimerRef.current = window.setTimeout(() => {
+        setHoveredSegment(null);
+        segmentCloseTimerRef.current = null;
+      }, delayMs);
+    },
+    [cancelCloseSegment]
+  );
 
   const cancelCloseHover = useCallback(() => {
     if (hoverCloseTimerRef.current !== null) {
@@ -375,8 +476,21 @@ export default function MapView({
   );
 
   useEffect(() => {
-    return () => cancelCloseHover();
-  }, [cancelCloseHover]);
+    return () => {
+      cancelCloseHover();
+      cancelCloseSegment();
+    };
+  }, [cancelCloseHover, cancelCloseSegment]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !map.getLayer('active-route-highlight')) return;
+    map.setFilter('active-route-highlight', [
+      '==',
+      ['get', 'legIndex'],
+      hoveredSegment ? hoveredSegment.legIndex : -1,
+    ]);
+  }, [hoveredSegment, mapReady]);
 
   // Initialize MapLibre instance once
   useEffect(() => {
@@ -464,6 +578,58 @@ export default function MapView({
         });
       }
 
+      if (!map.getLayer('active-route-highlight')) {
+        map.addLayer({
+          id: 'active-route-highlight',
+          type: 'line',
+          source: 'active-route',
+          filter: ['==', ['get', 'legIndex'], -1],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': ['get', 'color'],
+            'line-width': 9,
+            'line-opacity': 0.95,
+          },
+        });
+      }
+
+      if (!map.getLayer('active-route-hit')) {
+        map.addLayer({
+          id: 'active-route-hit',
+          type: 'line',
+          source: 'active-route',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': getDesignTokens().inkCharcoal,
+            'line-width': 18,
+            'line-opacity': 0.001,
+          },
+        });
+      }
+
+      if (!map.getSource('active-route-junctions')) {
+        map.addSource('active-route-junctions', {
+          type: 'geojson',
+          data: buildRouteJunctionsGeoJson(activeRouteRef.current),
+        });
+      }
+
+      if (!map.getLayer('active-route-junctions-layer')) {
+        const t = getDesignTokens();
+        map.addLayer({
+          id: 'active-route-junctions-layer',
+          type: 'circle',
+          source: 'active-route-junctions',
+          paint: {
+            'circle-radius': 5.5,
+            'circle-color': t.surfaceWhite,
+            'circle-stroke-width': 3,
+            'circle-stroke-color': ['get', 'color'],
+            'circle-opacity': 1,
+          },
+        });
+      }
+
       if (!map.getSource('bike-infra')) {
         map.addSource('bike-infra', {
           type: 'geojson',
@@ -507,8 +673,60 @@ export default function MapView({
       map.getCanvas().style.cursor = '';
     });
 
+    map.on('mousemove', 'active-route-hit', (evt) => {
+      if (activeWeekendTourRef.current) return;
+      const route = activeRouteRef.current;
+      const feat = evt.features?.[0];
+      if (!route || !feat) return;
+      const legIndex = Number(feat.properties?.legIndex);
+      if (!Number.isInteger(legIndex) || legIndex < 0 || legIndex >= route.legs.length) return;
+      const leg = route.legs[legIndex];
+      const stage = stageRef.current;
+      if (!stage) return;
+
+      map.getCanvas().style.cursor = 'pointer';
+      cancelCloseSegment();
+      setHoveredPin(null);
+
+      const width = stage.clientWidth || 640;
+      const clampedX = Math.max(136, Math.min(width - 136, evt.point.x));
+      const placeBelow = evt.point.y < 165;
+      const lookup = nodeNameLookupRef.current;
+      const fromLabel =
+        leg.fromLabelOverride || lookup.get(leg.fromNodeId) || 'Start';
+      const toLabel =
+        leg.toLabelOverride || lookup.get(leg.toNodeId) || 'Ziel';
+      const badgeTone: HoveredSegment['badgeTone'] =
+        leg.mode === 'rail' || leg.mode === 'sbahn'
+          ? 'rail'
+          : leg.mode === 'bus'
+            ? 'event'
+            : leg.mode === 'bike'
+              ? 'bike'
+              : 'overnight';
+
+      setHoveredSegment({
+        legIndex,
+        leg,
+        x: clampedX,
+        y: evt.point.y,
+        placeBelow,
+        fromLabel,
+        toLabel,
+        modeLabel: legModeLabel(leg.mode),
+        badgeTone,
+        coordinates: [evt.lngLat.lng, evt.lngLat.lat],
+      });
+    });
+
+    map.on('mouseleave', 'active-route-hit', () => {
+      map.getCanvas().style.cursor = '';
+      scheduleCloseSegment(180);
+    });
+
     map.on('movestart', () => {
       setHoveredPin(null);
+      setHoveredSegment(null);
     });
 
     map.on('click', (evt) => {
@@ -603,10 +821,17 @@ export default function MapView({
     if (!map || !mapReady) return;
 
     setHoveredPin(null);
+    setHoveredSegment(null);
 
     const source = map.getSource('active-route') as maplibregl.GeoJSONSource | undefined;
     if (source) {
       source.setData(buildActiveRouteGeoJson(activeRoute, activeWeekendTour, selectedSequenceId));
+    }
+    const junctionSource = map.getSource('active-route-junctions') as maplibregl.GeoJSONSource | undefined;
+    if (junctionSource) {
+      junctionSource.setData(
+        activeWeekendTour ? { type: 'FeatureCollection', features: [] } : buildRouteJunctionsGeoJson(activeRoute)
+      );
     }
 
     if (activeWeekendTour) {
@@ -1307,6 +1532,81 @@ export default function MapView({
         </div>
       )}
 
+      {hoveredSegment && !hoveredPin && (
+        <div
+          className={`map-hover-card${hoveredSegment.placeBelow ? ' map-hover-card--below' : ''}`}
+          style={{ left: hoveredSegment.x, top: hoveredSegment.y }}
+          role="dialog"
+          aria-label={`Etappe ${hoveredSegment.fromLabel} nach ${hoveredSegment.toLabel}`}
+          onMouseEnter={cancelCloseSegment}
+          onMouseLeave={() => scheduleCloseSegment(160)}
+        >
+          <div className="map-hover-top">
+            <span className={`map-hover-badge map-hover-badge--${hoveredSegment.badgeTone}`}>
+              {hoveredSegment.modeLabel}
+              {hoveredSegment.leg.lineName ? ` · ${hoveredSegment.leg.lineName}` : ''}
+            </span>
+          </div>
+
+          <strong className="map-hover-title">
+            {hoveredSegment.fromLabel} → {hoveredSegment.toLabel}
+          </strong>
+          <span className="map-hover-sub">
+            {hoveredSegment.leg.durationMin} Min. · {hoveredSegment.leg.distanceKm.toFixed(1)} km ·{' '}
+            {hoveredSegment.leg.departTime}–{hoveredSegment.leg.arriveTime}
+          </span>
+
+          {(hoveredSegment.leg.mode === 'bike' || hoveredSegment.leg.mode === 'walk') &&
+          hoveredSegment.leg.elevationGainM > 0 ? (
+            <p className="map-hover-info">↗ {hoveredSegment.leg.elevationGainM} hm</p>
+          ) : hoveredSegment.leg.bikeCarriage?.cost ? (
+            <p className="map-hover-info">
+              Radmitnahme: {hoveredSegment.leg.bikeCarriage.cost}
+            </p>
+          ) : null}
+
+          <div className="map-hover-actions">
+            {onOverrideRouteSegment &&
+              (hoveredSegment.leg.mode === 'rail' ||
+                hoveredSegment.leg.mode === 'sbahn' ||
+                hoveredSegment.leg.mode === 'bus') && (
+                <button
+                  type="button"
+                  className="map-hover-btn map-hover-btn--primary"
+                  onClick={() => {
+                    onOverrideRouteSegment(hoveredSegment.leg, hoveredSegment.legIndex, 'bike');
+                    setHoveredSegment(null);
+                  }}
+                >
+                  <Bike size={11} /> Per Rad statt{' '}
+                  {hoveredSegment.leg.mode === 'bus' ? 'Bus' : 'Zug'}
+                </button>
+              )}
+            {onOverrideRouteSegment &&
+              (hoveredSegment.leg.mode === 'bike' || hoveredSegment.leg.mode === 'walk') && (
+                <button
+                  type="button"
+                  className="map-hover-btn map-hover-btn--primary"
+                  onClick={() => {
+                    onOverrideRouteSegment(hoveredSegment.leg, hoveredSegment.legIndex, 'transit');
+                    setHoveredSegment(null);
+                  }}
+                >
+                  <TrainFront size={11} /> Per Bahn statt{' '}
+                  {hoveredSegment.leg.mode === 'walk' ? 'Fuß' : 'Rad'}
+                </button>
+              )}
+            <a
+              className="map-hover-btn"
+              href={`osmandmaps://?lat=${hoveredSegment.coordinates[1].toFixed(6)}&lon=${hoveredSegment.coordinates[0].toFixed(6)}&z=13&title=${encodeURIComponent(`${hoveredSegment.fromLabel} → ${hoveredSegment.toLabel}`)}`}
+              title="Punkt direkt in OsmAnd Maps auf dem Smartphone öffnen"
+            >
+              <ExternalLink size={11} /> OsmAnd
+            </a>
+          </div>
+        </div>
+      )}
+
       {mapError && (
         <div role="alert" className="alert-banner alert-banner--warning map-error-toast">
           <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
@@ -1332,7 +1632,7 @@ export default function MapView({
           Bus
         </span>
         <span className="map-legend-hint" style={{ color: 'var(--ink-muted)', fontWeight: 500 }}>
-          · Pin-Hover: Infos &amp; Schnellaktionen · Kartenklick: freier Punkt
+          · Pin-Hover: Infos &amp; Aktionen · Strecken-Hover: Etappe wechseln
         </span>
       </div>
     </section>
