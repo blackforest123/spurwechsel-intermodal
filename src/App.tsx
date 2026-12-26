@@ -977,7 +977,13 @@ export default function App() {
         <header className="brand-header">
           <div className="brand-title-group" style={{ minWidth: 0 }}>
             <div className="brand-mark" aria-hidden="true">
-              <Route size={20} />
+              <img
+                src="./brand/app-icon.svg"
+                alt=""
+                width={36}
+                height={36}
+                className="brand-mark-img"
+              />
             </div>
             <div style={{ minWidth: 0 }}>
               <h1>Spurwechsel</h1>

@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="MODUM Spurwechsel app icon">
+  <title>MODUM Spurwechsel App Icon</title>
+  <defs>
+    <clipPath id="modum-squircle">
+      <rect x="0" y="0" width="512" height="512" rx="112" ry="112" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#modum-squircle)">
+    <!-- Solid Alpine Forest backdrop -->
+    <rect width="512" height="512" fill="#0F4C3E" />
+    <!-- Subtle topographic contour arcs (ecoEmerald, calm texture) -->
+    <path
+      d="M-40 398C92 316 184 446 312 362C412 296 468 332 552 290"
+      fill="none"
+      stroke="#10B981"
+      stroke-width="6"
+      stroke-opacity="0.16"
+    />
+    <path
+      d="M-40 448C104 374 206 484 342 408C428 360 478 386 552 356"
+      fill="none"
+      stroke="#10B981"
+      stroke-width="5"
+      stroke-opacity="0.11"
+    />
+    <path
+      d="M-40 144C82 96 172 178 298 112C390 64 468 106 552 72"
+      fill="none"
+      stroke="#F8FAFC"
+      stroke-width="4"
+      stroke-opacity="0.06"
+    />
+
+    <!-- Safe-zone centered MODUM Spurwechsel M-geometry (92..420) -->
+    <!-- Subtle cleanSlate rail guide accent on the left anchor -->
+    <path
+      d="M126 356V160"
+      fill="none"
+      stroke="#F8FAFC"
+      stroke-width="46"
+      stroke-linecap="round"
+      stroke-opacity="0.96"
+    />
+    <!-- Left-to-center rail switch diagonal (transitCyan) -->
+    <path
+      d="M126 160L256 290"
+      fill="none"
+      stroke="#0284C7"
+      stroke-width="46"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <!-- Thin cleanSlate inner rail line hint for instant transit identity -->
+    <path
+      d="M168 202L224 258"
+      fill="none"
+      stroke="#F8FAFC"
+      stroke-width="8"
+      stroke-linecap="round"
+      stroke-opacity="0.45"
+    />
+    <!-- Right active bike & trail path (ecoEmerald) -->
+    <path
+      d="M256 290L386 160V356"
+      fill="none"
+      stroke="#10B981"
+      stroke-width="46"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <!-- Central intermodal transfer node (hubAmber with alpineForest ring & cleanSlate core) -->
+    <circle
+      cx="256"
+      cy="290"
+      r="46"
+      fill="#F59E0B"
+      stroke="#0F4C3E"
+      stroke-width="18"
+    />
+    <circle cx="256" cy="290" r="14" fill="#F8FAFC" />
+  </g>
+</svg>

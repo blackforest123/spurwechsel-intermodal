@@ -12,6 +12,7 @@ import {
   Share2,
   X,
 } from 'lucide-react';
+import { getDesignTokens, getModeColorMap } from '../lib/designTokens';
 import type {
   ComputedRoute,
   KnowledgeGraph,
@@ -134,13 +135,7 @@ function endpointAsVirtualNode(ep: RouteEndpoint): KnowledgeNode {
   };
 }
 
-const MODE_COLORS: Record<string, string> = {
-  rail: '#1d4e78',
-  sbahn: '#2e6ea3',
-  bike: '#c05a2b',
-  walk: '#2d6a4f',
-  bus: '#9a6116',
-};
+// Mode colors are read dynamically from design/tokens.css via getModeColorMap().
 
 const OSM_RASTER_FALLBACK_STYLE: maplibregl.StyleSpecification = {
   version: 8,
@@ -164,6 +159,8 @@ const OSM_RASTER_FALLBACK_STYLE: maplibregl.StyleSpecification = {
 };
 
 function buildBaseNetworkGeoJson(graph: KnowledgeGraph): GeoJSON.FeatureCollection {
+  const tokens = getDesignTokens();
+  const modeColors = getModeColorMap(tokens);
   return {
     type: 'FeatureCollection',
     features: graph.edges.map((edge) => ({
@@ -171,7 +168,7 @@ function buildBaseNetworkGeoJson(graph: KnowledgeGraph): GeoJSON.FeatureCollecti
       properties: {
         id: edge.id,
         mode: edge.mode,
-        color: MODE_COLORS[edge.mode] || '#45564c',
+        color: modeColors[edge.mode] || tokens.inkCharcoal,
       },
       geometry: {
         type: 'LineString',
@@ -186,6 +183,8 @@ function buildActiveRouteGeoJson(
   weekendTour: WeekendTour | null,
   selectedSequenceId: string | null
 ): GeoJSON.FeatureCollection {
+  const tokens = getDesignTokens();
+  const modeColors = getModeColorMap(tokens);
   if (weekendTour) {
     const sequences =
       weekendTour.sequences && weekendTour.sequences.length > 0
@@ -213,13 +212,13 @@ function buildActiveRouteGeoJson(
         if (!coords) continue;
 
         const isSelected = !selectedSequenceId || seq.id === selectedSequenceId;
-        const activeColor = seq.kind === 'transit' ? '#1d4e78' : '#c05a2b';
+        const activeColor = seq.kind === 'transit' ? tokens.transitCyan : tokens.ecoEmerald;
         features.push({
           type: 'Feature',
           properties: {
             edgeId: seq.id,
             mode: seq.kind === 'transit' ? 'rail' : 'bike',
-            color: isSelected ? activeColor : '#94a3b8',
+            color: isSelected ? activeColor : tokens.mutedSlate,
             legIndex: seq.order,
           },
           geometry: {
@@ -242,7 +241,7 @@ function buildActiveRouteGeoJson(
           properties: {
             edgeId: weekendTour.id,
             mode: 'bike',
-            color: '#c05a2b',
+            color: tokens.ecoEmerald,
             legIndex: 0,
           },
           geometry: {
@@ -263,7 +262,7 @@ function buildActiveRouteGeoJson(
       properties: {
         edgeId: leg.edgeId,
         mode: leg.mode,
-        color: MODE_COLORS[leg.mode] || '#1b4332',
+        color: modeColors[leg.mode] || tokens.alpineForest,
         legIndex: index,
       },
       geometry: {
@@ -438,7 +437,7 @@ export default function MapView({
           source: 'active-route',
           layout: { 'line-cap': 'round', 'line-join': 'round' },
           paint: {
-            'line-color': '#ffffff',
+            'line-color': getDesignTokens().surfaceWhite,
             'line-width': 8.5,
             'line-opacity': 0.95,
           },
@@ -1038,7 +1037,7 @@ export default function MapView({
               style={{
                 border: 'none',
                 background: 'rgba(255,255,255,0.2)',
-                color: '#ffffff',
+                color: 'var(--color-surface-white)',
                 borderRadius: 99,
                 width: 20,
                 height: 20,
@@ -1160,19 +1159,19 @@ export default function MapView({
 
       <div className="map-legend" aria-label="Kartenlegende">
         <span className="legend-item">
-          <span className="legend-swatch" style={{ background: '#1d4e78' }} />
+          <span className="legend-swatch" style={{ background: 'var(--color-transit-cyan)' }} />
           Bahn
         </span>
         <span className="legend-item">
-          <span className="legend-swatch" style={{ background: '#c05a2b' }} />
+          <span className="legend-swatch" style={{ background: 'var(--color-eco-emerald)' }} />
           Rad
         </span>
         <span className="legend-item">
-          <span className="legend-swatch" style={{ background: '#2d6a4f' }} />
+          <span className="legend-swatch" style={{ background: 'var(--color-alpine-forest)' }} />
           Fuß
         </span>
         <span className="legend-item">
-          <span className="legend-swatch" style={{ background: '#9a6116' }} />
+          <span className="legend-swatch" style={{ background: 'var(--color-hub-amber)' }} />
           Bus
         </span>
         <span style={{ color: 'var(--ink-muted)', fontWeight: 500 }}>

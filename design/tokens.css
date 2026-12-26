@@ -1,0 +1,12 @@
+:root {
+  --color-alpine-forest: #0f4c3e;
+  --color-eco-emerald: #10b981;
+  --color-transit-cyan: #0284c7;
+  --color-hub-amber: #f59e0b;
+  --color-clean-slate: #f8fafc;
+  --color-ink-charcoal: #0f172a;
+  --color-surface-white: #ffffff;
+  --color-alert-crimson: #dc2626;
+  --font-sans: "Inter", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}

@@ -234,8 +234,8 @@ export default function LegalModal({
                       style={{
                         padding: '6px 10px',
                         fontSize: '0.73rem',
-                        background: '#b3261e',
-                        borderColor: '#b3261e',
+                        background: 'var(--color-alert-crimson)',
+                        borderColor: 'var(--color-alert-crimson)',
                       }}
                       onClick={handleConfirmDelete}
                     >

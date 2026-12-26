@@ -1,41 +1,44 @@
 :root {
-  --surface-canvas: #f4f1ea;
-  --surface-card: #ffffff;
-  --surface-subtle: #ebe6dc;
-  --surface-elevated: #faf8f4;
-  --border-subtle: #dcd6c9;
-  --border-strong: #c2b9a8;
+  /* Semantic aliases derived strictly from design/tokens.css (Single Source of Truth) */
+  --surface-canvas: var(--color-clean-slate);
+  --surface-card: var(--color-surface-white);
+  --surface-subtle: color-mix(in srgb, var(--color-ink-charcoal) 6%, var(--color-clean-slate));
+  --surface-elevated: color-mix(in srgb, var(--color-surface-white) 72%, var(--color-clean-slate));
+  --border-subtle: color-mix(in srgb, var(--color-ink-charcoal) 12%, var(--color-surface-white));
+  --border-strong: color-mix(in srgb, var(--color-ink-charcoal) 22%, var(--color-surface-white));
 
-  --ink-primary: #18231d;
-  --ink-secondary: #45564c;
-  --ink-muted: #697970;
+  --ink-primary: var(--color-ink-charcoal);
+  --ink-secondary: color-mix(in srgb, var(--color-ink-charcoal) 74%, var(--color-surface-white));
+  --ink-muted: color-mix(in srgb, var(--color-ink-charcoal) 56%, var(--color-surface-white));
 
-  --pine-800: #143627;
-  --pine-700: #1b4332;
-  --pine-600: #2d6a4f;
-  --pine-100: #e2efe7;
+  --pine-800: color-mix(in srgb, var(--color-alpine-forest) 86%, var(--color-ink-charcoal));
+  --pine-700: var(--color-alpine-forest);
+  --pine-600: color-mix(in srgb, var(--color-eco-emerald) 60%, var(--color-alpine-forest));
+  --pine-100: color-mix(in srgb, var(--color-eco-emerald) 14%, var(--color-surface-white));
 
-  --rail-700: #1d4e78;
-  --rail-500: #2e6ea3;
-  --rail-100: #e5eff7;
+  --rail-700: color-mix(in srgb, var(--color-transit-cyan) 76%, var(--color-ink-charcoal));
+  --rail-500: var(--color-transit-cyan);
+  --rail-100: color-mix(in srgb, var(--color-transit-cyan) 11%, var(--color-surface-white));
 
-  --trail-700: #9f461d;
-  --trail-600: #c05a2b;
-  --trail-100: #faeae1;
+  --trail-700: color-mix(in srgb, var(--color-eco-emerald) 52%, var(--color-alpine-forest));
+  --trail-600: var(--color-eco-emerald);
+  --trail-100: color-mix(in srgb, var(--color-eco-emerald) 14%, var(--color-surface-white));
 
-  --bus-700: #87540f;
-  --bus-100: #fcf1db;
+  --bus-700: color-mix(in srgb, var(--color-hub-amber) 48%, var(--color-ink-charcoal));
+  --bus-100: color-mix(in srgb, var(--color-hub-amber) 14%, var(--color-surface-white));
 
-  --danger-700: #9c2b2b;
-  --danger-100: #fdeaea;
+  --danger-700: color-mix(in srgb, var(--color-alert-crimson) 76%, var(--color-ink-charcoal));
+  --danger-100: color-mix(in srgb, var(--color-alert-crimson) 11%, var(--color-surface-white));
 
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --shadow-sm: 0 1px 3px rgba(24, 35, 29, 0.07), 0 1px 2px rgba(24, 35, 29, 0.04);
-  --shadow-md: 0 10px 28px rgba(24, 35, 29, 0.12), 0 2px 6px rgba(24, 35, 29, 0.06);
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --shadow-sm:
+    0 1px 3px color-mix(in srgb, var(--color-ink-charcoal) 7%, transparent),
+    0 1px 2px color-mix(in srgb, var(--color-ink-charcoal) 4%, transparent);
+  --shadow-md:
+    0 10px 28px color-mix(in srgb, var(--color-ink-charcoal) 12%, transparent),
+    0 2px 6px color-mix(in srgb, var(--color-ink-charcoal) 6%, transparent);
 }
 
 *,
@@ -103,12 +106,17 @@ select {
 .brand-mark {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
-  background: var(--pine-700);
-  color: #f4f1ea;
+  border-radius: 9px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.brand-mark-img {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .brand-title-group h1 {
@@ -196,7 +204,7 @@ select {
 
 .field-row:focus-within {
   border-color: var(--pine-600);
-  background: #ffffff;
+  background: var(--color-surface-white);
 }
 
 .field-dot {
@@ -348,7 +356,7 @@ select {
 .preset-chip--active {
   background: var(--pine-700);
   border-color: var(--pine-700);
-  color: #ffffff;
+  color: var(--color-surface-white);
 }
 
 /* Alert Banner */
@@ -365,19 +373,19 @@ select {
 .alert-banner--warning {
   background: var(--bus-100);
   color: var(--bus-700);
-  border: 1px solid #ead2a0;
+  border: 1px solid color-mix(in srgb, var(--color-hub-amber) 42%, var(--color-surface-white));
 }
 
 .alert-banner--error {
   background: var(--danger-100);
   color: var(--danger-700);
-  border: 1px solid #ebc0c0;
+  border: 1px solid color-mix(in srgb, var(--color-alert-crimson) 38%, var(--color-surface-white));
 }
 
 .alert-banner--info {
   background: var(--pine-100);
   color: var(--pine-800);
-  border: 1px solid #bcd9c7;
+  border: 1px solid color-mix(in srgb, var(--color-eco-emerald) 38%, var(--color-surface-white));
 }
 
 /* Route Cards */
@@ -421,7 +429,7 @@ select {
 .route-option--selected {
   border-color: var(--pine-700);
   box-shadow: 0 0 0 1px var(--pine-700), var(--shadow-sm);
-  background: #fdfdfb;
+  background: var(--color-surface-white);
 }
 
 .route-option-top {
@@ -600,7 +608,7 @@ select {
   height: 10px;
   border-radius: 50%;
   border: 2px solid var(--pine-700);
-  background: #ffffff;
+  background: var(--color-surface-white);
   flex-shrink: 0;
 }
 
@@ -707,7 +715,7 @@ select {
 .btn--primary {
   background: var(--pine-700);
   border-color: var(--pine-700);
-  color: #ffffff;
+  color: var(--color-surface-white);
 }
 
 .btn--primary:hover:not(:disabled) {
@@ -760,7 +768,7 @@ select {
   position: relative;
   width: 100%;
   height: 100%;
-  background: #e5e8e2;
+  background: var(--surface-subtle);
 }
 
 .map-container {
@@ -802,7 +810,7 @@ select {
 
 .map-pill--active {
   background: var(--pine-700);
-  color: #ffffff;
+  color: var(--color-surface-white);
   border-color: var(--pine-700);
 }
 
@@ -854,7 +862,7 @@ select {
   height: 26px;
   padding: 0;
   border-radius: 999px;
-  border: 2px solid #ffffff;
+  border: 2px solid var(--color-surface-white);
   display: grid;
   place-items: center;
   font-family: var(--font-sans);
@@ -886,8 +894,8 @@ select {
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: #f59e0b;
-  border: 1.5px solid #ffffff;
+  background: var(--color-hub-amber);
+  border: 1.5px solid var(--color-surface-white);
 }
 
 .map-pin--start {
@@ -895,7 +903,7 @@ select {
   height: 28px;
   font-size: 0.74rem;
   background: var(--pine-700);
-  color: #ffffff;
+  color: var(--color-surface-white);
   z-index: 12;
 }
 
@@ -903,8 +911,8 @@ select {
   width: 28px;
   height: 28px;
   font-size: 0.74rem;
-  background: var(--trail-600);
-  color: #ffffff;
+  background: var(--trail-700);
+  color: var(--color-surface-white);
   z-index: 12;
 }
 
@@ -913,7 +921,7 @@ select {
   height: 25px;
   font-size: 0.66rem;
   background: var(--rail-700);
-  color: #ffffff;
+  color: var(--color-surface-white);
   z-index: 10;
 }
 
@@ -930,59 +938,59 @@ select {
 
 .map-pin--hub {
   background: var(--rail-700);
-  color: #ffffff;
+  color: var(--color-surface-white);
 }
 
 .map-pin--region {
-  background: #ffffff;
+  background: var(--color-surface-white);
   color: var(--pine-800);
   border-color: var(--pine-600);
 }
 
 .map-pin--poi {
-  background: #ffffff;
+  background: var(--color-surface-white);
   color: var(--trail-700);
   border-color: var(--trail-600);
 }
 
 .map-pin--accommodation {
-  background: #fdf6ec;
+  background: var(--bus-100);
   color: var(--bus-700);
-  border-color: #d79c3f;
+  border-color: color-mix(in srgb, var(--color-hub-amber) 72%, var(--color-ink-charcoal));
 }
 
 .map-pin--event {
-  background: #eaf1f8;
+  background: var(--rail-100);
   color: var(--rail-700);
   border-color: var(--rail-500);
 }
 
 .map-pin--custom_destination {
-  background: #fff6ec;
+  background: var(--trail-100);
   color: var(--trail-700);
   border-color: var(--trail-600);
 }
 
 .map-pin--seq-transit {
   background: var(--rail-700);
-  color: #ffffff;
+  color: var(--color-surface-white);
   z-index: 10;
 }
 
 .map-pin--seq-bike {
-  background: var(--trail-600);
-  color: #ffffff;
+  background: var(--trail-700);
+  color: var(--color-surface-white);
   z-index: 10;
 }
 
 .map-pin--seq-overnight {
   background: var(--pine-700);
-  color: #ffffff;
+  color: var(--color-surface-white);
   z-index: 11;
 }
 
 .map-pin--selected {
-  transform: scale(1.2);
+  scale: 1.2;
   box-shadow: 0 0 0 3px rgba(27, 67, 50, 0.3), 0 5px 14px rgba(24, 35, 29, 0.34);
   z-index: 20;
   opacity: 1;
@@ -1114,7 +1122,7 @@ select {
 .map-hover-btn--primary {
   background: var(--pine-700);
   border-color: var(--pine-700);
-  color: #ffffff;
+  color: var(--color-surface-white);
 }
 
 .map-hover-btn--primary:hover {
@@ -1258,7 +1266,7 @@ html.modal-open .map-stage {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  background: var(--surface-card, #ffffff);
+  background: var(--surface-card);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-md);
@@ -1280,7 +1288,7 @@ html.modal-open .map-stage {
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   margin: auto;
-  background: var(--surface-card, #ffffff);
+  background: var(--surface-card);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-md);
@@ -1298,7 +1306,7 @@ html.modal-open .map-stage {
   gap: 12px;
   padding: 14px 18px;
   border-bottom: 1px solid var(--border-subtle);
-  background: var(--surface-card, #ffffff);
+  background: var(--surface-card);
 }
 
 .modal-sheet > .modal-header > div {
@@ -1318,12 +1326,12 @@ html.modal-open .map-stage {
   overscroll-behavior: contain;
   touch-action: pan-y;
   padding: 14px 18px;
-  background: var(--surface-card, #ffffff);
+  background: var(--surface-card);
 }
 
 .modal-sheet > .modal-footer {
   flex: 0 0 auto;
-  background: var(--surface-card, #ffffff);
+  background: var(--surface-card);
 }
 
 @media (max-width: 640px) {
@@ -1345,7 +1353,7 @@ html.modal-open .map-stage {
 
 .journey-focus-box {
   background: var(--pine-700);
-  color: #ffffff;
+  color: var(--color-surface-white);
   border-radius: var(--radius-md);
   padding: 18px;
   display: flex;
@@ -1366,8 +1374,8 @@ html.modal-open .map-stage {
 }
 
 .code-preview {
-  background: #1a2420;
-  color: #e4ede8;
+  background: var(--color-ink-charcoal);
+  color: var(--color-clean-slate);
   border-radius: var(--radius-sm);
   padding: 12px;
   font-family: var(--font-mono);
@@ -1522,7 +1530,7 @@ html.modal-open .map-stage {
 .pin-pick-btn--active {
   background: var(--trail-600);
   border-color: var(--trail-600);
-  color: #ffffff;
+  color: var(--color-surface-white);
 }
 
 .place-dropdown {
@@ -1608,24 +1616,24 @@ html.modal-open .map-stage {
 /* Map Custom Markers & Pick Banner */
 .map-pill--picking {
   background: var(--trail-600);
-  color: #ffffff;
+  color: var(--color-surface-white);
   border-color: var(--trail-700);
 }
 
 .map-marker--custom_destination {
-  background: #fff6ec;
+  background: var(--trail-100);
   color: var(--trail-700);
   border-color: var(--trail-600);
 }
 
 .map-marker--free-a {
   background: var(--pine-600);
-  color: #ffffff;
+  color: var(--color-surface-white);
 }
 
 .map-marker--free-b {
-  background: var(--trail-600);
-  color: #ffffff;
+  background: var(--trail-700);
+  color: var(--color-surface-white);
 }
 
 .marker-comment-count {
@@ -1633,8 +1641,8 @@ html.modal-open .map-stage {
   font-size: 0.64rem;
   padding: 1px 5px;
   border-radius: 99px;
-  background: var(--trail-600);
-  color: #ffffff;
+  background: var(--trail-700);
+  color: var(--color-surface-white);
 }
 
 /* Comment System in HubInspector */
@@ -1680,7 +1688,7 @@ html.modal-open .map-stage {
 }
 
 .star-btn--active {
-  color: #c87b16;
+  color: var(--bus-700);
 }
 
 .comment-textarea {
@@ -1690,7 +1698,7 @@ html.modal-open .map-stage {
   padding: 8px 9px;
   font-family: inherit;
   font-size: 0.8rem;
-  background: #ffffff;
+  background: var(--color-surface-white);
   color: var(--ink-primary);
   resize: vertical;
   outline: none;
@@ -1708,7 +1716,7 @@ html.modal-open .map-stage {
   border-radius: 7px;
   padding: 7px 9px;
   font-size: 0.76rem;
-  background: #ffffff;
+  background: var(--color-surface-white);
   color: var(--ink-primary);
   outline: none;
 }
@@ -1770,7 +1778,7 @@ html.modal-open .map-stage {
 
 .sidebar-tab--active {
   background: var(--pine-700);
-  color: #ffffff;
+  color: var(--color-surface-white);
 }
 
 /* Weekend Tour Cards */
@@ -1803,14 +1811,14 @@ html.modal-open .map-stage {
 
 .map-marker--weekend-day {
   background: var(--trail-600);
-  color: #ffffff;
+  color: var(--color-surface-white);
   cursor: pointer;
 }
 
 .map-marker--weekend-active {
   background: var(--pine-700);
-  color: #ffffff;
-  border: 2px solid #ffffff;
+  color: var(--color-surface-white);
+  border: 2px solid var(--color-surface-white);
   box-shadow: 0 0 0 3px rgba(27, 67, 50, 0.35), var(--shadow-md);
   transform: scale(1.08);
   z-index: 6;
@@ -1901,7 +1909,7 @@ html.modal-open .map-stage {
   font-family: var(--font-mono);
   font-size: 0.74rem;
   font-weight: 800;
-  color: #ffffff;
+  color: var(--color-surface-white);
   flex-shrink: 0;
 }
 
@@ -2259,28 +2267,28 @@ html.modal-open .map-stage {
 }
 
 .profile-check-card--warn {
-  background: #fef8eb;
-  border-color: #eab308;
+  background: var(--bus-100);
+  border-color: var(--color-hub-amber);
 }
 
 .profile-check-card--danger {
-  background: #fef2f2;
-  border-color: #ef4444;
+  background: var(--danger-100);
+  border-color: var(--color-alert-crimson);
 }
 
 .battery-pill--ok {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--pine-100);
+  color: var(--pine-700);
 }
 
 .battery-pill--tight {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--bus-100);
+  color: var(--bus-700);
 }
 
 .battery-pill--charge {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--danger-100);
+  color: var(--danger-700);
 }
 
 /* Mobile Responsive Switcher */
@@ -2302,7 +2310,7 @@ html.modal-open .map-stage {
     transform: translateX(-50%);
     z-index: 30;
     background: var(--pine-700);
-    color: #ffffff;
+    color: var(--color-surface-white);
     border: none;
     border-radius: 999px;
     padding: 10px 18px;
@@ -2345,9 +2353,9 @@ html.modal-open .map-stage {
   margin: 10px 14px 0;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  border: 1px solid #e7d3a3;
-  background: #fff8e6;
-  color: #4f3a10;
+  border: 1px solid color-mix(in srgb, var(--color-hub-amber) 42%, var(--color-surface-white));
+  background: var(--bus-100);
+  color: var(--bus-700);
   font-size: 0.74rem;
   line-height: 1.42;
   display: flex;
@@ -2469,24 +2477,24 @@ html.modal-open .map-stage {
 }
 
 .legal-callout--warning {
-  background: #fff8e6;
-  border: 1px solid #e7d3a3;
-  color: #5b410f;
+  background: var(--bus-100);
+  border: 1px solid color-mix(in srgb, var(--color-hub-amber) 42%, var(--color-surface-white));
+  color: var(--bus-700);
 }
 
 .legal-callout--ok {
-  background: #edf7f1;
-  border: 1px solid #b5dec4;
-  color: #1f5c3a;
+  background: var(--pine-100);
+  border: 1px solid color-mix(in srgb, var(--color-eco-emerald) 38%, var(--color-surface-white));
+  color: var(--pine-700);
 }
 
 .legal-placeholder {
   display: inline-block;
   padding: 2px 6px;
   border-radius: 5px;
-  background: #f5efe1;
-  border: 1px dashed #c8b27c;
-  color: #5a4617;
+  background: var(--surface-subtle);
+  border: 1px dashed color-mix(in srgb, var(--color-hub-amber) 55%, var(--color-ink-charcoal));
+  color: var(--bus-700);
   font-family: var(--font-mono);
   font-size: 0.75rem;
 }
@@ -2504,3 +2512,14 @@ html.modal-open .map-stage {
   margin: 8px 0;
 }
 
+/* Respect reduced motion preferences (battery-friendly & accessible) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

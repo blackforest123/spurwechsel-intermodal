@@ -197,7 +197,7 @@ export default function JourneyModeModal({
             ) : current.kind === 'leg' ? (
               <TrainFront size={20} />
             ) : (
-              <CheckCircle2 size={20} color="#2d6a4f" />
+              <CheckCircle2 size={20} color="var(--color-eco-emerald)" />
             )}
             <strong style={{ fontSize: '1.04rem', lineHeight: 1.3 }}>{current.headline}</strong>
           </div>
