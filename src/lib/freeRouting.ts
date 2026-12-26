@@ -1243,8 +1243,15 @@ async function computeSinglePairRoutes(
           live.totalDurationMin + 10 < best.totalDurationMin ||
           live.totalDurationMin < best.totalDurationMin * 0.85;
         const cleanForBike = profile !== 'bike' || live.busDistanceKm === 0;
-        if (clearlyFaster && cleanForBike) return [live, ...curated];
-        if (clearlyFaster) return [best, live, ...curated.slice(1)];
+        const sensibleCurated = curated.filter(
+          (r) =>
+            !(
+              r.totalDurationMin > live.totalDurationMin * 1.6 &&
+              r.totalDurationMin - live.totalDurationMin > 60
+            )
+        );
+        if (clearlyFaster && cleanForBike) return [live, ...sensibleCurated];
+        if (clearlyFaster) return [best, live, ...sensibleCurated.slice(1)];
       }
       return curated;
     }
