@@ -92,7 +92,7 @@ export default function PlaceSearchInput({
             type="text"
             className="field-input"
             value={query}
-            placeholder="Ort, Bahnhof oder Ziel in FR / Elsass / CH …"
+            placeholder="Ort, Bahnhof oder Ziel in DE / CH / FR / AT / Nord-IT …"
             autoComplete="off"
             onFocus={(e) => {
               setOpen(true);
@@ -128,19 +128,21 @@ export default function PlaceSearchInput({
             <Crosshair size={14} />
             <span>
               <strong>Direkt auf der Karte wählen</strong>
-              <span className="place-option-sub">Beliebigen Punkt in Freiburg, Elsass oder CH antippen</span>
+              <span className="place-option-sub">
+                Beliebigen Punkt in DE, CH, FR, AT oder Nord-IT antippen
+              </span>
             </span>
           </button>
 
           {searching && (
             <div className="place-status">
-              <Search size={13} /> Suche Orte in Freiburg, Elsass &amp; Schweiz …
+              <Search size={13} /> Suche Orte &amp; Bahnhöfe in DE, CH, FR, AT &amp; Nord-IT …
             </div>
           )}
 
           {!searching && suggestions.length === 0 && (
             <div className="place-status">
-              Kein Ort in der Region gefunden – probiere z. B. „Staufen“, „Riquewihr“ oder „Liestal“.
+              Kein Ort gefunden – probiere z. B. „Berlin Hbf“, „Staufen“, „Innsbruck“ oder „Bozen“.
             </div>
           )}
 

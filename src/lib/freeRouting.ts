@@ -12,14 +12,13 @@ import type {
 import { findIntermodalRoutes, formatMinutes } from './router';
 
 /**
- * Operating area: Alpen, Oberrhein & Westeuropa – southern/central Germany,
- * all of Switzerland, all of France, Austria and Northern Italy (incl. Liechtenstein).
+ * Operating area: Deutschland, Schweiz, Frankreich, Österreich und Norditalien (inkl. Liechtenstein).
  */
 export const REGION_BOUNDS = {
   minLng: -5.5,
   maxLng: 17.5,
   minLat: 42.2,
-  maxLat: 51.5,
+  maxLat: 55.2,
 };
 
 export function isWithinPilotRegion(lng: number, lat: number): boolean {
@@ -120,6 +119,14 @@ const AREA_KEYWORDS: Array<[CountryCode, string[]]> = [
       'nordrhein-westfalen',
       'thüringen',
       'sachsen',
+      'sachsen-anhalt',
+      'berlin',
+      'brandenburg',
+      'hamburg',
+      'bremen',
+      'niedersachsen',
+      'schleswig-holstein',
+      'mecklenburg-vorpommern',
     ],
   ],
 ];
@@ -127,8 +134,8 @@ const AREA_KEYWORDS: Array<[CountryCode, string[]]> = [
 /** Rough polygon-free fallback (bbox heuristics) when no reverse-geocode area names are available. */
 function countryFromBbox(lng: number, lat: number): CountryCode {
   // Western / southern France
-  if (lng < 6.0) return 'FR';
-  if (lng < 7.56 && lat > 47.58) return 'FR';
+  if (lng < 6.0 && lat <= 51.1) return 'FR';
+  if (lng < 7.56 && lat > 47.58 && lat <= 49.15) return 'FR';
   if (lng < 7.1 && lat < 46.2) return 'FR';
   // Austria (east of Rhine / north of Alpine main ridge)
   if (lng > 9.53 && lat >= 46.37 && lat <= 49.05) {
@@ -263,10 +270,18 @@ export async function searchRegionalPlaces(
     if (res.ok) {
       const items = await res.json();
       if (Array.isArray(items)) {
+        // Transitous already sorts by relevance (lower/more negative score = better match).
+        // Only lift an exact city/place match (e.g. "Berlin" PLACE) ahead of a nearby ZOB/bus stop,
+        // without demoting major railway stations ("Berlin Hauptbahnhof") behind hotels/POIs.
         const sortedItems = [...items].sort((a, b) => {
-          const score = (it: { type?: string }) =>
-            it?.type === 'PLACE' ? 0 : it?.type === 'STOP' ? 1 : 2;
-          return score(a) - score(b);
+          const aExactPlace =
+            a?.type === 'PLACE' && String(a?.name || '').trim().toLowerCase() === q ? 0 : 1;
+          const bExactPlace =
+            b?.type === 'PLACE' && String(b?.name || '').trim().toLowerCase() === q ? 0 : 1;
+          if (aExactPlace !== bExactPlace) return aExactPlace - bExactPlace;
+          const aScore = typeof a?.score === 'number' ? a.score : 0;
+          const bScore = typeof b?.score === 'number' ? b.score : 0;
+          return aScore - bScore;
         });
         for (const item of sortedItems) {
           const lat = Number(item.lat);
@@ -277,13 +292,45 @@ export async function searchRegionalPlaces(
           const name = String(item.name || '').trim();
           if (!name) continue;
           const areaNames: string[] = Array.isArray(item.areas)
-            ? item.areas.map((a: { name?: string }) => String(a?.name || '')).filter(Boolean)
+            ? item.areas
+                .map((a: { name?: string }) => String(a?.name || ''))
+                .filter((n: string) => Boolean(n) && n.toLowerCase() !== 'france métropolitaine')
             : [];
+          const topArea = (areaNames[0] || '').toLowerCase();
+          if (
+            topArea &&
+            [
+              'polska',
+              'poland',
+              'česko',
+              'czechia',
+              'slovensko',
+              'magyarország',
+              'slovenija',
+              'hrvatska',
+              'nederland',
+              'belgië',
+              'belgique',
+              'danmark',
+              'united kingdom',
+              'españa',
+            ].some((other) => topArea.includes(other))
+          ) {
+            continue;
+          }
           const country = inferCountryFromCoords(lon, lat, areaNames);
           const areaSuffix = areaNames.slice(0, 2).join(', ');
-          const dedupeKey = `${name.toLowerCase()}|${Math.round(lat * 100)}|${Math.round(lon * 100)}`;
-          if (seenKeys.has(dedupeKey) || seenKeys.has(name.toLowerCase())) continue;
-          seenKeys.add(dedupeKey);
+          const dedupeCoordKey = `${name.toLowerCase()}|${Math.round(lat * 100)}|${Math.round(lon * 100)}`;
+          const dedupeAreaKey = `${name.toLowerCase()}|${country}|${areaSuffix.toLowerCase()}`;
+          if (
+            seenKeys.has(dedupeCoordKey) ||
+            seenKeys.has(dedupeAreaKey) ||
+            seenKeys.has(name.toLowerCase())
+          ) {
+            continue;
+          }
+          seenKeys.add(dedupeCoordKey);
+          seenKeys.add(dedupeAreaKey);
 
           remoteResults.push({
             kind: 'custom',

@@ -802,7 +802,7 @@ export default function App() {
     async (lng: number, lat: number) => {
       if (!isWithinPilotRegion(lng, lat)) {
         setMapNotice(
-          'Bitte wähle einen Punkt innerhalb von DE (Süd/Mitte), Schweiz, Frankreich, Österreich oder Norditalien.'
+          'Bitte wähle einen Punkt innerhalb von Deutschland, Schweiz, Frankreich, Österreich oder Norditalien.'
         );
         return;
       }
