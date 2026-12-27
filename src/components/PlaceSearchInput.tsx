@@ -14,6 +14,7 @@ interface PlaceSearchInputProps {
   hideMapPick?: boolean;
   onSelect: (endpoint: RouteEndpoint) => void;
   onStartMapPick?: () => void;
+  onInputFocus?: () => void;
 }
 
 export default function PlaceSearchInput({
@@ -27,26 +28,41 @@ export default function PlaceSearchInput({
   hideMapPick = false,
   onSelect,
   onStartMapPick,
+  onInputFocus,
 }: PlaceSearchInputProps) {
   const [query, setQuery] = useState(value.name);
   const [open, setOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [suggestions, setSuggestions] = useState<RouteEndpoint[]>([]);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const focusScrollTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setQuery(value.name);
   }, [value.id, value.name]);
 
   useEffect(() => {
-    const handleOutside = (evt: MouseEvent) => {
+    return () => {
+      if (focusScrollTimerRef.current !== null) {
+        window.clearTimeout(focusScrollTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleOutside = (evt: MouseEvent | TouchEvent) => {
       if (containerRef.current && !containerRef.current.contains(evt.target as Node)) {
         setOpen(false);
         setQuery(value.name);
       }
     };
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside, { passive: true });
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+    };
   }, [value.name]);
 
   useEffect(() => {
@@ -82,7 +98,10 @@ export default function PlaceSearchInput({
   }, [query, open, value.name, graphNodes, customNodes]);
 
   return (
-    <div ref={containerRef} className="place-search-wrap">
+    <div
+      ref={containerRef}
+      className={`place-search-wrap${open ? ' place-search-wrap--open' : ''}`}
+    >
       <div className={`field-row${pickingOnMap ? ' field-row--picking' : ''}`}>
         <span className={`field-dot field-dot--${dotVariant}`} />
         <div className="field-control-wrap">
@@ -90,15 +109,29 @@ export default function PlaceSearchInput({
             {label}
           </label>
           <input
+            ref={inputRef}
             id={id}
             type="text"
+            enterKeyHint="search"
             className="field-input"
             value={query}
             placeholder="Ort, Bahnhof oder Ziel in DE / CH / FR / AT / Nord-IT …"
             autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             onFocus={(e) => {
+              const target = e.currentTarget;
               setOpen(true);
-              e.currentTarget.select();
+              onInputFocus?.();
+              target.select();
+              target.scrollIntoView({ block: 'nearest' });
+              if (focusScrollTimerRef.current !== null) {
+                window.clearTimeout(focusScrollTimerRef.current);
+              }
+              focusScrollTimerRef.current = window.setTimeout(() => {
+                inputRef.current?.scrollIntoView({ block: 'nearest' });
+                focusScrollTimerRef.current = null;
+              }, 140);
             }}
             onChange={(e) => {
               setQuery(e.target.value);

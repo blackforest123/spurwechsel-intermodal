@@ -1673,6 +1673,11 @@ html.modal-open .map-stage {
 /* Free Place Search Combobox */
 .place-search-wrap {
   position: relative;
+  z-index: 1;
+}
+
+.place-search-wrap--open {
+  z-index: 40;
 }
 
 .field-row--picking {
@@ -1727,13 +1732,15 @@ html.modal-open .map-stage {
   left: 0;
   right: 0;
   top: calc(100% + 4px);
-  z-index: 35;
+  z-index: 42;
   background: var(--surface-card);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
-  max-height: 290px;
+  max-height: min(290px, calc(var(--vv-height, 100dvh) - 220px));
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 4px;
   display: flex;
   flex-direction: column;
@@ -2756,27 +2763,49 @@ html.modal-open .map-stage {
     z-index: 1;
   }
 
-  /* Bottom-Sheet in thumb zone */
+  /* Bottom-Sheet in thumb zone (GPU-accelerated translate3d above --kb-offset) */
   .sidebar {
+    --sheet-y: 0px;
+    --sheet-drag-y: 0px;
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     width: 100%;
+    height: min(92dvh, calc(var(--vv-height, 100dvh) - env(safe-area-inset-top, 0px) - 8px));
+    max-height: calc(var(--vv-height, 100dvh) - env(safe-area-inset-top, 0px) - 8px);
     z-index: 25;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     border-right: none;
     border-top: 1px solid var(--border-strong);
     border-radius: 18px 18px 0 0;
     box-shadow: var(--shadow-md);
     background: var(--surface-canvas);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    transition: height 0.2s ease;
+    padding-bottom: 0;
+    will-change: transform;
+    transform: translate3d(
+      0,
+      calc(var(--sheet-y, 0px) + var(--sheet-drag-y, 0px) - var(--kb-offset, 0px)),
+      0
+    );
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* Default peek height hugs content (~186px <= 28dvh) -> Map gets ~77% (>= 70%) of mobile viewport */
+  .sidebar--dragging {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar {
+      transition: none;
+    }
+  }
+
+  /* Default peek keeps ~75% of mobile viewport on the map without layout reflow */
   .app-shell--sheet-peek .sidebar {
-    height: auto;
-    max-height: 29dvh;
+    --sheet-y: calc(100% - 196px - env(safe-area-inset-bottom, 0px));
   }
 
   .app-shell--sheet-peek .brand-header,
@@ -2784,30 +2813,50 @@ html.modal-open .map-stage {
   .app-shell--sheet-peek .legal-banner,
   .app-shell--sheet-peek .sidebar-scroll,
   .app-shell--sheet-peek .legal-footer {
-    display: none;
+    visibility: hidden;
+    pointer-events: none;
   }
 
   .app-shell--sheet-half .sidebar {
-    height: 58dvh;
+    --sheet-y: 38%;
   }
 
   .app-shell--sheet-full .sidebar {
-    height: 91dvh;
+    --sheet-y: 0px;
+  }
+
+  /* When iOS virtual keyboard is open, pin sheet cleanly above keyboard & reclaim header space */
+  .app-shell--kb-open .sidebar {
+    --sheet-y: 0px;
+    padding-bottom: 0;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .app-shell--kb-open .brand-header,
+  .app-shell--kb-open .legal-banner,
+  .app-shell--kb-open .legal-footer {
+    display: none;
   }
 
   .mobile-sheet-chrome {
+    position: relative;
+    z-index: 4;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 8px 14px 14px;
+    padding: 8px 14px 12px;
     background: var(--surface-card);
     border-bottom: 1px solid var(--border-subtle);
     border-radius: 18px 18px 0 0;
     flex-shrink: 0;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
   }
 
   .app-shell--sheet-peek .mobile-sheet-chrome {
     border-bottom: none;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   }
 
   .mobile-sheet-top {
@@ -2828,8 +2877,13 @@ html.modal-open .map-stage {
     align-items: flex-start;
     justify-content: center;
     gap: 5px;
-    cursor: pointer;
+    cursor: grab;
     text-align: left;
+    touch-action: none;
+  }
+
+  .mobile-sheet-handle-btn:active {
+    cursor: grabbing;
   }
 
   .mobile-sheet-grabber {
@@ -2910,7 +2964,7 @@ html.modal-open .map-stage {
   .map-legend {
     left: 10px;
     right: 10px;
-    bottom: 186px;
+    bottom: 206px;
     padding: 6px 10px;
     gap: 10px;
     width: fit-content;
@@ -2921,7 +2975,8 @@ html.modal-open .map-stage {
   }
 
   .app-shell--sheet-half .map-legend,
-  .app-shell--sheet-full .map-legend {
+  .app-shell--sheet-full .map-legend,
+  .app-shell--kb-open .map-legend {
     display: none;
   }
 
@@ -2929,9 +2984,9 @@ html.modal-open .map-stage {
   .inspector-panel {
     left: 10px;
     right: 10px;
-    bottom: 10px;
+    bottom: calc(10px + var(--kb-offset, 0px));
     width: auto;
-    max-height: 76dvh;
+    max-height: min(76dvh, calc(var(--vv-height, 100dvh) - 24px));
     z-index: 45;
   }
 
@@ -2958,6 +3013,14 @@ html.modal-open .map-stage {
     min-height: 44px;
   }
 
+  /* Prevent iOS Safari auto-zoom on input focus */
+  .field-input,
+  .discover-input,
+  .via-input,
+  .event-form-input {
+    font-size: 16px;
+  }
+
   .legal-footer-link {
     display: inline-flex;
     align-items: center;
@@ -2966,15 +3029,28 @@ html.modal-open .map-stage {
   }
 
   .brand-header {
+    position: relative;
+    z-index: 3;
+    flex-shrink: 0;
     padding: 10px 14px;
   }
 
   .sidebar-tabs {
+    position: relative;
+    z-index: 3;
+    flex-shrink: 0;
     padding: 6px 12px;
   }
 
   .sidebar-scroll {
-    padding: 12px 14px 20px;
+    position: relative;
+    z-index: 2;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 14px calc(24px + env(safe-area-inset-bottom, 0px));
   }
 
   .stats-strip {

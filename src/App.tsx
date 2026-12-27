@@ -132,6 +132,7 @@ import {
 } from './lib/customEventStore';
 import { loadEventsStays2027 } from './lib/eventsStaysLoader';
 import { getBrowserLiveLocation, pickInspiringDestination } from './lib/liveLocation';
+import { useVisualViewport } from './hooks/useVisualViewport';
 import {
   resolveRouteBookingStations,
   type ResolvedRouteBookingStations,
@@ -425,16 +426,33 @@ export default function App() {
   );
   // Mobile-First Map-First Bottom-Sheet: default 'peek' keeps >= 70% of mobile viewport on the map
   const [mobileSheetSnap, setMobileSheetSnap] = useState<'peek' | 'half' | 'full'>('peek');
+  const { isKeyboardOpen } = useVisualViewport();
+  const sidebarRef = useRef<HTMLElement | null>(null);
   const sheetTouchStartYRef = useRef<number | null>(null);
+  const [sheetDragging, setSheetDragging] = useState(false);
   const setMobileView = useCallback((mode: 'planner' | 'map') => {
     setMobileSheetSnap(mode === 'map' ? 'peek' : 'half');
   }, []);
   const handleSheetTouchStart = useCallback((evt: React.TouchEvent) => {
-    sheetTouchStartYRef.current = evt.touches[0]?.clientY ?? null;
+    const startY = evt.touches[0]?.clientY ?? null;
+    sheetTouchStartYRef.current = startY;
+    if (startY !== null) {
+      setSheetDragging(true);
+      sidebarRef.current?.style.setProperty('--sheet-drag-y', '0px');
+    }
+  }, []);
+  const handleSheetTouchMove = useCallback((evt: React.TouchEvent) => {
+    const startY = sheetTouchStartYRef.current;
+    if (startY === null) return;
+    const currentY = evt.touches[0]?.clientY ?? startY;
+    const deltaY = Math.max(-280, Math.min(360, currentY - startY));
+    sidebarRef.current?.style.setProperty('--sheet-drag-y', `${Math.round(deltaY)}px`);
   }, []);
   const handleSheetTouchEnd = useCallback((evt: React.TouchEvent) => {
     const startY = sheetTouchStartYRef.current;
     sheetTouchStartYRef.current = null;
+    setSheetDragging(false);
+    sidebarRef.current?.style.setProperty('--sheet-drag-y', '0px');
     if (startY === null) return;
     const endY = evt.changedTouches[0]?.clientY ?? startY;
     const deltaY = endY - startY;
@@ -1371,13 +1389,21 @@ export default function App() {
   const feedbackPrompt = evaluateFeedbackContext(activeRoute, travelDate, nodeMap);
 
   return (
-    <div className={`app-shell app-shell--sheet-${mobileSheetSnap}`}>
-      <aside className="sidebar" aria-label="MODUM Planer und Reiseinfos">
+    <div
+      className={`app-shell app-shell--sheet-${mobileSheetSnap}${isKeyboardOpen ? ' app-shell--kb-open' : ''}`}
+    >
+      <aside
+        ref={sidebarRef}
+        className={`sidebar${sheetDragging ? ' sidebar--dragging' : ''}`}
+        aria-label="MODUM Planer und Reiseinfos"
+      >
         {/* Mobile-First Bottom-Sheet Handle & Thumb-Zone Summary (hidden on desktop) */}
         <div
           className="mobile-sheet-chrome"
           onTouchStart={handleSheetTouchStart}
+          onTouchMove={handleSheetTouchMove}
           onTouchEnd={handleSheetTouchEnd}
+          onTouchCancel={handleSheetTouchEnd}
         >
           <div className="mobile-sheet-top">
             <button
@@ -1758,6 +1784,7 @@ export default function App() {
                   graphNodes={graph.nodes}
                   customNodes={customDestinationNodes}
                   pickingOnMap={mapPickMode === 'start'}
+                  onInputFocus={() => setMobileSheetSnap('full')}
                   onSelect={(ep) => {
                     userOverrodeStartRef.current = true;
                     setFromEndpoint(ep);
@@ -1777,6 +1804,7 @@ export default function App() {
                   graphNodes={graph.nodes}
                   customNodes={customDestinationNodes}
                   pickingOnMap={mapPickMode === 'end'}
+                  onInputFocus={() => setMobileSheetSnap('full')}
                   onSelect={(ep) => {
                     userOverrodeEndRef.current = true;
                     setToEndpoint(ep);
