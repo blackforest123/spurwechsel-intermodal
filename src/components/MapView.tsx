@@ -377,6 +377,36 @@ export default function MapView({
   const [mapError, setMapError] = useState<string | null>(null);
   const [hoveredPin, setHoveredPin] = useState<HoveredPin | null>(null);
   const [hoveredSegment, setHoveredSegment] = useState<HoveredSegment | null>(null);
+  const [showRailLayer, setShowRailLayer] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('modum_map_layer_rail') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [showBikeLayer, setShowBikeLayer] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('modum_map_layer_bike') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('modum_map_layer_rail', showRailLayer ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }, [showRailLayer]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('modum_map_layer_bike', showBikeLayer ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }, [showBikeLayer]);
 
   useEffect(() => {
     mapClickCbRef.current = onMapClickLocation;
@@ -492,6 +522,25 @@ export default function MapView({
     ]);
   }, [hoveredSegment, mapReady]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    if (map.getLayer('railway-overlay-layer')) {
+      map.setLayoutProperty(
+        'railway-overlay-layer',
+        'visibility',
+        showRailLayer ? 'visible' : 'none'
+      );
+    }
+    if (map.getLayer('cycling-overlay-layer')) {
+      map.setLayoutProperty(
+        'cycling-overlay-layer',
+        'visibility',
+        showBikeLayer ? 'visible' : 'none'
+      );
+    }
+  }, [showRailLayer, showBikeLayer, mapReady]);
+
   // Initialize MapLibre instance once
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -539,6 +588,56 @@ export default function MapView({
             'line-width': 1.9,
             'line-opacity': 0.22,
             'line-dasharray': [2.5, 2],
+          },
+        });
+      }
+
+      // Optional cycling routes overlay (Waymarked Trails Cycling, transparent PNG)
+      if (!map.getSource('cycling-overlay')) {
+        map.addSource('cycling-overlay', {
+          type: 'raster',
+          tiles: ['https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png'],
+          tileSize: 256,
+          maxzoom: 18,
+          attribution: 'Radwege: © <a href="https://cycling.waymarkedtrails.org/" target="_blank" rel="noopener noreferrer">Waymarked Trails</a>',
+        });
+      }
+      if (!map.getLayer('cycling-overlay-layer')) {
+        map.addLayer({
+          id: 'cycling-overlay-layer',
+          type: 'raster',
+          source: 'cycling-overlay',
+          layout: {
+            visibility: 'none',
+          },
+          paint: {
+            'raster-opacity': 0.88,
+          },
+        });
+      }
+
+      // Optional European railway network overlay using OpenFreeMap's built-in vector tiles
+      if (map.getSource('openmaptiles') && !map.getLayer('railway-overlay-layer')) {
+        const t = getDesignTokens();
+        map.addLayer({
+          id: 'railway-overlay-layer',
+          type: 'line',
+          source: 'openmaptiles',
+          'source-layer': 'transportation',
+          filter: [
+            'any',
+            ['==', ['get', 'class'], 'rail'],
+            ['==', ['get', 'class'], 'transit'],
+          ],
+          layout: {
+            visibility: 'none',
+            'line-cap': 'round',
+            'line-join': 'round',
+          },
+          paint: {
+            'line-color': t.transitCyan,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.3, 10, 2.6, 14, 4],
+            'line-opacity': 0.82,
           },
         });
       }
@@ -1389,10 +1488,35 @@ export default function MapView({
           type="button"
           className={`map-pill${showKnowledgeOverlay ? ' map-pill--active' : ''}`}
           onClick={onToggleKnowledgeOverlay}
+          aria-pressed={showKnowledgeOverlay}
           title="Alle Orte, Unterkünfte und Events auf der Karte ein- oder ausblenden"
         >
           <Layers size={15} />
           <span>Orte &amp; Events</span>
+        </button>
+
+        <button
+          id="btn-toggle-rail-layer"
+          type="button"
+          className={`map-pill${showRailLayer ? ' map-pill--active-rail' : ''}`}
+          onClick={() => setShowRailLayer((v) => !v)}
+          aria-pressed={showRailLayer}
+          title="Europäisches Bahnstrecken-Netz auf der Karte ein- oder ausblenden"
+        >
+          <TrainFront size={15} />
+          <span>Bahnstrecken</span>
+        </button>
+
+        <button
+          id="btn-toggle-bike-layer"
+          type="button"
+          className={`map-pill${showBikeLayer ? ' map-pill--active-bike' : ''}`}
+          onClick={() => setShowBikeLayer((v) => !v)}
+          aria-pressed={showBikeLayer}
+          title="Ausgeschilderte Radwege (Waymarked Trails / EuroVelo / Veloland) ein- oder ausblenden"
+        >
+          <Bike size={15} />
+          <span>Radwege</span>
         </button>
 
         <button

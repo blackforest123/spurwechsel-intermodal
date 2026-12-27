@@ -995,6 +995,18 @@ select {
   border-color: var(--pine-700);
 }
 
+.map-pill--active-rail {
+  background: var(--color-transit-cyan);
+  color: var(--color-surface-white);
+  border-color: var(--color-transit-cyan);
+}
+
+.map-pill--active-bike {
+  background: var(--color-eco-emerald);
+  color: var(--color-surface-white);
+  border-color: var(--color-eco-emerald);
+}
+
 .map-legend {
   position: absolute;
   left: 14px;
