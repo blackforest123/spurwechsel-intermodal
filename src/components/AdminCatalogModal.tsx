@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Download,
+  Eye,
+  EyeOff,
   MapPin,
   Plus,
   Shield,
@@ -19,7 +21,7 @@ import type {
 import type { CountryCode } from '../types/graph';
 import { validateCatalogEntryDetailed } from '../lib/catalogStore';
 
-type AdminFilter = 'all' | 'needs_check' | 'events' | 'places';
+type AdminFilter = 'all' | 'needs_check' | 'hidden' | 'events' | 'places';
 
 interface AdminCatalogModalProps {
   liveItems: CatalogEntry[];
@@ -113,6 +115,7 @@ export default function AdminCatalogModal({
       if (filter === 'needs_check') {
         return Boolean(item.needsCoordCheck || item.bikeNotes.includes('needsCoordCheck: true'));
       }
+      if (filter === 'hidden') return item.hidden === true;
       if (filter === 'events') return item.kind === 'event';
       if (filter === 'places') return item.kind !== 'event';
       return true;
@@ -214,6 +217,29 @@ export default function AdminCatalogModal({
   const needsCheckCount = combinedList.filter(
     ({ item }) => item.needsCoordCheck || item.bikeNotes.includes('needsCoordCheck: true')
   ).length;
+  const hiddenCount = combinedList.filter(({ item }) => item.hidden === true).length;
+
+  const handleToggleHidden = async (entry: CatalogEntry) => {
+    const nextHidden = !entry.hidden;
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      await onSaveItem({ ...entry, hidden: nextHidden, source: 'curated' });
+      setStatusMsg({
+        kind: 'ok',
+        text: nextHidden
+          ? `„${entry.name}“ ausgeblendet (für Nutzer auf Karte/Suche nicht mehr sichtbar).`
+          : `„${entry.name}“ wieder eingeblendet.`,
+      });
+    } catch (err) {
+      setStatusMsg({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Sichtbarkeit konnte nicht geändert werden.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div
@@ -454,6 +480,7 @@ export default function AdminCatalogModal({
               [
                 ['all', `Alle (${combinedList.length})`],
                 ['needs_check', `Prüfen (${needsCheckCount})`],
+                ['hidden', `Ausgeblendet (${hiddenCount})`],
                 ['events', 'Events'],
                 ['places', 'Camps & Orte'],
               ] as const
@@ -480,6 +507,11 @@ export default function AdminCatalogModal({
                     <span className={`badge ${isLive ? 'badge--walk' : 'badge--rail'}`}>
                       {isLive ? 'Live' : 'Statisch'}
                     </span>{' '}
+                    {item.hidden && (
+                      <>
+                        <span className="badge badge--bus">Ausgeblendet</span>{' '}
+                      </>
+                    )}
                     {item.kind} · {item.country}{' '}
                     {item.startDate ? `· ${item.startDate}` : ''}
                     {(item.needsCoordCheck || item.bikeNotes.includes('needsCoordCheck: true')) && (
@@ -491,6 +523,20 @@ export default function AdminCatalogModal({
                   </div>
                 </div>
                 <div className="cloud-item-actions">
+                  <button
+                    type="button"
+                    className="btn btn--secondary cloud-btn-touch"
+                    disabled={busy}
+                    onClick={() => handleToggleHidden(item)}
+                    title={
+                      item.hidden
+                        ? 'Wieder auf Karte, Suche & Events anzeigen'
+                        : 'Für alle Nutzer ausblenden (bleibt im Admin-Katalog erhalten)'
+                    }
+                  >
+                    {item.hidden ? <Eye size={14} /> : <EyeOff size={14} />}
+                    {item.hidden ? 'Einblenden' : 'Ausblenden'}
+                  </button>
                   <button
                     type="button"
                     className="btn btn--secondary cloud-btn-touch"

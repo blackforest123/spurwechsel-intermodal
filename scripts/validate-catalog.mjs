@@ -193,6 +193,9 @@ export function validateCatalogData(data) {
     if (item.needsCoordCheck !== undefined && typeof item.needsCoordCheck !== 'boolean') {
       errors.push(`${label}: needsCoordCheck muss boolean sein.`);
     }
+    if (item.hidden !== undefined && typeof item.hidden !== 'boolean') {
+      errors.push(`${label}: hidden muss boolean sein.`);
+    }
     if (
       item.needsCoordCheck === true ||
       (typeof item.bikeNotes === 'string' && item.bikeNotes.includes('needsCoordCheck: true'))

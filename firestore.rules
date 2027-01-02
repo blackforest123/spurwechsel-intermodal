@@ -27,6 +27,7 @@ rules_version = '2';
 //     - regionLabel: string (0..120 chars)
 //     - source: string ('curated' | 'user')
 //     - needsCoordCheck: bool
+//     - hidden: bool
 //     - updatedAt: string (0..40 chars)
 //     - updatedByUid: string (0..128 chars; if present must match request.auth.uid)
 //
@@ -62,7 +63,7 @@ rules_version = '2';
 //     - createdAt: string (1..40 chars, immutable)
 //     - updatedAt: string (1..40 chars)
 //   Optional fields:
-//     - startDate, endDate, seasonality, seasonNote, nearestHubId, regionLabel, needsCoordCheck (same as CatalogItem)
+//     - startDate, endDate, seasonality, seasonNote, nearestHubId, regionLabel, needsCoordCheck, hidden (same as CatalogItem)
 //
 // ===============================================================
 // Access Matrix
@@ -154,7 +155,8 @@ service cloud.firestore {
         (!('seasonNote' in data) || (data.seasonNote is string && data.seasonNote.size() <= 600)) &&
         (!('nearestHubId' in data) || (data.nearestHubId is string && data.nearestHubId.size() <= 100)) &&
         (!('regionLabel' in data) || (data.regionLabel is string && data.regionLabel.size() <= 120)) &&
-        (!('needsCoordCheck' in data) || data.needsCoordCheck is bool);
+        (!('needsCoordCheck' in data) || data.needsCoordCheck is bool) &&
+        (!('hidden' in data) || data.hidden is bool);
     }
 
     // ===============================================================
@@ -171,7 +173,7 @@ service cloud.firestore {
           'coords', 'railAccess', 'bikeNotes', 'sourceUrl', 'verifiedAt',
           'startDate', 'endDate', 'seasonality', 'seasonNote',
           'nearestHubId', 'regionLabel', 'source', 'needsCoordCheck',
-          'updatedAt', 'updatedByUid'
+          'hidden', 'updatedAt', 'updatedByUid'
         ]) &&
         isValidPlaceCoreFields(data) &&
         (!('source' in data) || data.source in ['curated', 'user']) &&
@@ -241,7 +243,7 @@ service cloud.firestore {
           'id', 'ownerId', 'kind', 'category', 'country', 'name',
           'coords', 'railAccess', 'bikeNotes', 'sourceUrl', 'verifiedAt',
           'startDate', 'endDate', 'seasonality', 'seasonNote',
-          'nearestHubId', 'regionLabel', 'needsCoordCheck',
+          'nearestHubId', 'regionLabel', 'needsCoordCheck', 'hidden',
           'createdAt', 'updatedAt'
         ]) &&
         isValidPlaceCoreFields(data) &&

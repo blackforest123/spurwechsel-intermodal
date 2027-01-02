@@ -226,6 +226,9 @@ export function validateCatalogEntryDetailed(
   if (entry.needsCoordCheck !== undefined && typeof entry.needsCoordCheck !== 'boolean') {
     errors.push(`${label}: needsCoordCheck muss boolean sein.`);
   }
+  if (entry.hidden !== undefined && typeof entry.hidden !== 'boolean') {
+    errors.push(`${label}: hidden muss boolean sein.`);
+  }
 
   if (errors.length > 0) {
     return { valid: false, errors };

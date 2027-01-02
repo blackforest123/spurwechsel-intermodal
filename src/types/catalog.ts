@@ -46,6 +46,8 @@ export interface CatalogEntry {
   source?: CatalogSource;
   /** Marks single coordinates that still need on-site verification. */
   needsCoordCheck?: boolean;
+  /** When true, hides the item from public map, search, and events (admin can re-enable anytime). */
+  hidden?: boolean;
 }
 
 export interface ModumCatalogFile {

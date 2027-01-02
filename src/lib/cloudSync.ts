@@ -45,17 +45,20 @@ function sanitizeRouteId(raw: string): string {
 /**
  * Merges static `modum-catalog-2027.json` items (offline baseline) with live Firestore `/catalog` items.
  * Valid live items override static entries with the same `id`; invalid live items are discarded.
+ * Items marked `hidden: true` are excluded from the public catalog unless `includeHidden` is true.
  */
 export function mergePublicCatalogWithLive(
   staticItems: unknown,
-  liveItems: unknown
+  liveItems: unknown,
+  options?: { includeHidden?: boolean }
 ): CatalogEntry[] {
   const cleanStatic = sanitizeCatalogEntries(staticItems, 'curated').valid;
   const cleanLive = sanitizeCatalogEntries(liveItems, 'curated').valid;
   const map = new Map<string, CatalogEntry>();
   for (const item of cleanStatic) map.set(item.id, item);
   for (const item of cleanLive) map.set(item.id, item);
-  return Array.from(map.values());
+  const merged = Array.from(map.values());
+  return options?.includeHidden ? merged : merged.filter((item) => item.hidden !== true);
 }
 
 /**
@@ -109,6 +112,7 @@ export function catalogEntryToFirestorePayload(
     regionLabel: entry.regionLabel?.trim().slice(0, 120) || undefined,
     source: 'curated',
     needsCoordCheck: entry.needsCoordCheck,
+    hidden: entry.hidden,
     updatedAt: nowIso.slice(0, 40),
     updatedByUid: adminUid.slice(0, 128),
   });
@@ -146,6 +150,7 @@ export function privatePlaceToFirestorePayload(
     nearestHubId: entry.nearestHubId?.trim().slice(0, 100) || undefined,
     regionLabel: entry.regionLabel?.trim().slice(0, 120) || undefined,
     needsCoordCheck: entry.needsCoordCheck,
+    hidden: entry.hidden,
     createdAt: (existingCreatedAt || nowIso).slice(0, 40),
     updatedAt: nowIso.slice(0, 40),
   });

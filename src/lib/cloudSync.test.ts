@@ -115,6 +115,18 @@ describe('cloudSync & privacy/admin guards', () => {
     expect(mergePublicCatalogWithLive(catalogData.items, [])).toHaveLength(
       catalogData.items.length
     );
+
+    // Admin hide override removes even static items from public catalog, but keeps them for admin
+    const hiddenOverride: CatalogEntry = { ...override, hidden: true };
+    const publicAfterHide = mergePublicCatalogWithLive(catalogData.items, [hiddenOverride]);
+    expect(publicAfterHide).toHaveLength(catalogData.items.length - 1);
+    expect(publicAfterHide.some((i) => i.id === hiddenOverride.id)).toBe(false);
+
+    const adminAfterHide = mergePublicCatalogWithLive(catalogData.items, [hiddenOverride], {
+      includeHidden: true,
+    });
+    expect(adminAfterHide).toHaveLength(catalogData.items.length);
+    expect(adminAfterHide.find((i) => i.id === hiddenOverride.id)?.hidden).toBe(true);
   });
 
   it('builds and validates CloudPrivateRoute and DSGVO Art. 20 account export', () => {
