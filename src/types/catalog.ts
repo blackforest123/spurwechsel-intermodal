@@ -15,10 +15,10 @@ export type CatalogSource = 'curated' | 'user';
 export type CatalogSeasonality = 'year_round' | 'seasonal' | 'unconfirmed';
 
 /**
- * Versioned catalog entry stored in `public/data/modum-catalog.json` (curated)
+ * Versioned catalog entry stored in `public/data/modum-catalog-2027.json` (curated)
  * or `localStorage` (`source: 'user'`).
  *
- * Coordinate order: `coords` is ALWAYS WGS84 `[lat, lon]`.
+ * Coordinate order: `coords` is ALWAYS WGS84 `[lat, lon]` (`coordOrder: "lat-lon"`).
  * Note: `KnowledgeNode.coordinates` in `src/types/graph.ts` uses GeoJSON `[lon, lat]`,
  * so `catalogEntryToNode` swaps the tuple when mapping onto the graph.
  */
@@ -44,12 +44,14 @@ export interface CatalogEntry {
   nearestHubId?: string;
   regionLabel?: string;
   source?: CatalogSource;
+  /** Marks single coordinates that still need on-site verification. */
+  needsCoordCheck?: boolean;
 }
 
 export interface ModumCatalogFile {
   schemaVersion: 1;
-  coordOrder: 'lat,lon';
-  updatedAt: string;
-  region: string;
-  entries: CatalogEntry[];
+  exportedAt: string;
+  corridor: string;
+  coordOrder: 'lat-lon';
+  items: CatalogEntry[];
 }

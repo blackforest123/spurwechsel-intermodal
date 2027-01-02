@@ -9,7 +9,7 @@ import type {
 import type { CountryCode, KnowledgeNode } from '../types/graph';
 
 export const USER_CATALOG_STORAGE_KEY = 'modum:user-catalog:v1';
-export const MODUM_CATALOG_URL = './data/modum-catalog.json';
+export const MODUM_CATALOG_URL = './data/modum-catalog-2027.json';
 
 export const PILOT_CORRIDOR_BOUNDS = {
   minLat: 42.2,
@@ -23,6 +23,21 @@ export interface StorageLike {
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
 }
+
+export type CatalogImportResult =
+  | {
+      ok: true;
+      isCatalog: true;
+      entries: CatalogEntry[];
+      dropped: number;
+      errors: string[];
+    }
+  | {
+      ok: false;
+      isCatalog: boolean;
+      error: string;
+      errors: string[];
+    };
 
 const VALID_KINDS = new Set<string>(['event', 'camp', 'shelter', 'hub']);
 const VALID_CATEGORIES = new Set<string>([
@@ -111,24 +126,43 @@ function formatDateRange(start?: string, end?: string): string | undefined {
 }
 
 /**
- * Strict runtime Type-Guard mirroring `scripts/validate-catalog.mjs`.
- * Validates required fields, enums, pilot-corridor `[lat, lon]` bounds,
- * calendar dates (`endDate >= startDate`), and `http(s)` `sourceUrl`.
+ * Detailed validator returning human-readable German errors for each violated constraint.
+ * Mirrors `scripts/validate-catalog.mjs`.
  */
-export function isValidCatalogEntry(raw: unknown): raw is CatalogEntry {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+export function validateCatalogEntryDetailed(
+  raw: unknown,
+  labelPrefix = 'Eintrag'
+): { valid: true; entry: CatalogEntry } | { valid: false; errors: string[] } {
+  const errors: string[] = [];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { valid: false, errors: [`${labelPrefix}: muss ein JSON-Objekt sein.`] };
+  }
   const entry = raw as Record<string, unknown>;
+  const label = isNonEmptyString(entry.id) ? `${labelPrefix} (${entry.id})` : labelPrefix;
 
-  if (!isNonEmptyString(entry.id) || !ID_RE.test(entry.id)) return false;
-  if (typeof entry.kind !== 'string' || !VALID_KINDS.has(entry.kind)) return false;
-  if (typeof entry.category !== 'string' || !VALID_CATEGORIES.has(entry.category)) return false;
-  if (typeof entry.country !== 'string' || !VALID_COUNTRIES.has(entry.country)) return false;
-
-  if (!isNonEmptyString(entry.name)) return false;
-  if (!isNonEmptyString(entry.railAccess)) return false;
-  if (!isNonEmptyString(entry.bikeNotes)) return false;
-  if (!isValidHttpUrl(entry.sourceUrl)) return false;
-  if (!isValidIsoDate(entry.verifiedAt)) return false;
+  if (!isNonEmptyString(entry.id) || !ID_RE.test(entry.id)) {
+    errors.push(`${label}: id fehlt oder ist ungültig (erlaubt: a-z, 0-9, -, _).`);
+  }
+  if (typeof entry.kind !== 'string' || !VALID_KINDS.has(entry.kind)) {
+    errors.push(`${label}: ungültiges kind (${String(entry.kind)}).`);
+  }
+  if (typeof entry.category !== 'string' || !VALID_CATEGORIES.has(entry.category)) {
+    errors.push(`${label}: ungültige category (${String(entry.category)}).`);
+  }
+  if (typeof entry.country !== 'string' || !VALID_COUNTRIES.has(entry.country)) {
+    errors.push(`${label}: ungültiges country (${String(entry.country)}).`);
+  }
+  for (const field of ['name', 'railAccess', 'bikeNotes'] as const) {
+    if (!isNonEmptyString(entry[field])) {
+      errors.push(`${label}: Pflichtfeld "${field}" fehlt oder ist leer.`);
+    }
+  }
+  if (!isValidHttpUrl(entry.sourceUrl)) {
+    errors.push(`${label}: sourceUrl muss eine gültige http(s)-URL sein.`);
+  }
+  if (!isValidIsoDate(entry.verifiedAt)) {
+    errors.push(`${label}: verifiedAt muss YYYY-MM-DD sein.`);
+  }
 
   if (
     !Array.isArray(entry.coords) ||
@@ -138,75 +172,107 @@ export function isValidCatalogEntry(raw: unknown): raw is CatalogEntry {
     !Number.isFinite(entry.coords[0]) ||
     !Number.isFinite(entry.coords[1])
   ) {
-    return false;
-  }
-  const [lat, lon] = entry.coords;
-  if (
-    lat < PILOT_CORRIDOR_BOUNDS.minLat ||
-    lat > PILOT_CORRIDOR_BOUNDS.maxLat ||
-    lon < PILOT_CORRIDOR_BOUNDS.minLon ||
-    lon > PILOT_CORRIDOR_BOUNDS.maxLon
-  ) {
-    return false;
+    errors.push(`${label}: coords muss ein [lat, lon]-Zahlenpaar sein.`);
+  } else {
+    const [lat, lon] = entry.coords;
+    if (
+      lat < PILOT_CORRIDOR_BOUNDS.minLat ||
+      lat > PILOT_CORRIDOR_BOUNDS.maxLat ||
+      lon < PILOT_CORRIDOR_BOUNDS.minLon ||
+      lon > PILOT_CORRIDOR_BOUNDS.maxLon
+    ) {
+      errors.push(
+        `${label}: coords [${lat}, ${lon}] außerhalb des Korridors ` +
+          `(${PILOT_CORRIDOR_BOUNDS.minLat}..${PILOT_CORRIDOR_BOUNDS.maxLat}, ` +
+          `${PILOT_CORRIDOR_BOUNDS.minLon}..${PILOT_CORRIDOR_BOUNDS.maxLon}) – evtl. [lon, lat] vertauscht?`
+      );
+    }
   }
 
-  if (entry.startDate !== undefined && !isValidIsoDate(entry.startDate)) return false;
+  if (entry.startDate !== undefined && !isValidIsoDate(entry.startDate)) {
+    errors.push(`${label}: startDate muss YYYY-MM-DD sein.`);
+  }
   if (entry.endDate !== undefined) {
-    if (!isValidIsoDate(entry.endDate)) return false;
-    if (entry.startDate === undefined) return false;
-    if (entry.endDate < entry.startDate) return false;
+    if (!isValidIsoDate(entry.endDate)) {
+      errors.push(`${label}: endDate muss YYYY-MM-DD sein.`);
+    } else if (entry.startDate === undefined) {
+      errors.push(`${label}: endDate darf nicht ohne startDate gesetzt sein.`);
+    } else if (isValidIsoDate(entry.startDate) && entry.endDate < entry.startDate) {
+      errors.push(`${label}: endDate (${entry.endDate}) liegt vor startDate (${entry.startDate}).`);
+    }
   }
 
   if (
     entry.seasonality !== undefined &&
     (typeof entry.seasonality !== 'string' || !VALID_SEASONALITIES.has(entry.seasonality))
   ) {
-    return false;
+    errors.push(`${label}: ungültige seasonality (${String(entry.seasonality)}).`);
   }
-
   if (
     entry.source !== undefined &&
     (typeof entry.source !== 'string' || !VALID_SOURCES.has(entry.source))
   ) {
-    return false;
+    errors.push(`${label}: ungültige source (${String(entry.source)}).`);
+  }
+  if (entry.seasonNote !== undefined && typeof entry.seasonNote !== 'string') {
+    errors.push(`${label}: seasonNote muss ein String sein.`);
+  }
+  if (entry.nearestHubId !== undefined && typeof entry.nearestHubId !== 'string') {
+    errors.push(`${label}: nearestHubId muss ein String sein.`);
+  }
+  if (entry.regionLabel !== undefined && typeof entry.regionLabel !== 'string') {
+    errors.push(`${label}: regionLabel muss ein String sein.`);
+  }
+  if (entry.needsCoordCheck !== undefined && typeof entry.needsCoordCheck !== 'boolean') {
+    errors.push(`${label}: needsCoordCheck muss boolean sein.`);
   }
 
-  if (entry.seasonNote !== undefined && typeof entry.seasonNote !== 'string') return false;
-  if (entry.nearestHubId !== undefined && typeof entry.nearestHubId !== 'string') return false;
-  if (entry.regionLabel !== undefined && typeof entry.regionLabel !== 'string') return false;
+  if (errors.length > 0) {
+    return { valid: false, errors };
+  }
+  return { valid: true, entry: raw as CatalogEntry };
+}
 
-  return true;
+/**
+ * Strict runtime Type-Guard mirroring `scripts/validate-catalog.mjs`.
+ */
+export function isValidCatalogEntry(raw: unknown): raw is CatalogEntry {
+  return validateCatalogEntryDetailed(raw).valid;
 }
 
 export function sanitizeCatalogEntries(
   rawList: unknown,
   forceSource?: CatalogSource
-): { valid: CatalogEntry[]; dropped: number } {
+): { valid: CatalogEntry[]; dropped: number; errors: string[] } {
   if (!Array.isArray(rawList)) {
-    return { valid: [], dropped: 0 };
+    return { valid: [], dropped: 0, errors: ['Katalogliste ist kein Array.'] };
   }
   const valid: CatalogEntry[] = [];
   const seenIds = new Set<string>();
+  const errors: string[] = [];
   let dropped = 0;
 
-  for (const item of rawList) {
-    if (!isValidCatalogEntry(item)) {
+  rawList.forEach((item, index) => {
+    const check = validateCatalogEntryDetailed(item, `items[${index}]`);
+    if (!check.valid) {
       dropped += 1;
-      continue;
+      errors.push(...check.errors);
+      return;
     }
-    if (seenIds.has(item.id)) {
+    if (seenIds.has(check.entry.id)) {
       dropped += 1;
-      continue;
+      errors.push(`items[${index}] (${check.entry.id}): doppelte id "${check.entry.id}".`);
+      return;
     }
-    seenIds.add(item.id);
+    seenIds.add(check.entry.id);
     valid.push({
-      ...item,
-      coords: [item.coords[0], item.coords[1]],
-      source: forceSource ?? item.source ?? 'curated',
+      ...check.entry,
+      coords: [check.entry.coords[0], check.entry.coords[1]],
+      source: forceSource ?? check.entry.source ?? 'curated',
     });
-  }
+  });
 
-  return { valid, dropped };
+  return { valid, dropped, errors };
 }
 
 /**
@@ -276,10 +342,22 @@ export async function loadModumCatalog(): Promise<CatalogEntry[]> {
   try {
     const res = await fetch(MODUM_CATALOG_URL, { cache: 'no-cache' });
     if (!res.ok) return [];
-    const data = (await res.json()) as Partial<ModumCatalogFile>;
+    const data = (await res.json()) as Partial<ModumCatalogFile> & { entries?: unknown };
     if (!data || typeof data !== 'object' || data.schemaVersion !== 1) return [];
-    if (data.coordOrder !== undefined && data.coordOrder !== 'lat,lon') return [];
-    return sanitizeCatalogEntries(data.entries, 'curated').valid;
+    if (
+      data.coordOrder !== undefined &&
+      data.coordOrder !== 'lat-lon' &&
+      (data.coordOrder as string) !== 'lat,lon'
+    ) {
+      return [];
+    }
+    const list = Array.isArray(data.items)
+      ? data.items
+      : Array.isArray(data.entries)
+        ? data.entries
+        : null;
+    if (!list) return [];
+    return sanitizeCatalogEntries(list, 'curated').valid;
   } catch {
     return [];
   }
@@ -288,53 +366,100 @@ export async function loadModumCatalog(): Promise<CatalogEntry[]> {
 function isCatalogLikeObject(item: unknown): boolean {
   if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
   const rec = item as Record<string, unknown>;
-  return 'kind' in rec && 'category' in rec && 'coords' in rec;
+  return 'kind' in rec || 'category' in rec || 'coords' in rec;
 }
 
 /**
- * Recognizes an imported catalog JSON (`{ schemaVersion: 1, entries: [...] }`
- * or an array of catalog-like objects) and sanitizes it as `source: 'user'`.
- * Returns `{ ok: false }` for non-catalog JSON so `modum-trip.json` imports stay intact.
+ * Recognizes and validates an imported MODUM catalog JSON (`items[]`, legacy `entries[]`,
+ * or an array of catalog-like objects) as `source: 'user'`.
+ * Returns `isCatalog: true` with explicit German error messages when a catalog file fails
+ * validation (never silent), and `isCatalog: false` for non-catalog JSON like `modum-trip.json`.
  */
 export function parseImportedCatalogJson(
-  rawText: string
-): { ok: true; entries: CatalogEntry[]; dropped: number } | { ok: false; error: string } {
+  rawText: string,
+  fileName?: string
+): CatalogImportResult {
+  const looksLikeCatalogName = typeof fileName === 'string' && /catalog/i.test(fileName);
+
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawText);
-  } catch {
-    return { ok: false, error: 'Ungültige JSON-Syntax.' };
-  }
-
-  let candidateList: unknown[] | null = null;
-  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-    const rec = parsed as Record<string, unknown>;
-    if (rec.schemaVersion === 1 && Array.isArray(rec.entries)) {
-      if (rec.coordOrder !== undefined && rec.coordOrder !== 'lat,lon') {
-        return {
-          ok: false,
-          error: 'Katalog-Koordinatenreihenfolge muss "lat,lon" sein.',
-        };
-      }
-      candidateList = rec.entries;
-    }
-  } else if (Array.isArray(parsed) && parsed.length > 0 && parsed.some(isCatalogLikeObject)) {
-    candidateList = parsed;
-  }
-
-  if (!candidateList) {
-    return { ok: false, error: 'Keine MODUM-Katalogdatei erkannt.' };
-  }
-
-  const { valid, dropped } = sanitizeCatalogEntries(candidateList, 'user');
-  if (valid.length === 0) {
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'Syntaxfehler';
     return {
       ok: false,
-      error: `Katalogdatei enthielt keine gültigen Einträge (${dropped} verworfen).`,
+      isCatalog: looksLikeCatalogName,
+      error: `Katalog-Import fehlgeschlagen: Ungültige JSON-Syntax (${detail}).`,
+      errors: [detail],
     };
   }
 
-  return { ok: true, entries: valid, dropped };
+  let candidateList: unknown[] | null = null;
+  let isCatalog = looksLikeCatalogName;
+
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    const rec = parsed as Record<string, unknown>;
+    if (rec.format === 'modum-trip') {
+      return {
+        ok: false,
+        isCatalog: false,
+        error: 'Keine MODUM-Katalogdatei erkannt.',
+        errors: [],
+      };
+    }
+
+    const hasCatalogKeys =
+      'items' in rec || 'entries' in rec || 'corridor' in rec || 'coordOrder' in rec;
+    if (hasCatalogKeys) {
+      isCatalog = true;
+      if (rec.schemaVersion !== undefined && rec.schemaVersion !== 1) {
+        const msg = `Katalog-Import fehlgeschlagen: schemaVersion muss 1 sein (gefunden: ${JSON.stringify(rec.schemaVersion)}).`;
+        return { ok: false, isCatalog: true, error: msg, errors: [msg] };
+      }
+      if (
+        rec.coordOrder !== undefined &&
+        rec.coordOrder !== 'lat-lon' &&
+        rec.coordOrder !== 'lat,lon'
+      ) {
+        const msg = `Katalog-Import fehlgeschlagen: coordOrder muss "lat-lon" sein (gefunden: ${JSON.stringify(rec.coordOrder)}).`;
+        return { ok: false, isCatalog: true, error: msg, errors: [msg] };
+      }
+      if (Array.isArray(rec.items)) {
+        candidateList = rec.items;
+      } else if (Array.isArray(rec.entries)) {
+        candidateList = rec.entries;
+      } else {
+        const msg = 'Katalog-Import fehlgeschlagen: "items" muss ein Array sein.';
+        return { ok: false, isCatalog: true, error: msg, errors: [msg] };
+      }
+    } else if (looksLikeCatalogName) {
+      const msg = 'Katalog-Import fehlgeschlagen: Erwartetes Feld "items" fehlt.';
+      return { ok: false, isCatalog: true, error: msg, errors: [msg] };
+    }
+  } else if (Array.isArray(parsed) && (looksLikeCatalogName || parsed.some(isCatalogLikeObject))) {
+    isCatalog = true;
+    candidateList = parsed;
+  }
+
+  if (!isCatalog || !candidateList) {
+    return {
+      ok: false,
+      isCatalog: false,
+      error: 'Keine MODUM-Katalogdatei erkannt.',
+      errors: [],
+    };
+  }
+
+  const { valid, dropped, errors } = sanitizeCatalogEntries(candidateList, 'user');
+  if (valid.length === 0) {
+    const sample = errors.slice(0, 2).join(' | ');
+    const error = sample
+      ? `Katalog-Import fehlgeschlagen (0 gültig, ${dropped} verworfen): ${sample}`
+      : `Katalog-Import fehlgeschlagen: Keine gültigen Einträge enthalten (${dropped} verworfen).`;
+    return { ok: false, isCatalog: true, error, errors };
+  }
+
+  return { ok: true, isCatalog: true, entries: valid, dropped, errors };
 }
 
 function mapCatalogKindToNodeType(kind: CatalogKind): KnowledgeNode['type'] {
@@ -364,6 +489,9 @@ export function catalogEntryToNode(entry: CatalogEntry): KnowledgeNode {
     communityNotes.push(entry.seasonNote ? `${prefix}: ${entry.seasonNote}` : prefix);
   } else if (entry.seasonNote) {
     communityNotes.push(entry.seasonNote);
+  }
+  if (entry.needsCoordCheck || entry.bikeNotes.includes('needsCoordCheck: true')) {
+    communityNotes.push('Koordinaten noch nicht vor Ort verifiziert (needsCoordCheck).');
   }
   if (entry.source === 'user') {
     communityNotes.push('Eigener Katalog-Eintrag (lokal gespeichert).');

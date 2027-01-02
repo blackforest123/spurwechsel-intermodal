@@ -55,92 +55,96 @@ function isNonEmptyString(value) {
 }
 
 /**
- * Validates parsed MODUM catalog JSON without external dependencies.
- * Returns `{ valid, errors, stats }`.
+ * Validates parsed MODUM 2027 catalog JSON without external dependencies.
+ * Expected schema: `{ schemaVersion: 1, exportedAt, corridor, coordOrder: "lat-lon", items: [...] }`.
  */
 export function validateCatalogData(data) {
   const errors = [];
   const countsByKind = {};
   const countsByCountry = {};
+  let needsCoordCheckCount = 0;
 
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     return {
       valid: false,
       errors: ['Katalog-Root muss ein JSON-Objekt sein.'],
-      stats: { total: 0, countsByKind, countsByCountry },
+      stats: { total: 0, countsByKind, countsByCountry, needsCoordCheckCount },
     };
   }
 
   if (data.schemaVersion !== 1) {
     errors.push(`schemaVersion muss 1 sein (gefunden: ${JSON.stringify(data.schemaVersion)}).`);
   }
-  if (data.coordOrder !== 'lat,lon') {
-    errors.push(`coordOrder muss "lat,lon" sein (gefunden: ${JSON.stringify(data.coordOrder)}).`);
+  if (!isValidIsoDate(data.exportedAt)) {
+    errors.push(`exportedAt muss ein gültiges YYYY-MM-DD-Datum sein (gefunden: ${JSON.stringify(data.exportedAt)}).`);
   }
-  if (!isValidIsoDate(data.updatedAt)) {
-    errors.push(`updatedAt muss ein gültiges YYYY-MM-DD-Datum sein (gefunden: ${JSON.stringify(data.updatedAt)}).`);
+  if (!isNonEmptyString(data.corridor)) {
+    errors.push(`corridor muss ein nicht-leerer String sein (gefunden: ${JSON.stringify(data.corridor)}).`);
   }
-  if (!Array.isArray(data.entries) || data.entries.length === 0) {
-    errors.push('entries muss ein nicht-leeres Array sein.');
+  if (data.coordOrder !== 'lat-lon') {
+    errors.push(`coordOrder muss "lat-lon" sein (gefunden: ${JSON.stringify(data.coordOrder)}).`);
+  }
+  if (!Array.isArray(data.items) || data.items.length === 0) {
+    errors.push('items muss ein nicht-leeres Array sein.');
     return {
       valid: false,
       errors,
-      stats: { total: 0, countsByKind, countsByCountry },
+      stats: { total: 0, countsByKind, countsByCountry, needsCoordCheckCount },
     };
   }
 
   const seenIds = new Set();
 
-  data.entries.forEach((entry, index) => {
-    const prefix = `entries[${index}]`;
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+  data.items.forEach((item, index) => {
+    const prefix = `items[${index}]`;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
       errors.push(`${prefix}: Eintrag muss ein Objekt sein.`);
       return;
     }
 
-    const label = isNonEmptyString(entry.id) ? `${prefix} (${entry.id})` : prefix;
+    const label = isNonEmptyString(item.id) ? `${prefix} (${item.id})` : prefix;
 
-    if (!isNonEmptyString(entry.id) || !ID_RE.test(entry.id)) {
+    if (!isNonEmptyString(item.id) || !ID_RE.test(item.id)) {
       errors.push(`${label}: id fehlt oder enthält ungültige Zeichen (erlaubt: a-z, 0-9, -, _).`);
-    } else if (seenIds.has(entry.id)) {
-      errors.push(`${label}: doppelte id "${entry.id}".`);
+    } else if (seenIds.has(item.id)) {
+      errors.push(`${label}: doppelte id "${item.id}".`);
     } else {
-      seenIds.add(entry.id);
+      seenIds.add(item.id);
     }
 
-    if (!VALID_KINDS.has(entry.kind)) {
-      errors.push(`${label}: ungültiges kind "${entry.kind}".`);
+    if (!VALID_KINDS.has(item.kind)) {
+      errors.push(`${label}: ungültiges kind "${item.kind}".`);
     } else {
-      countsByKind[entry.kind] = (countsByKind[entry.kind] || 0) + 1;
+      countsByKind[item.kind] = (countsByKind[item.kind] || 0) + 1;
     }
 
-    if (!VALID_CATEGORIES.has(entry.category)) {
-      errors.push(`${label}: ungültige category "${entry.category}".`);
+    if (!VALID_CATEGORIES.has(item.category)) {
+      errors.push(`${label}: ungültige category "${item.category}".`);
     }
 
-    if (!VALID_COUNTRIES.has(entry.country)) {
-      errors.push(`${label}: ungültiges country "${entry.country}".`);
+    if (!VALID_COUNTRIES.has(item.country)) {
+      errors.push(`${label}: ungültiges country "${item.country}".`);
     } else {
-      countsByCountry[entry.country] = (countsByCountry[entry.country] || 0) + 1;
+      countsByCountry[item.country] = (countsByCountry[item.country] || 0) + 1;
     }
 
     for (const field of ['name', 'railAccess', 'bikeNotes']) {
-      if (!isNonEmptyString(entry[field])) {
+      if (!isNonEmptyString(item[field])) {
         errors.push(`${label}: Pflichtfeld "${field}" fehlt oder ist leer.`);
       }
     }
 
     if (
-      !Array.isArray(entry.coords) ||
-      entry.coords.length !== 2 ||
-      typeof entry.coords[0] !== 'number' ||
-      typeof entry.coords[1] !== 'number' ||
-      !Number.isFinite(entry.coords[0]) ||
-      !Number.isFinite(entry.coords[1])
+      !Array.isArray(item.coords) ||
+      item.coords.length !== 2 ||
+      typeof item.coords[0] !== 'number' ||
+      typeof item.coords[1] !== 'number' ||
+      !Number.isFinite(item.coords[0]) ||
+      !Number.isFinite(item.coords[1])
     ) {
       errors.push(`${label}: coords muss ein [lat, lon]-Zahlenpaar sein.`);
     } else {
-      const [lat, lon] = entry.coords;
+      const [lat, lon] = item.coords;
       if (
         lat < PILOT_CORRIDOR_BOUNDS.minLat ||
         lat > PILOT_CORRIDOR_BOUNDS.maxLat ||
@@ -148,7 +152,7 @@ export function validateCatalogData(data) {
         lon > PILOT_CORRIDOR_BOUNDS.maxLon
       ) {
         errors.push(
-          `${label}: coords [${lat}, ${lon}] liegen außerhalb des Pilot-Korridors ` +
+          `${label}: coords [${lat}, ${lon}] liegen außerhalb des Korridors ` +
             `(lat ${PILOT_CORRIDOR_BOUNDS.minLat}..${PILOT_CORRIDOR_BOUNDS.maxLat}, ` +
             `lon ${PILOT_CORRIDOR_BOUNDS.minLon}..${PILOT_CORRIDOR_BOUNDS.maxLon}). ` +
             `Wurde [lon, lat] vertauscht?`
@@ -156,34 +160,44 @@ export function validateCatalogData(data) {
       }
     }
 
-    if (!isValidIsoDate(entry.verifiedAt)) {
-      errors.push(`${label}: verifiedAt muss YYYY-MM-DD sein (gefunden: ${JSON.stringify(entry.verifiedAt)}).`);
+    if (!isValidIsoDate(item.verifiedAt)) {
+      errors.push(`${label}: verifiedAt muss YYYY-MM-DD sein (gefunden: ${JSON.stringify(item.verifiedAt)}).`);
     }
 
-    if (entry.startDate !== undefined && !isValidIsoDate(entry.startDate)) {
-      errors.push(`${label}: startDate muss YYYY-MM-DD sein (gefunden: ${JSON.stringify(entry.startDate)}).`);
+    if (item.startDate !== undefined && !isValidIsoDate(item.startDate)) {
+      errors.push(`${label}: startDate muss YYYY-MM-DD sein (gefunden: ${JSON.stringify(item.startDate)}).`);
     }
 
-    if (entry.endDate !== undefined) {
-      if (!isValidIsoDate(entry.endDate)) {
-        errors.push(`${label}: endDate muss YYYY-MM-DD sein (gefunden: ${JSON.stringify(entry.endDate)}).`);
-      } else if (entry.startDate === undefined) {
+    if (item.endDate !== undefined) {
+      if (!isValidIsoDate(item.endDate)) {
+        errors.push(`${label}: endDate muss YYYY-MM-DD sein (gefunden: ${JSON.stringify(item.endDate)}).`);
+      } else if (item.startDate === undefined) {
         errors.push(`${label}: endDate darf nicht ohne startDate gesetzt sein.`);
-      } else if (isValidIsoDate(entry.startDate) && entry.endDate < entry.startDate) {
-        errors.push(`${label}: endDate (${entry.endDate}) liegt vor startDate (${entry.startDate}).`);
+      } else if (isValidIsoDate(item.startDate) && item.endDate < item.startDate) {
+        errors.push(`${label}: endDate (${item.endDate}) liegt vor startDate (${item.startDate}).`);
       }
     }
 
-    if (!isValidHttpUrl(entry.sourceUrl)) {
-      errors.push(`${label}: sourceUrl muss eine gültige http(s)-URL sein (gefunden: ${JSON.stringify(entry.sourceUrl)}).`);
+    if (!isValidHttpUrl(item.sourceUrl)) {
+      errors.push(`${label}: sourceUrl muss eine gültige http(s)-URL sein (gefunden: ${JSON.stringify(item.sourceUrl)}).`);
     }
 
-    if (entry.seasonality !== undefined && !VALID_SEASONALITIES.has(entry.seasonality)) {
-      errors.push(`${label}: ungültige seasonality "${entry.seasonality}".`);
+    if (item.seasonality !== undefined && !VALID_SEASONALITIES.has(item.seasonality)) {
+      errors.push(`${label}: ungültige seasonality "${item.seasonality}".`);
     }
 
-    if (entry.source !== undefined && !VALID_SOURCES.has(entry.source)) {
-      errors.push(`${label}: ungültige source "${entry.source}".`);
+    if (item.source !== undefined && !VALID_SOURCES.has(item.source)) {
+      errors.push(`${label}: ungültige source "${item.source}".`);
+    }
+
+    if (item.needsCoordCheck !== undefined && typeof item.needsCoordCheck !== 'boolean') {
+      errors.push(`${label}: needsCoordCheck muss boolean sein.`);
+    }
+    if (
+      item.needsCoordCheck === true ||
+      (typeof item.bikeNotes === 'string' && item.bikeNotes.includes('needsCoordCheck: true'))
+    ) {
+      needsCoordCheckCount += 1;
     }
   });
 
@@ -191,16 +205,17 @@ export function validateCatalogData(data) {
     valid: errors.length === 0,
     errors,
     stats: {
-      total: data.entries.length,
+      total: data.items.length,
       countsByKind,
       countsByCountry,
+      needsCoordCheckCount,
     },
   };
 }
 
 function runCli() {
   const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-  const defaultPath = path.resolve(scriptDir, '..', 'public', 'data', 'modum-catalog.json');
+  const defaultPath = path.resolve(scriptDir, '..', 'public', 'data', 'modum-catalog-2027.json');
   const targetPath = process.argv[2] ? path.resolve(process.cwd(), process.argv[2]) : defaultPath;
 
   let raw;
@@ -235,7 +250,7 @@ function runCli() {
     .map(([k, v]) => `${k}:${v}`)
     .join(', ');
   console.log(
-    `OK: ${result.stats.total} Einträge validiert (${kindsSummary} | ${countriesSummary}) – ${path.basename(targetPath)}`
+    `OK: ${result.stats.total} Einträge validiert (${kindsSummary} | ${countriesSummary} | needsCoordCheck:${result.stats.needsCoordCheckCount}) – ${path.basename(targetPath)}`
   );
 }
 

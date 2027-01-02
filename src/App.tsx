@@ -1273,8 +1273,12 @@ export default function App() {
         return;
       }
 
-      const catalogImport = parseImportedCatalogJson(text);
-      if (catalogImport.ok) {
+      const catalogImport = parseImportedCatalogJson(text, file.name);
+      if (catalogImport.isCatalog) {
+        if (!catalogImport.ok) {
+          setImportNotice({ kind: 'warning', text: catalogImport.error });
+          return;
+        }
         const merged = mergeCatalogWithUserEntries(userCatalogEntries, catalogImport.entries);
         // Keep all surviving entries marked as source: 'user'
         const nextUserEntries = merged.entries.map((entry) => ({
@@ -1283,15 +1287,18 @@ export default function App() {
         }));
         saveUserCatalogEntries(nextUserEntries);
         setUserCatalogEntries(nextUserEntries);
+        const errorSample = catalogImport.errors.slice(0, 2).join(' | ');
         const droppedNote =
           catalogImport.dropped > 0
-            ? ` (${catalogImport.dropped} fehlerhafte verworfen)`
+            ? ` (${catalogImport.dropped} fehlerhafte verworfen${errorSample ? `: ${errorSample}` : ''})`
             : '';
         setImportNotice({
           kind: catalogImport.dropped > 0 ? 'warning' : 'info',
           text: `Katalog importiert: ${catalogImport.entries.length} gültige Einträge übernommen${droppedNote}.`,
         });
-        setSidebarTab('events');
+        if (catalogImport.entries.some((e) => e.kind === 'event')) {
+          setSidebarTab('events');
+        }
         return;
       }
 
@@ -2507,6 +2514,25 @@ export default function App() {
         )}
 
         <div className="sidebar-scroll" onClick={() => showMoreMenu && setShowMoreMenu(false)}>
+          {importNotice && (
+            <div
+              role={importNotice.kind === 'warning' ? 'alert' : 'status'}
+              className={`alert-banner ${
+                importNotice.kind === 'warning' ? 'alert-banner--warning' : 'alert-banner--info'
+              }`}
+              style={{ alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}
+            >
+              <span>{importNotice.text}</span>
+              <button
+                type="button"
+                className="close-btn"
+                aria-label="Hinweis schließen"
+                onClick={() => setImportNotice(null)}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
           {sidebarTab === 'discover' ? (
             <DiscoverSearchPanel
               catalog={discoverCatalog}
@@ -2915,26 +2941,6 @@ export default function App() {
             <div role="alert" className="alert-banner alert-banner--warning">
               <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
               <span>{mapNotice}</span>
-            </div>
-          )}
-
-          {importNotice && (
-            <div
-              role="status"
-              className={`alert-banner ${
-                importNotice.kind === 'warning' ? 'alert-banner--warning' : 'alert-banner--info'
-              }`}
-              style={{ alignItems: 'center', justifyContent: 'space-between' }}
-            >
-              <span>{importNotice.text}</span>
-              <button
-                type="button"
-                className="close-btn"
-                aria-label="Hinweis schließen"
-                onClick={() => setImportNotice(null)}
-              >
-                <X size={14} />
-              </button>
             </div>
           )}
 
