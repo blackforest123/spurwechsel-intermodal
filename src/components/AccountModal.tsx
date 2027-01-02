@@ -226,7 +226,7 @@ export default function AccountModal({
       coords: [lat, lon],
       railAccess: placeRailAccess.trim() || 'Bahnanreise noch ergänzen.',
       bikeNotes: placeBikeNotes.trim() || 'Eigener privater Ort.',
-      sourceUrl: placeUrl.trim() || 'https://blackforest123.github.io/spurwechsel-intermodal/',
+      sourceUrl: placeUrl.trim() || (typeof window !== 'undefined' ? window.location.origin : 'https://example.org'),
       verifiedAt: today,
       source: 'user',
     };
@@ -387,7 +387,7 @@ export default function AccountModal({
                 </li>
                 <li>
                   <em>Authentication → Google</em> aktivieren &amp; unter{' '}
-                  <em>Autorisierte Domains</em> <code>blackforest123.github.io</code> eintragen.
+                  <em>Autorisierte Domains</em> deine App-Domain eintragen.
                 </li>
                 <li>
                   <em>Firestore Database</em> in <code>europe-west3</code> (Frankfurt) anlegen &amp;
@@ -458,7 +458,7 @@ export default function AccountModal({
               {isAdmin && (
                 <div className="cloud-admin-strip">
                   <span>
-                    <strong>Admin-Zugang aktiv</strong> ({user.email})
+                    <strong>Admin-Zugang aktiv</strong> (Katalog-Verwaltung)
                   </span>
                   <button
                     type="button"

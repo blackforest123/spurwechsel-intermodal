@@ -267,7 +267,7 @@ export function buildBikeLegsGpxString(
     `<gpx version="1.1" creator="MODUM" xmlns="http://www.topografix.com/GPX/1/1">\n` +
     `  <metadata>\n` +
     `    <name>${escapeXml(title)}</name>\n` +
-    `    <desc>${escapeXml('Reiner Fahrrad-Track ohne Bahnabschnitte – optimiert für OsmAnd Plus / Komoot / Garmin.')}</desc>\n` +
+    `    <desc>${escapeXml('Reiner Fahrrad-Track ohne Bahnabschnitte – kompatibel mit gängigen GPX-Navigations-Apps.')}</desc>\n` +
     `    <time>${new Date().toISOString()}</time>\n` +
     `  </metadata>\n` +
     `${waypoints.join('\n')}\n` +

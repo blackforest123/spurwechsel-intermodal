@@ -466,6 +466,8 @@ export default function App() {
 
   const [cloudConsent, setCloudConsentState] = useState<boolean>(() => hasCloudConsent());
   const [authUser, setAuthUser] = useState<User | null>(null);
+  const [profileSyncState, setProfileSyncState] = useState<'local' | 'saving' | 'saved' | 'error'>('local');
+  const profileSyncTimerRef = useRef<number | null>(null);
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [showAdminCatalogModal, setShowAdminCatalogModal] = useState(false);
   const [liveCatalogEntries, setLiveCatalogEntries] = useState<CatalogEntry[]>([]);
@@ -475,10 +477,19 @@ export default function App() {
   const [pickedAdminCoords, setPickedAdminCoords] = useState<[number, number] | null>(null);
   const [pickedPrivateCoords, setPickedPrivateCoords] = useState<[number, number] | null>(null);
 
+  useEffect(() => {
+    return () => {
+      if (profileSyncTimerRef.current !== null) {
+        window.clearTimeout(profileSyncTimerRef.current);
+      }
+    };
+  }, []);
+
   // Strict opt-in: Firebase SDK is ONLY initialized when configured AND user explicitly consented
   useEffect(() => {
     if (!isFirebaseConfigured() || !cloudConsent) {
       setAuthUser(null);
+      setProfileSyncState('local');
       setLiveCatalogEntries([]);
       setPrivateRoutes([]);
       setPrivatePlaces([]);
@@ -506,6 +517,7 @@ export default function App() {
       unsubPlaces = null;
 
       if (!nextUser) {
+        setProfileSyncState('local');
         setPrivateRoutes([]);
         setPrivatePlaces([]);
         return;
@@ -524,10 +536,17 @@ export default function App() {
       loadCloudProfile(nextUser.uid)
         .then((remoteProfile) => {
           if (remoteProfile) {
-            setPersonalProfile((prev) => ({ ...prev, ...remoteProfile }));
+            setPersonalProfile((prev) => {
+              const merged = { ...prev, ...remoteProfile };
+              savePersonalProfile(merged);
+              return merged;
+            });
           }
+          setProfileSyncState('saved');
         })
-        .catch(() => {});
+        .catch(() => {
+          setProfileSyncState('error');
+        });
     });
 
     return () => {
@@ -1521,10 +1540,32 @@ export default function App() {
     return { fromNode, toNode };
   }, [activeRoute, nodeMap]);
 
-  const handleUpdatePersonalProfile = useCallback((next: PersonalProfile) => {
-    setPersonalProfile(next);
-    savePersonalProfile(next);
-  }, []);
+  const handleUpdatePersonalProfile = useCallback(
+    (next: PersonalProfile) => {
+      setPersonalProfile(next);
+      savePersonalProfile(next);
+
+      if (profileSyncTimerRef.current !== null) {
+        window.clearTimeout(profileSyncTimerRef.current);
+        profileSyncTimerRef.current = null;
+      }
+
+      if (!authUser) {
+        setProfileSyncState('local');
+        return;
+      }
+
+      const uid = authUser.uid;
+      setProfileSyncState('saving');
+      profileSyncTimerRef.current = window.setTimeout(() => {
+        profileSyncTimerRef.current = null;
+        saveCloudProfile(uid, next)
+          .then(() => setProfileSyncState('saved'))
+          .catch(() => setProfileSyncState('error'));
+      }, 600);
+    },
+    [authUser]
+  );
 
   const handleAddFavoritePlace = useCallback((ep: RouteEndpoint, tag?: string) => {
     const [lng, lat] = ep.coordinates;
@@ -4129,6 +4170,26 @@ export default function App() {
           setSequencePickTarget(null);
           setCoordPickTarget(null);
         }}
+        mapMenu={{
+          isSignedIn: Boolean(authUser),
+          isAdmin: isAdminUser(authUser),
+          profileShortLabel: VEHICLE_SPECS[personalProfile.vehicleType].shortLabel,
+          privateRoutesCount: privateRoutes.length,
+          privatePlacesCount: privatePlaces.length,
+          quickTripsCount: quickTrips.length,
+          onOpenAccount: () => setShowAccountModal(true),
+          onOpenAdminCatalog: () => setShowAdminCatalogModal(true),
+          onOpenProfile: () => setShowProfileModal(true),
+          onOpenQuickTrips: () => setShowQuickTripsModal(true),
+          onImportFile: () => fileInputRef.current?.click(),
+          onGiveHint: () => {
+            const target =
+              nodeMap.get(toEndpoint.id) || endpointToInspectableNode(toEndpoint);
+            setInspectedNode(target);
+            setMobileView('map');
+          },
+          onOpenLegal: (tab) => setLegalModalTab(tab),
+        }}
         onToggleKnowledgeOverlay={() => setShowKnowledgeOverlay((v) => !v)}
         onOverrideRouteSegment={(leg, _legIndex, targetMode) => {
           const coords = leg.geometry;
@@ -4419,7 +4480,14 @@ export default function App() {
             favoritePlaces={favoritePlaces}
             currentFrom={fromEndpoint}
             currentTo={toEndpoint}
+            isSignedIn={Boolean(authUser)}
+            profileSyncState={profileSyncState}
             onChange={handleUpdatePersonalProfile}
+            onResetToDefault={() => handleUpdatePersonalProfile(getDefaultPersonalProfile())}
+            onOpenAccount={() => {
+              setShowProfileModal(false);
+              setShowAccountModal(true);
+            }}
             onAddFavoritePlace={handleAddFavoritePlace}
             onRemoveFavoritePlace={handleRemoveFavoritePlace}
             onBuildBackup={handleGetProfileBackup}

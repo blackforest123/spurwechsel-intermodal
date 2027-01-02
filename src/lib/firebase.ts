@@ -162,7 +162,7 @@ export function handleFirestoreError(
 }
 
 function getStandaloneSignInUrl(): string {
-  if (typeof window === 'undefined') return 'https://blackforest123.github.io/spurwechsel-intermodal/';
+  if (typeof window === 'undefined') return '/';
   const u = new URL(window.location.href);
   if (u.hostname === '127.0.0.1') {
     u.hostname = 'localhost';

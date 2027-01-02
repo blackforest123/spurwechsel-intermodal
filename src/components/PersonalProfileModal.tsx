@@ -3,11 +3,14 @@ import {
   BatteryCharging,
   Bike,
   Check,
+  Cloud,
+  CloudOff,
   Copy,
   Download,
   FileJson,
   Gauge,
   Plus,
+  RotateCcw,
   ShieldAlert,
   Star,
   TrainFront,
@@ -30,6 +33,7 @@ import {
   BIKE_SHARE_SPECS,
   calculateChargeTimeMinutes,
   FITNESS_SPECS,
+  getDefaultPersonalProfile,
   getTotalSystemMassKg,
   getUsableBatteryWh,
   QUICK_PROFILE_PRESETS,
@@ -44,12 +48,18 @@ import {
   type ModumProfileBundle,
 } from '../lib/profileBackupStore';
 
+export type ProfileSyncState = 'local' | 'saving' | 'saved' | 'error';
+
 interface PersonalProfileModalProps {
   profile: PersonalProfile;
   favoritePlaces: FavoritePlace[];
   currentFrom: RouteEndpoint;
   currentTo: RouteEndpoint;
+  isSignedIn?: boolean;
+  profileSyncState?: ProfileSyncState;
   onChange: (next: PersonalProfile) => void;
+  onResetToDefault?: () => void;
+  onOpenAccount?: () => void;
   onAddFavoritePlace: (ep: RouteEndpoint, tag?: string) => void;
   onRemoveFavoritePlace: (id: string) => void;
   onBuildBackup: () => ModumProfileBundle;
@@ -57,7 +67,7 @@ interface PersonalProfileModalProps {
   onClose: () => void;
 }
 
-const BATTERY_PRESETS_WH = [400, 500, 625, 720, 800];
+const BATTERY_PRESETS_WH = [400, 500, 625, 750, 800];
 const CHARGER_PRESETS_A = [2, 3, 4, 5];
 
 export default function PersonalProfileModal({
@@ -65,7 +75,11 @@ export default function PersonalProfileModal({
   favoritePlaces,
   currentFrom,
   currentTo,
+  isSignedIn = false,
+  profileSyncState = 'local',
   onChange,
+  onResetToDefault,
+  onOpenAccount,
   onAddFavoritePlace,
   onRemoveFavoritePlace,
   onBuildBackup,
@@ -198,6 +212,42 @@ export default function PersonalProfileModal({
         </header>
 
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div
+            className={`profile-sync-banner${isSignedIn ? ' profile-sync-banner--cloud' : ''}`}
+            role="status"
+          >
+            <div className="profile-sync-banner-text">
+              {isSignedIn ? <Cloud size={15} /> : <CloudOff size={15} />}
+              <span>
+                {isSignedIn ? (
+                  <>
+                    <strong>Mit deinem Konto synchronisiert</strong>
+                    <span className="profile-sync-meta">
+                      {' '}
+                      ·{' '}
+                      {profileSyncState === 'saving'
+                        ? 'Speichere …'
+                        : profileSyncState === 'error'
+                          ? 'Offline – lokal gesichert'
+                          : 'Gespeichert ✓'}
+                    </span>
+                  </>
+                ) : (
+                  <span>Lokal im Browser gespeichert · Optional über Konto synchronisieren</span>
+                )}
+              </span>
+            </div>
+            {!isSignedIn && onOpenAccount && (
+              <button
+                type="button"
+                className="btn btn--secondary profile-sync-btn"
+                onClick={onOpenAccount}
+              >
+                Konto öffnen
+              </button>
+            )}
+          </div>
+
           {/* Quick 1-Click Presets */}
           <div>
             <div className="field-label" style={{ marginBottom: 6 }}>
@@ -433,7 +483,7 @@ export default function PersonalProfileModal({
 
                 <div>
                   <div className="field-label" style={{ marginBottom: 5 }}>
-                    Unterstützungsstufe (48 V Mittelmotor / Bafang M510 Physik)
+                    Unterstützungsstufe (48 V Mittelmotor)
                   </div>
                   <div className="presets-bar">
                     {ASSIST_ORDER.map((mode: AssistLevel) => {
@@ -725,7 +775,36 @@ export default function PersonalProfileModal({
           </div>
         </div>
 
-        <footer className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', padding: '12px 18px', borderTop: '1px solid var(--border-subtle)' }}>
+        <footer
+          className="modal-footer"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 8,
+            padding: '12px 18px',
+            borderTop: '1px solid var(--border-subtle)',
+          }}
+        >
+          <button
+            id="btn-reset-profile-default"
+            type="button"
+            className="btn btn--secondary"
+            onClick={() => {
+              if (onResetToDefault) {
+                onResetToDefault();
+              } else {
+                onChange(getDefaultPersonalProfile());
+              }
+              setBackupStatus({
+                kind: 'ok',
+                text: 'Auf neutrales Standardprofil (Bio-Rad) zurückgesetzt.',
+              });
+            }}
+          >
+            <RotateCcw size={14} /> Standardprofil
+          </button>
           <button type="button" className="btn btn--primary" onClick={onClose}>
             <Check size={14} /> Profil übernehmen
           </button>

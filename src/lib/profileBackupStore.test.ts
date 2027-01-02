@@ -30,8 +30,8 @@ describe('profileBackupStore', () => {
     expect(result.summary).toContain('2 Lieblingsorte');
     expect(result.summary).toContain('2 Bewertungen');
     expect(result.summary).toContain('1 Event');
-    expect(result.bundle.personalProfile?.vehicleType).toBe('compact_cargo_185');
-    expect(result.bundle.preferences?.regionalOnly).toBe(true);
+    expect(result.bundle.personalProfile?.vehicleType).toBe('standard_bike');
+    expect(result.bundle.preferences?.regionalOnly).toBe(false);
   });
 
   it('accepts partial favoritePlaces, infers country/id, and filters invalid coordinates', () => {

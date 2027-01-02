@@ -7,7 +7,7 @@
  * `firebaseConfig` object directly into `INLINE_FIREBASE_CONFIG` below.
  *
  * Note: Firebase Web API keys identify the project (not secrets); access control is
- * enforced strictly by `firestore.rules` and Authorized Domains (`blackforest123.github.io`).
+ * enforced strictly by `firestore.rules` and Authorized Domains.
  */
 export interface ModumFirebaseConfig {
   apiKey: string;

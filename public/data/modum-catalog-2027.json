@@ -315,7 +315,7 @@
       "seasonality": "year_round",
       "seasonNote": "Community-Gastgebernetzwerk für Radreisende in Frankreich; Einzelgastgeber vorab kontaktieren.",
       "railAccess": "Referenz-Anker Gare de Colmar (TER Grand Est / Vélo kostenlos); Hosts entlang von Elsass- & Vogesen-Routen.",
-      "bikeNotes": "Alternatives FR-Host-Netzwerk für Radreisende (ähnlich Warmshowers). needsCoordCheck: true (Netzwerk-Anker ohne fixe Host-Koordinate).",
+      "bikeNotes": "Alternatives FR-Host-Netzwerk für Radreisende. needsCoordCheck: true (Netzwerk-Anker ohne fixe Host-Koordinate).",
       "sourceUrl": "https://www.bikipi.org/",
       "verifiedAt": "2027-01-02",
       "nearestHubId": "colmar",

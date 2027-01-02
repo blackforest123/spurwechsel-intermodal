@@ -84,7 +84,7 @@ export const VEHICLE_SPECS: Record<VehicleType, VehicleSpec> = {
   },
   compact_cargo_185: {
     id: 'compact_cargo_185',
-    label: 'Kompakt-Cargo bis 185 cm (z. B. Omnium Mini-Max)',
+    label: 'Kompakt-Lastenrad bis 185 cm',
     shortLabel: 'Kompakt-Cargo ≤185',
     maxLengthCm: 185,
     defaultWeightKg: 26,
@@ -184,17 +184,14 @@ export const QUICK_PROFILE_PRESETS: Array<{
   patch: Partial<PersonalProfile>;
 }> = [
   {
-    id: 'omnium-minimax',
-    label: 'Omnium Mini-Max (720 Wh · M510)',
+    id: 'standard-bike',
+    label: 'Standard-Rad (Bio)',
     patch: {
-      vehicleType: 'compact_cargo_185',
-      isElectric: true,
-      bikeWeightKg: 26,
-      luggageWeightKg: 10,
-      batteryWh: 720,
-      dualBattery: false,
-      assistMode: 'tour',
-      chargerAmps: 5,
+      vehicleType: 'standard_bike',
+      isElectric: false,
+      bikeSharePreference: 'balanced',
+      bikeWeightKg: 14,
+      luggageWeightKg: 6,
     },
   },
   {
@@ -223,6 +220,20 @@ export const QUICK_PROFILE_PRESETS: Array<{
     },
   },
   {
+    id: 'compact-cargo-e',
+    label: 'Kompakt-Lastenrad E (625 Wh)',
+    patch: {
+      vehicleType: 'compact_cargo_185',
+      isElectric: true,
+      bikeWeightKg: 26,
+      luggageWeightKg: 10,
+      batteryWh: 625,
+      dualBattery: false,
+      assistMode: 'tour',
+      chargerAmps: 4,
+    },
+  },
+  {
     id: 'gravel-199',
     label: 'Gravel / Bikepacking (≤199 cm)',
     patch: {
@@ -231,16 +242,6 @@ export const QUICK_PROFILE_PRESETS: Array<{
       bikeSharePreference: 'high',
       bikeWeightKg: 11,
       luggageWeightKg: 8,
-    },
-  },
-  {
-    id: 'standard-bike',
-    label: 'Standard-Rad (Bio)',
-    patch: {
-      vehicleType: 'standard_bike',
-      isElectric: false,
-      bikeWeightKg: 14,
-      luggageWeightKg: 5,
     },
   },
 ];
@@ -252,10 +253,10 @@ export function getDefaultPersonalProfile(): PersonalProfile {
     fitnessLevel: 'moderat',
     bikeSharePreference: 'balanced',
     humanPowerW: 145,
-    riderWeightKg: 78,
+    riderWeightKg: 75,
     bikeWeightKg: 14,
     luggageWeightKg: 6,
-    batteryWh: 720,
+    batteryWh: 500,
     dualBattery: false,
     startSocPct: 100,
     reserveSocPct: 15,
@@ -298,7 +299,7 @@ export function getTotalSystemMassKg(profile: PersonalProfile): number {
   return Math.max(45, profile.riderWeightKg + profile.bikeWeightKg + profile.luggageWeightKg + dualExtra);
 }
 
-// Temperature-dependent usable capacity factor (13S 48V Li-Ion, matching omnium-range)
+// Temperature-dependent usable capacity factor (13S 48V Li-Ion)
 export function batteryTempFactor(tempC: number): number {
   if (tempC >= 18) return 1.0;
   if (tempC >= 5) return 1.0 - (18 - tempC) * 0.008;
@@ -325,7 +326,7 @@ function motorEfficiency(mechW: number, speedMs: number): number {
 }
 
 /**
- * 48V Li-Ion CC/CV Charging Time Calculator (matching omnium-range physics.js)
+ * 48V Li-Ion CC/CV Charging Time Calculator
  */
 export function calculateChargeTimeMinutes(
   fromSocPct: number,
@@ -357,7 +358,7 @@ export function calculateChargeTimeMinutes(
 
 /**
  * Solve equilibrium speed (m/s) & electrical power draw for a given gradient.
- * Calibrated against real-world Bafang M510 / 48V torque-sensor & touring measurements:
+ * Calibrated against real-world 48V mid-drive torque-sensor & touring measurements:
  * - Proportional torque-sensor sharing up to cutoff (motorShare = factor / (1 + factor))
  * - Real-world touring/urban/curve speed factor (~0.85 vs wind-tunnel steady-state)
  */
@@ -410,7 +411,7 @@ function solveSegmentEquilibrium(
     };
   }
 
-  // Electric bike equilibrium (48V mid-drive torque sensor, matching omnium-range M510)
+  // Electric bike equilibrium (48V mid-drive torque sensor)
   const modeSpec = ASSIST_SPECS[assistOverride || profile.assistMode];
   const controllerMaxMechW = 14 * 48 * 0.8;
   const uncappedMotorW = Math.min(

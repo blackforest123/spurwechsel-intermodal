@@ -3,6 +3,9 @@ import maplibregl from 'maplibre-gl';
 import {
   AlertTriangle,
   Bike,
+  Bookmark,
+  ChevronDown,
+  Cloud,
   Compass,
   Crosshair,
   ExternalLink,
@@ -10,8 +13,15 @@ import {
   Info,
   Layers,
   MapPin,
+  MessageSquarePlus,
+  Scale,
   Share2,
+  Shield,
+  ShieldCheck,
+  SlidersHorizontal,
   TrainFront,
+  Upload,
+  User,
   X,
 } from 'lucide-react';
 import { getDesignTokens, getModeColorMap } from '../lib/designTokens';
@@ -27,6 +37,22 @@ import type {
   WeekendTour,
 } from '../types/graph';
 import type { OsmBikeInfraPoint } from '../lib/osmBikePlaces';
+
+export interface MapMenuProps {
+  isSignedIn: boolean;
+  isAdmin: boolean;
+  profileShortLabel: string;
+  privateRoutesCount: number;
+  privatePlacesCount: number;
+  quickTripsCount: number;
+  onOpenAccount: () => void;
+  onOpenAdminCatalog: () => void;
+  onOpenProfile: () => void;
+  onOpenQuickTrips: () => void;
+  onImportFile: () => void;
+  onGiveHint: () => void;
+  onOpenLegal: (tab: 'privacy' | 'disclaimer' | 'rules') => void;
+}
 
 interface MapViewProps {
   graph: KnowledgeGraph;
@@ -49,6 +75,7 @@ interface MapViewProps {
   isModalOpen?: boolean;
   mapPickMode: 'start' | 'end' | 'via' | null;
   sequencePickLabel: string | null;
+  mapMenu?: MapMenuProps;
   onCancelMapPick: () => void;
   onToggleKnowledgeOverlay: () => void;
   onSelectNode: (node: KnowledgeNode) => void;
@@ -358,6 +385,7 @@ export default function MapView({
   isModalOpen = false,
   mapPickMode,
   sequencePickLabel,
+  mapMenu,
   onCancelMapPick,
   onToggleKnowledgeOverlay,
   onSelectNode,
@@ -379,10 +407,32 @@ export default function MapView({
   const nodeNameLookupRef = useRef<Map<string, string>>(new Map());
   const hoverCloseTimerRef = useRef<number | null>(null);
   const segmentCloseTimerRef = useRef<number | null>(null);
+  const mapMenuRef = useRef<HTMLDivElement | null>(null);
+  const [mapMenuOpen, setMapMenuOpen] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
   const [hoveredPin, setHoveredPin] = useState<HoveredPin | null>(null);
   const [hoveredSegment, setHoveredSegment] = useState<HoveredSegment | null>(null);
+
+  useEffect(() => {
+    if (!mapMenuOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (mapMenuRef.current && !mapMenuRef.current.contains(e.target as Node)) {
+        setMapMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMapMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mapMenuOpen]);
   const [showRailLayer, setShowRailLayer] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('modum_map_layer_rail') === '1';
@@ -1573,6 +1623,181 @@ export default function MapView({
           <Compass size={15} />
           <span>Zentrieren</span>
         </button>
+
+        {mapMenu && (
+          <div className="map-hud-menu-wrap" ref={mapMenuRef}>
+            <button
+              id="btn-map-account-menu"
+              type="button"
+              className={`map-pill map-pill--account${mapMenu.isSignedIn ? ' map-pill--account-signed' : ''}`}
+              aria-expanded={mapMenuOpen}
+              aria-haspopup="menu"
+              aria-controls="map-account-popover"
+              onClick={() => setMapMenuOpen((v) => !v)}
+              title="Konto, Einstellungen und Hinweise öffnen"
+            >
+              {mapMenu.isSignedIn ? <Cloud size={15} /> : <User size={15} />}
+              <span>{mapMenu.isSignedIn ? 'Konto ✓' : 'Konto & Menü'}</span>
+              {mapMenu.isAdmin && <span className="map-pill-tag">Admin</span>}
+              <ChevronDown
+                size={14}
+                className={`map-pill-chevron${mapMenuOpen ? ' map-pill-chevron--open' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {mapMenuOpen && (
+              <div
+                id="map-account-popover"
+                className="map-account-popover"
+                role="menu"
+                aria-label="Konto, Einstellungen und Hinweise"
+              >
+                <div className="map-account-section-label">Konto &amp; Privat</div>
+                <button
+                  id="btn-map-menu-account"
+                  type="button"
+                  role="menuitem"
+                  className="map-account-item"
+                  onClick={() => {
+                    setMapMenuOpen(false);
+                    mapMenu.onOpenAccount();
+                  }}
+                >
+                  <Cloud size={15} className="map-account-item-icon" aria-hidden="true" />
+                  <span className="map-account-item-text">
+                    <strong>{mapMenu.isSignedIn ? 'Konto & Privat' : 'Konto anbinden (Opt-in)'}</strong>
+                    <small>
+                      {mapMenu.isSignedIn
+                        ? `${mapMenu.privateRoutesCount} Routen · ${mapMenu.privatePlacesCount} Orte`
+                        : 'Optional, 0 € Spark · kein Tracking'}
+                    </small>
+                  </span>
+                </button>
+                {mapMenu.isAdmin && (
+                  <button
+                    id="btn-map-menu-admin"
+                    type="button"
+                    role="menuitem"
+                    className="map-account-item"
+                    onClick={() => {
+                      setMapMenuOpen(false);
+                      mapMenu.onOpenAdminCatalog();
+                    }}
+                  >
+                    <Shield size={15} className="map-account-item-icon map-account-item-icon--pine" aria-hidden="true" />
+                    <span className="map-account-item-text">
+                      <strong>Admin-Katalog (Live)</strong>
+                      <small>Orte &amp; Events verwalten</small>
+                    </span>
+                  </button>
+                )}
+
+                <div className="map-account-divider" role="separator" />
+                <div className="map-account-section-label">Einstellungen</div>
+                <button
+                  id="btn-map-menu-profile"
+                  type="button"
+                  role="menuitem"
+                  className="map-account-item"
+                  onClick={() => {
+                    setMapMenuOpen(false);
+                    mapMenu.onOpenProfile();
+                  }}
+                >
+                  <SlidersHorizontal size={15} className="map-account-item-icon map-account-item-icon--pine" aria-hidden="true" />
+                  <span className="map-account-item-text">
+                    <strong>Einstellungen &amp; Profil</strong>
+                    <small>{mapMenu.profileShortLabel} · Standard / Lokal / Konto</small>
+                  </span>
+                </button>
+                <button
+                  id="btn-map-menu-quicktrips"
+                  type="button"
+                  role="menuitem"
+                  className="map-account-item"
+                  onClick={() => {
+                    setMapMenuOpen(false);
+                    mapMenu.onOpenQuickTrips();
+                  }}
+                >
+                  <Bookmark size={15} className="map-account-item-icon" aria-hidden="true" />
+                  <span className="map-account-item-text">
+                    <strong>Schnelltouren</strong>
+                    <small>{mapMenu.quickTripsCount} gespeicherte Ziele</small>
+                  </span>
+                </button>
+                <button
+                  id="btn-map-menu-import"
+                  type="button"
+                  role="menuitem"
+                  className="map-account-item"
+                  onClick={() => {
+                    setMapMenuOpen(false);
+                    mapMenu.onImportFile();
+                  }}
+                >
+                  <Upload size={15} className="map-account-item-icon" aria-hidden="true" />
+                  <span className="map-account-item-text">
+                    <strong>Tour / GPX / ICS / JSON importieren</strong>
+                    <small>Tracks mit Bahn-Hubs verknüpfen</small>
+                  </span>
+                </button>
+
+                <div className="map-account-divider" role="separator" />
+                <div className="map-account-section-label">Hinweise &amp; Rechtliches</div>
+                <button
+                  id="btn-map-menu-hint"
+                  type="button"
+                  role="menuitem"
+                  className="map-account-item"
+                  onClick={() => {
+                    setMapMenuOpen(false);
+                    mapMenu.onGiveHint();
+                  }}
+                >
+                  <MessageSquarePlus size={15} className="map-account-item-icon" aria-hidden="true" />
+                  <span className="map-account-item-text">
+                    <strong>Hinweis zu Ort/Route geben</strong>
+                    <small>Tipps lokal im Hub ergänzen</small>
+                  </span>
+                </button>
+                <button
+                  id="btn-map-menu-privacy"
+                  type="button"
+                  role="menuitem"
+                  className="map-account-item"
+                  onClick={() => {
+                    setMapMenuOpen(false);
+                    mapMenu.onOpenLegal('privacy');
+                  }}
+                >
+                  <ShieldCheck size={15} className="map-account-item-icon" aria-hidden="true" />
+                  <span className="map-account-item-text">
+                    <strong>Datenschutz &amp; Hinweise (DSGVO)</strong>
+                    <small>Kein Tracking · lokale Speicherung</small>
+                  </span>
+                </button>
+                <button
+                  id="btn-map-menu-disclaimer"
+                  type="button"
+                  role="menuitem"
+                  className="map-account-item"
+                  onClick={() => {
+                    setMapMenuOpen(false);
+                    mapMenu.onOpenLegal('disclaimer');
+                  }}
+                >
+                  <Scale size={15} className="map-account-item-icon" aria-hidden="true" />
+                  <span className="map-account-item-text">
+                    <strong>Haftungsausschluss &amp; Regeln</strong>
+                    <small>Unverbindliche Fahrplan- &amp; Routendaten</small>
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {activePickText && (
           <div className="map-pill map-pill--picking" role="status">
