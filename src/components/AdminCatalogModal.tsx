@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  Copy,
   Download,
   Eye,
   EyeOff,
+  FileJson,
   MapPin,
   Plus,
   Shield,
@@ -19,7 +21,10 @@ import type {
   ModumCatalogFile,
 } from '../types/catalog';
 import type { CountryCode } from '../types/graph';
-import { validateCatalogEntryDetailed } from '../lib/catalogStore';
+import {
+  parseImportedCatalogJson,
+  validateCatalogEntryDetailed,
+} from '../lib/catalogStore';
 
 type AdminFilter = 'all' | 'needs_check' | 'hidden' | 'events' | 'places';
 
@@ -83,6 +88,8 @@ export default function AdminCatalogModal({
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState('');
 
   useEffect(() => {
     if (pickedCoords) {
@@ -241,6 +248,87 @@ export default function AdminCatalogModal({
     }
   };
 
+  const handleCopyGeminiPrompt = async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const prompt = [
+      'Suche nach neuen Rad-Events, Gravel/MTB-Terminen, Brevets oder radfreundlichen Camping-/Übernachtungsplätzen im Korridor Oberrhein / Schwarzwald / Elsass / Basel / Schweiz / Vorarlberg / Südtirol.',
+      'Gib das Ergebnis AUSSCHLIESSLICH als gültiges JSON-Array im folgenden MODUM-Schema zurück (kein zusätzlicher Text):',
+      '[',
+      '  {',
+      '    "id": "kleinbuchstaben-mit-bindestrich-2027",',
+      '    "kind": "event" | "camp" | "shelter" | "hub",',
+      '    "category": "brevet" | "gravel" | "mtb" | "postfossil" | "camp_bike" | "alt_place",',
+      '    "country": "DE" | "FR" | "CH" | "AT" | "IT",',
+      '    "name": "Klarer Name",',
+      '    "coords": [47.9977, 7.8414], // WICHTIG: [lat, lon]!',
+      '    "startDate": "2027-06-15", // optional YYYY-MM-DD',
+      '    "endDate": "2027-06-16", // optional >= startDate',
+      '    "seasonality": "year_round" | "seasonal" | "unconfirmed",',
+      '    "railAccess": "Kurzer Hinweis zur Bahnanreise",',
+      '    "bikeNotes": "Rad-Hinweise (bei unsicheren Koordinaten: needsCoordCheck: true ergänzen)",',
+      '    "sourceUrl": "https://offizielle-quelle.example",',
+      `    "verifiedAt": "${today}",`,
+      '    "needsCoordCheck": true',
+      '  }',
+      ']',
+      'Meine Suchkriterien: [HIER DEINE KRITERIEN EINFÜGEN]',
+    ].join('\n');
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(prompt);
+        setStatusMsg({
+          kind: 'ok',
+          text: 'KI-Prompt für Gemini kopiert! Einfach in Gemini einfügen, Kriterien ergänzen und das JSON-Ergebnis unten einfügen.',
+        });
+      }
+    } catch {
+      setStatusMsg({ kind: 'error', text: 'Zwischenablage nicht verfügbar.' });
+    }
+  };
+
+  const handlePasteImport = async () => {
+    const cleaned = pasteText
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    if (!cleaned) {
+      setStatusMsg({ kind: 'error', text: 'Bitte zuerst das JSON-Ergebnis einfügen.' });
+      return;
+    }
+    const parsed = parseImportedCatalogJson(cleaned, 'admin-paste-catalog.json');
+    if (!parsed.ok) {
+      setStatusMsg({ kind: 'error', text: parsed.error });
+      return;
+    }
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      let imported = 0;
+      for (const entry of parsed.entries) {
+        await onSaveItem({ ...entry, source: 'curated' });
+        imported += 1;
+      }
+      const droppedInfo =
+        parsed.dropped > 0
+          ? ` (${parsed.dropped} fehlerhafte verworfen${parsed.errors[0] ? `: ${parsed.errors[0]}` : ''})`
+          : '';
+      setPasteText('');
+      setPasteOpen(false);
+      setStatusMsg({
+        kind: parsed.dropped > 0 ? 'error' : 'ok',
+        text: `${imported} Einträge geprüft & live in Firestore importiert${droppedInfo}.`,
+      });
+    } catch (err) {
+      setStatusMsg({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Bulk-Import fehlgeschlagen.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div
       className="modal-backdrop"
@@ -279,6 +367,20 @@ export default function AdminCatalogModal({
           <div className="cloud-actions-row">
             <button
               type="button"
+              className="btn btn--primary cloud-btn-touch"
+              onClick={() => setPasteOpen((v) => !v)}
+            >
+              <FileJson size={14} /> JSON einfügen (KI-Import)
+            </button>
+            <button
+              type="button"
+              className="btn btn--secondary cloud-btn-touch"
+              onClick={handleCopyGeminiPrompt}
+            >
+              <Copy size={14} /> KI-Prompt kopieren
+            </button>
+            <button
+              type="button"
               className="btn btn--secondary cloud-btn-touch"
               disabled={busy}
               onClick={handleSeed}
@@ -305,6 +407,52 @@ export default function AdminCatalogModal({
               <Plus size={14} /> Neuer Eintrag
             </button>
           </div>
+
+          {pasteOpen && (
+            <section className="cloud-card">
+              <h3 className="cloud-card-title">
+                <FileJson size={15} /> JSON aus Gemini / KI direkt importieren
+              </h3>
+              <p className="cloud-card-text">
+                Füge hier das JSON-Array (oder eine <code>modum-catalog-2027.json</code>) aus Gemini
+                ein. Markdown-Codeblöcke (<code>```json</code>) werden automatisch entfernt; jeder
+                Eintrag wird vor dem Live-Speichern streng geprüft.
+              </p>
+              <textarea
+                rows={7}
+                style={{
+                  width: '100%',
+                  padding: '8px 10px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--surface-elevated)',
+                  color: 'var(--ink-primary)',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.75rem',
+                }}
+                placeholder='[ { "id": "gravel-event-2027", "kind": "event", ... } ]'
+                value={pasteText}
+                onChange={(e) => setPasteText(e.target.value)}
+              />
+              <div className="cloud-actions-row">
+                <button
+                  type="button"
+                  className="btn btn--primary cloud-btn-touch"
+                  disabled={busy || !pasteText.trim()}
+                  onClick={handlePasteImport}
+                >
+                  <Check size={14} /> {busy ? 'Importiere …' : 'Prüfen & Live importieren'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--secondary cloud-btn-touch"
+                  onClick={() => setPasteOpen(false)}
+                >
+                  Schließen
+                </button>
+              </div>
+            </section>
+          )}
 
           <section className="cloud-card">
             <h3 className="cloud-card-title">
