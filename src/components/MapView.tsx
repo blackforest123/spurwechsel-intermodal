@@ -40,6 +40,11 @@ interface MapViewProps {
   toEndpoint: RouteEndpoint;
   viaStops?: ViaStop[];
   selectedNodeId: string | null;
+  focusRequest?: {
+    nonce: number;
+    coordinates?: [number, number];
+    bounds?: [number, number][];
+  } | null;
   showKnowledgeOverlay: boolean;
   isModalOpen?: boolean;
   mapPickMode: 'start' | 'end' | 'via' | null;
@@ -348,6 +353,7 @@ export default function MapView({
   toEndpoint,
   viaStops = [],
   selectedNodeId,
+  focusRequest = null,
   showKnowledgeOverlay,
   isModalOpen = false,
   mapPickMode,
@@ -1051,6 +1057,44 @@ export default function MapView({
       duration: prefersReducedMotion ? 0 : 320,
     });
   }, [selectedNodeId, mapReady, activeWeekendTour, graph, customDestinationNodes]);
+
+  // Center map smoothly when user taps "Karte" on an active Live step or mobile sheet
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !focusRequest) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const duration = prefersReducedMotion ? 0 : 320;
+    const isMobileViewport = typeof window !== 'undefined' && window.innerWidth <= 960;
+    const bottomPad = isMobileViewport ? 240 : 90;
+
+    if (focusRequest.bounds && focusRequest.bounds.length >= 2) {
+      const bounds = new maplibregl.LngLatBounds();
+      for (const pt of focusRequest.bounds) {
+        if (Number.isFinite(pt[0]) && Number.isFinite(pt[1])) {
+          bounds.extend([pt[0], pt[1]]);
+        }
+      }
+      if (!bounds.isEmpty()) {
+        map.fitBounds(bounds, {
+          padding: { top: 76, bottom: bottomPad, left: 48, right: 48 },
+          maxZoom: 13.5,
+          duration,
+        });
+        return;
+      }
+    }
+
+    if (focusRequest.coordinates) {
+      map.flyTo({
+        center: focusRequest.coordinates,
+        zoom: Math.max(map.getZoom(), 13),
+        padding: { top: 60, bottom: bottomPad, left: 24, right: 24 },
+        duration,
+      });
+    }
+  }, [focusRequest, mapReady]);
 
   // Render compact trip-relevant initial+color circular pins with interactive mouseover popovers
   useEffect(() => {

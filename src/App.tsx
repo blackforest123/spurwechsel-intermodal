@@ -140,6 +140,11 @@ import {
 import MapView from './components/MapView';
 import HubInspector from './components/HubInspector';
 import JourneyModeModal from './components/JourneyModeModal';
+import {
+  getMobileSheetHandleLabel,
+  resolveMobileSheetSnap,
+  type MobileSheetSnap,
+} from './lib/journeyMode';
 import LiveTimetableCard from './components/LiveTimetableCard';
 import PlaceSearchInput from './components/PlaceSearchInput';
 import WeekendToursPanel from './components/WeekendToursPanel';
@@ -479,7 +484,13 @@ export default function App() {
     loadFavoritePlaces()
   );
   // Mobile-First Map-First Bottom-Sheet: default 'peek' keeps >= 70% of mobile viewport on the map
-  const [mobileSheetSnap, setMobileSheetSnap] = useState<'peek' | 'half' | 'full'>('peek');
+  const [mobileSheetSnap, setMobileSheetSnap] = useState<MobileSheetSnap>('peek');
+  const [mapFocusRequest, setMapFocusRequest] = useState<{
+    nonce: number;
+    coordinates?: [number, number];
+    bounds?: [number, number][];
+  } | null>(null);
+  const activeRouteRef = useRef<ComputedRoute | null>(null);
   const { isKeyboardOpen } = useVisualViewport();
   const sidebarRef = useRef<HTMLElement | null>(null);
   const sheetTouchStartYRef = useRef<number | null>(null);
@@ -487,6 +498,37 @@ export default function App() {
   const setMobileView = useCallback((mode: 'planner' | 'map') => {
     setMobileSheetSnap(mode === 'map' ? 'peek' : 'half');
   }, []);
+  const handleMinimizeSheetToMap = useCallback(
+    (target?: { coordinates?: [number, number]; bounds?: [number, number][] }) => {
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      sheetTouchStartYRef.current = null;
+      setSheetDragging(false);
+      sidebarRef.current?.style.setProperty('--sheet-drag-y', '0px');
+      setShowMoreMenu(false);
+      setMobileSheetSnap('peek');
+
+      if (target && (target.coordinates || (target.bounds && target.bounds.length >= 2))) {
+        setMapFocusRequest({ nonce: Date.now(), ...target });
+        return;
+      }
+
+      const route = activeRouteRef.current;
+      if (route && route.legs.length > 0) {
+        const allPts: [number, number][] = [];
+        for (const leg of route.legs) {
+          for (const pt of leg.geometry) {
+            allPts.push([pt[0], pt[1]]);
+          }
+        }
+        if (allPts.length >= 2) {
+          setMapFocusRequest({ nonce: Date.now(), bounds: allPts });
+        }
+      }
+    },
+    []
+  );
   const handleSheetTouchStart = useCallback((evt: React.TouchEvent) => {
     const startY = evt.touches[0]?.clientY ?? null;
     sheetTouchStartYRef.current = startY;
@@ -511,9 +553,9 @@ export default function App() {
     const endY = evt.changedTouches[0]?.clientY ?? startY;
     const deltaY = endY - startY;
     if (deltaY < -36) {
-      setMobileSheetSnap((prev) => (prev === 'peek' ? 'half' : 'full'));
+      setMobileSheetSnap((prev) => resolveMobileSheetSnap(prev, 'drag_up'));
     } else if (deltaY > 36) {
-      setMobileSheetSnap((prev) => (prev === 'full' ? 'half' : 'peek'));
+      setMobileSheetSnap((prev) => resolveMobileSheetSnap(prev, 'drag_down'));
     }
   }, []);
 
@@ -907,6 +949,7 @@ export default function App() {
   const snapshotFallback = usingSnapshotFallback ? lastSnapshot : null;
   const activeRoute =
     importedRouteOverride?.route || liveActiveRoute || snapshotFallback?.route || null;
+  activeRouteRef.current = activeRoute;
 
   // Persist last successful route as offline failover snapshot (never overwritten by failed requests)
   useEffect(() => {
@@ -2057,13 +2100,7 @@ export default function App() {
         aria-label="MODUM Planer und Reiseinfos"
       >
         {/* Mobile-First Bottom-Sheet Handle & Thumb-Zone Summary (hidden on desktop) */}
-        <div
-          className="mobile-sheet-chrome"
-          onTouchStart={handleSheetTouchStart}
-          onTouchMove={handleSheetTouchMove}
-          onTouchEnd={handleSheetTouchEnd}
-          onTouchCancel={handleSheetTouchEnd}
-        >
+        <div className="mobile-sheet-chrome">
           <div className="mobile-sheet-top">
             <button
               id="btn-mobile-sheet-handle"
@@ -2073,23 +2110,21 @@ export default function App() {
                 mobileSheetSnap === 'peek'
                   ? 'Planer aufziehen'
                   : mobileSheetSnap === 'half'
-                    ? 'Planer vergrößern'
-                    : 'Planer einklappen für Kartenansicht'
+                    ? 'Planer auf Vollansicht vergrößern'
+                    : 'Planer auf halbe Ansicht verkleinern'
               }
               aria-expanded={mobileSheetSnap !== 'peek'}
+              onTouchStart={handleSheetTouchStart}
+              onTouchMove={handleSheetTouchMove}
+              onTouchEnd={handleSheetTouchEnd}
+              onTouchCancel={handleSheetTouchEnd}
               onClick={() =>
-                setMobileSheetSnap((prev) =>
-                  prev === 'peek' ? 'half' : prev === 'half' ? 'full' : 'peek'
-                )
+                setMobileSheetSnap((prev) => resolveMobileSheetSnap(prev, 'cycle_handle'))
               }
             >
               <span className="mobile-sheet-grabber" aria-hidden="true" />
               <span className="mobile-sheet-state-label">
-                {mobileSheetSnap === 'peek'
-                  ? 'Hochziehen oder tippen'
-                  : mobileSheetSnap === 'half'
-                    ? 'Vollansicht'
-                    : 'Zurück zur Karte'}
+                {getMobileSheetHandleLabel(mobileSheetSnap)}
               </span>
             </button>
 
@@ -2097,17 +2132,21 @@ export default function App() {
               id="btn-mobile-sheet-map-toggle"
               type="button"
               className="mobile-sheet-snap-btn"
-              onClick={() =>
-                setMobileSheetSnap((prev) => (prev === 'peek' ? 'half' : 'peek'))
-              }
+              onClick={() => {
+                if (mobileSheetSnap === 'peek') {
+                  setMobileSheetSnap(resolveMobileSheetSnap(mobileSheetSnap, 'toggle_map'));
+                } else {
+                  handleMinimizeSheetToMap();
+                }
+              }}
             >
               {mobileSheetSnap === 'peek' ? (
                 <>
-                  <ChevronUp size={16} /> Planen
+                  <ChevronUp size={16} aria-hidden="true" /> Planen
                 </>
               ) : (
                 <>
-                  <MapIcon size={15} /> Karte
+                  <MapIcon size={15} aria-hidden="true" /> Karte
                 </>
               )}
             </button>
@@ -2143,7 +2182,7 @@ export default function App() {
                   className="btn"
                   onClick={() => setMobileSheetSnap('half')}
                 >
-                  <SlidersHorizontal size={15} /> Route ändern
+                  <SlidersHorizontal size={15} aria-hidden="true" /> Route ändern
                 </button>
                 {activeRoute ? (
                   <button
@@ -2152,7 +2191,7 @@ export default function App() {
                     className="btn btn--primary"
                     onClick={() => setShowJourneyMode(true)}
                   >
-                    <Navigation size={15} /> Umstieg
+                    <Navigation size={15} aria-hidden="true" /> Live
                   </button>
                 ) : (
                   <button
@@ -2160,7 +2199,7 @@ export default function App() {
                     className="btn btn--primary"
                     onClick={() => setMobileSheetSnap('full')}
                   >
-                    <Route size={15} /> Öffnen
+                    <Route size={15} aria-hidden="true" /> Öffnen
                   </button>
                 )}
               </div>
@@ -3526,7 +3565,7 @@ export default function App() {
                   className="btn btn--primary"
                   onClick={() => setShowJourneyMode(true)}
                 >
-                  <Navigation size={15} /> Umstiegs-Modus
+                  <Navigation size={15} /> Live
                 </button>
                 {activeRoute.bikeDistanceKm > 0 ? (
                   <button
@@ -3786,6 +3825,7 @@ export default function App() {
         toEndpoint={toEndpoint}
         viaStops={viaStops}
         selectedNodeId={inspectedNode?.id || null}
+        focusRequest={mapFocusRequest}
         showKnowledgeOverlay={showKnowledgeOverlay}
         isModalOpen={
           showProfileModal ||
@@ -4045,8 +4085,14 @@ export default function App() {
             personalProfile={personalProfile}
             travelProfile={profile}
             travelDate={travelDate}
+            resolvedStations={resolvedStations}
+            snapshotSavedAt={lastSnapshot?.savedAt ?? null}
             onClose={() => setShowJourneyMode(false)}
             onAddComment={handleAddComment}
+            onFocusMapTarget={(target) => {
+              setShowJourneyMode(false);
+              handleMinimizeSheetToMap(target);
+            }}
             onTriggerPlanBNextConnection={(nextDepartTime, hubName) => {
               handleChangeDepartureTime(nextDepartTime);
               setImportedRouteOverride(null);

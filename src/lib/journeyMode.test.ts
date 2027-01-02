@@ -6,6 +6,9 @@ import {
   evaluateHubProximity,
   evaluateLocalTravelPace,
   evaluateTransferBuffer,
+  getLiveStepPhaseMeta,
+  getMobileSheetHandleLabel,
+  resolveMobileSheetSnap,
   selectTransferPlanB,
 } from './journeyMode';
 import { evaluateFeedbackContext, parseLocalDateTimeMs } from './transferContext';
@@ -375,3 +378,56 @@ describe('evaluateLocalTravelPace & evaluateHubProximity', () => {
     expect(evaluateHubProximity([7.8414, 47.9977], hub, 'Basel SBB').zone).toBe('en_route');
   });
 });
+
+describe('Mobile sheet snap & Live phase metadata', () => {
+  it('resolveMobileSheetSnap always minimizes half/full to peek on toggle_map and cycles handle cleanly', () => {
+    expect(resolveMobileSheetSnap('peek', 'toggle_map')).toBe('half');
+    expect(resolveMobileSheetSnap('half', 'toggle_map')).toBe('peek');
+    expect(resolveMobileSheetSnap('full', 'toggle_map')).toBe('peek');
+
+    expect(resolveMobileSheetSnap('peek', 'cycle_handle')).toBe('half');
+    expect(resolveMobileSheetSnap('half', 'cycle_handle')).toBe('full');
+    expect(resolveMobileSheetSnap('full', 'cycle_handle')).toBe('half');
+
+    expect(resolveMobileSheetSnap('peek', 'drag_up')).toBe('half');
+    expect(resolveMobileSheetSnap('half', 'drag_up')).toBe('full');
+    expect(resolveMobileSheetSnap('full', 'drag_down')).toBe('half');
+    expect(resolveMobileSheetSnap('half', 'drag_down')).toBe('peek');
+  });
+
+  it('getMobileSheetHandleLabel never duplicates the Karte button text', () => {
+    const labels = [
+      getMobileSheetHandleLabel('peek'),
+      getMobileSheetHandleLabel('half'),
+      getMobileSheetHandleLabel('full'),
+    ];
+    for (const label of labels) {
+      expect(label.toLowerCase()).not.toContain('karte');
+    }
+    expect(labels).toEqual(['Hochziehen', 'Vollansicht', 'Halbe Ansicht']);
+  });
+
+  it('getLiveStepPhaseMeta maps Fahrt, Umstieg, Rad-Etappe, Im Zug, and Abschluss consistently', () => {
+    expect(getLiveStepPhaseMeta('leg', makeLeg({ mode: 'rail' }))).toEqual({
+      phase: 'ride',
+      label: 'Fahrt',
+    });
+    expect(getLiveStepPhaseMeta('transfer')).toEqual({
+      phase: 'transfer',
+      label: 'Umstieg',
+    });
+    expect(getLiveStepPhaseMeta('leg', makeLeg({ mode: 'bike' }))).toEqual({
+      phase: 'bike_stage',
+      label: 'Rad-Etappe',
+    });
+    expect(getLiveStepPhaseMeta('post_transfer_feedback', undefined, false)).toEqual({
+      phase: 'feedback',
+      label: 'Im Zug',
+    });
+    expect(getLiveStepPhaseMeta('post_transfer_feedback', undefined, true)).toEqual({
+      phase: 'feedback',
+      label: 'Abschluss',
+    });
+  });
+});
+

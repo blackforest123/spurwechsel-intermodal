@@ -11,8 +11,13 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  ExternalLink,
+  FileJson,
+  Link2,
   LocateFixed,
+  Map as MapIcon,
   RefreshCw,
+  Share2,
   TrainFront,
   X,
 } from 'lucide-react';
@@ -27,17 +32,33 @@ import type { NewCommentInput } from '../lib/commentStore';
 import { getDefaultPersonalProfile } from '../lib/personalProfile';
 import type { ContextFeedbackPrompt } from '../lib/transferContext';
 import {
+  buildShareableTripUrl,
+  downloadModumTripJson,
+  exportSingleBikeLegGpx,
+  getOsmAndLegDirectUrl,
+  getPerLegBookingHandoffs,
+} from '../lib/exporters';
+import { formatSnapshotTimestampDe } from '../lib/lastTourCache';
+import type { ResolvedRouteBookingStations } from '../lib/stationIdLookup';
+import {
   buildTransferAccessChips,
   evaluateHubProximity,
   evaluateLocalTravelPace,
   evaluateTransferBuffer,
+  getLiveStepPhaseMeta,
   selectTransferPlanB,
   type HubProximityResult,
+  type LiveStepPhase,
   type TransferAccessChip,
   type TransferBufferAssessment,
   type TransferPlanB,
 } from '../lib/journeyMode';
 import ContextFeedbackCard from './ContextFeedbackCard';
+
+export interface LiveMapFocusTarget {
+  coordinates?: [number, number];
+  bounds?: [number, number][];
+}
 
 interface JourneyModeModalProps {
   route: ComputedRoute;
@@ -45,8 +66,11 @@ interface JourneyModeModalProps {
   personalProfile?: PersonalProfile;
   travelProfile?: TravelProfile;
   travelDate?: string;
+  resolvedStations?: ResolvedRouteBookingStations | null;
+  snapshotSavedAt?: number | null;
   onClose: () => void;
   onAddComment: (input: NewCommentInput) => void;
+  onFocusMapTarget?: (target: LiveMapFocusTarget) => void;
   onTriggerPlanBNextConnection?: (nextDepartTime: string, hubName: string) => void;
   onTriggerPlanBEarlierExit?: (hub: {
     hubId: string;
@@ -57,6 +81,8 @@ interface JourneyModeModalProps {
 
 interface JourneyStep {
   kind: 'leg' | 'transfer' | 'post_transfer_feedback';
+  phase: LiveStepPhase;
+  phaseLabel: string;
   title: string;
   timeWindow: string;
   headline: string;
@@ -66,7 +92,12 @@ interface JourneyStep {
   bufferAssessment?: TransferBufferAssessment;
   accessChips?: [TransferAccessChip, TransferAccessChip, TransferAccessChip];
   planB?: TransferPlanB | null;
+  leg?: RouteLeg;
+  legIndex?: number;
+  followingTransfer?: NonNullable<RouteLeg['transferBefore']>;
   nextLeg?: RouteLeg;
+  nextLegIndex?: number;
+  mapTarget?: LiveMapFocusTarget;
 }
 
 function todayIsoFallback(): string {
@@ -100,8 +131,11 @@ export default function JourneyModeModal({
   personalProfile,
   travelProfile = 'bike',
   travelDate,
+  resolvedStations = null,
+  snapshotSavedAt = null,
   onClose,
   onAddComment,
+  onFocusMapTarget,
   onTriggerPlanBNextConnection,
   onTriggerPlanBEarlierExit,
 }: JourneyModeModalProps) {
@@ -147,6 +181,20 @@ export default function JourneyModeModal({
     () => evaluateLocalTravelPace(route, effectiveDate, nowMs, effectiveProfile, nodeMap),
     [route, effectiveDate, nowMs, effectiveProfile, nodeMap]
   );
+
+  // Per-leg operator deep-links & 1-tap copy texts
+  const perLegHandoffByIdx = useMemo(() => {
+    const list = getPerLegBookingHandoffs(
+      route,
+      nodeMap,
+      effectiveDate,
+      travelProfile === 'bike',
+      resolvedStations
+    );
+    const map = new Map<number, (typeof list)[number]>();
+    for (const item of list) map.set(item.legIndex, item);
+    return map;
+  }, [route, nodeMap, effectiveDate, travelProfile, resolvedStations]);
 
   // Optional, opt-in one-shot location check for next transfer hub (default OFF, no watchPosition)
   const [locationCheckEnabled, setLocationCheckEnabled] = useState(false);
@@ -196,8 +244,8 @@ export default function JourneyModeModal({
     runLocationCheck();
   };
 
-  // Accessible copy feedback for 1-tap hub chips (modern-web-guidance: live region + VoiceOver dedup)
-  const [copiedChipId, setCopiedChipId] = useState<string | null>(null);
+  // Accessible copy feedback for 1-tap chips & share-link (live region + VoiceOver dedup)
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copyStatusText, setCopyStatusText] = useState('');
   const lastAnnouncementRef = useRef('');
   const copyTimerRef = useRef<number | null>(null);
@@ -208,7 +256,7 @@ export default function JourneyModeModal({
     };
   }, []);
 
-  const handleCopyChip = async (chipKey: string, text: string, label: string) => {
+  const handleCopyText = async (id: string, text: string, label: string) => {
     let ok = false;
     try {
       if (navigator.clipboard?.writeText) {
@@ -222,14 +270,14 @@ export default function JourneyModeModal({
     }
 
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-    setCopiedChipId(ok ? chipKey : null);
-    let message = ok ? `${label} kopiert` : `Kopieren fehlgeschlagen`;
+    setCopiedId(ok ? id : null);
+    let message = ok ? `${label} kopiert` : 'Kopieren fehlgeschlagen';
     if (message === lastAnnouncementRef.current) message += '\u00A0';
     lastAnnouncementRef.current = message;
     setCopyStatusText(message);
 
     copyTimerRef.current = window.setTimeout(() => {
-      setCopiedChipId(null);
+      setCopiedId(null);
       setCopyStatusText('');
     }, 2200);
   };
@@ -244,6 +292,8 @@ export default function JourneyModeModal({
 
       if (leg.transferBefore) {
         const hubNode = nodeMap.get(leg.transferBefore.hubId);
+        const hubCoords: [number, number] =
+          hubNode?.coordinates || leg.geometry[0] || [7.8414, 47.9977];
         const bufferAssessment = evaluateTransferBuffer(
           leg.transferBefore.bufferMin,
           effectiveProfile,
@@ -264,35 +314,55 @@ export default function JourneyModeModal({
           travelDate: effectiveDate,
           includeBike: travelProfile === 'bike',
         });
+        const meta = getLiveStepPhaseMeta('transfer', leg);
 
         built.push({
           kind: 'transfer',
+          phase: meta.phase,
+          phaseLabel: meta.label,
           title: `Umstieg · ${leg.transferBefore.hubName}`,
           timeWindow: `${leg.transferBefore.bufferMin} Min. Puffer`,
-          headline: 'Ruhiger Umstiegs-Modus aktiv (kein Feedback während Umstieg)',
+          headline: 'Ruhiger Live-Umstieg (kein Feedback während Umstieg)',
           detail: leg.transferBefore.elevatorNotes,
           extra: `Rad-Umstiegsbewertung: ${leg.transferBefore.bikeRating.toFixed(1)} / 5.0`,
           bufferAssessment,
           accessChips,
           planB,
           nextLeg: leg,
+          nextLegIndex: index,
+          mapTarget: { coordinates: hubCoords },
         });
       }
 
+      const legMeta = getLiveStepPhaseMeta('leg', leg);
+      const legBounds = leg.geometry.length >= 2 ? leg.geometry : undefined;
+      const legCenter = leg.geometry[0] || nodeMap.get(leg.fromNodeId)?.coordinates;
+
       built.push({
         kind: 'leg',
-        title: `Etappe ${index + 1} · ${fromName} → ${toName}`,
+        phase: legMeta.phase,
+        phaseLabel: legMeta.label,
+        title: `${legMeta.label} · ${fromName} → ${toName}`,
         timeWindow: `${leg.departTime} – ${leg.arriveTime} (${leg.durationMin} Min.)`,
         headline: leg.lineName,
         detail: `${leg.bikeCarriage.cost} · ${leg.bikeCarriage.notes}`,
         extra: leg.accessibility,
+        leg,
+        legIndex: index,
+        followingTransfer: route.legs[index + 1]?.transferBefore,
+        mapTarget: legBounds ? { bounds: legBounds } : legCenter ? { coordinates: legCenter } : undefined,
       });
 
       if (leg.transferBefore) {
         const hubNode = nodeMap.get(leg.transferBefore.hubId);
         const isLastTransferLeg = index === route.legs.length - 1;
+        const fbMeta = getLiveStepPhaseMeta('post_transfer_feedback', leg, isLastTransferLeg);
+        const hubCoords: [number, number] =
+          hubNode?.coordinates || leg.geometry[0] || [7.8414, 47.9977];
         built.push({
           kind: 'post_transfer_feedback',
+          phase: fbMeta.phase,
+          phaseLabel: fbMeta.label,
           title: isLastTransferLeg
             ? `Nach Abschluss · ${leg.transferBefore.hubName}`
             : `Entspannt im Zug · nach ${leg.transferBefore.hubName}`,
@@ -306,13 +376,14 @@ export default function JourneyModeModal({
             hubId: leg.transferBefore.hubId,
             hubName: leg.transferBefore.hubName,
             hubNode,
-            coordinates: hubNode?.coordinates || leg.geometry[0] || [7.8414, 47.9977],
+            coordinates: hubCoords,
             country: hubNode?.country || fallbackCountry,
             kicker: isLastTransferLeg
               ? 'Nach Abschluss · 1-Klick-Feedback'
               : 'Im Zug · 1-Klick-Feedback',
             question: `Wie lief der Umstieg in ${leg.transferBefore.hubName}?`,
           },
+          mapTarget: { coordinates: hubCoords },
         });
       }
     });
@@ -321,8 +392,15 @@ export default function JourneyModeModal({
       const lastLeg = route.legs[route.legs.length - 1];
       const destNode = nodeMap.get(lastLeg?.toNodeId || '');
       const destName = lastLeg?.toLabelOverride || destNode?.short_name || 'Ziel';
+      const destCoords: [number, number] =
+        destNode?.coordinates ||
+        lastLeg?.geometry[lastLeg.geometry.length - 1] ||
+        [7.8414, 47.9977];
+      const fbMeta = getLiveStepPhaseMeta('post_transfer_feedback', lastLeg, true);
       built.push({
         kind: 'post_transfer_feedback',
+        phase: fbMeta.phase,
+        phaseLabel: fbMeta.label,
         title: 'Nach Abschluss · Wissensgraph-Moment',
         timeWindow: 'Kontext-Feedback (optional)',
         headline: `Wie war die Strecke nach ${destName}?`,
@@ -334,14 +412,12 @@ export default function JourneyModeModal({
           hubId: destNode?.id || lastLeg?.toNodeId || 'destination',
           hubName: destName,
           hubNode: destNode,
-          coordinates:
-            destNode?.coordinates ||
-            lastLeg?.geometry[lastLeg.geometry.length - 1] ||
-            [7.8414, 47.9977],
+          coordinates: destCoords,
           country: destNode?.country || fallbackCountry,
           kicker: 'Nach Abschluss · 1-Klick-Feedback',
           question: `Wie war die Rad- & Bahnanbindung in ${destName}?`,
         },
+        mapTarget: { coordinates: destCoords },
       });
     }
 
@@ -375,19 +451,107 @@ export default function JourneyModeModal({
     }
   };
 
+  const renderLegHandoffBar = (leg: RouteLeg, legIndex: number, followingTransfer?: NonNullable<RouteLeg['transferBefore']>) => {
+    if (leg.mode === 'bike') {
+      const osmUrl = getOsmAndLegDirectUrl(leg, nodeMap, 'end', 'navigate');
+      return (
+        <div className="live-handoff-bar" aria-label="Übergabe Rad-Etappe">
+          <div className="live-handoff-meta">
+            Rad-Etappe: <strong>{leg.distanceKm} km</strong>
+            {leg.elevationGainM > 0 ? ` · ↗ ${leg.elevationGainM} hm` : ''}
+          </div>
+          <div className="live-handoff-chips">
+            {leg.geometry.length >= 2 && (
+              <button
+                type="button"
+                className="preset-chip preset-chip--active"
+                onClick={() => exportSingleBikeLegGpx(leg, nodeMap, 'share')}
+              >
+                <Share2 size={12} aria-hidden="true" /> GPX teilen
+              </button>
+            )}
+            {osmUrl && (
+              <a
+                className="preset-chip"
+                href={osmUrl}
+                title="Öffnet OsmAnd Maps direkt am Ziel dieser Rad-Etappe"
+              >
+                <ExternalLink size={12} aria-hidden="true" /> Ziel in OsmAnd
+              </a>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    if (leg.mode === 'walk') {
+      return (
+        <div className="live-handoff-bar" aria-label="Info Fußweg">
+          <div className="live-handoff-meta">
+            Fußweg: <strong>{leg.distanceKm} km</strong> · {leg.durationMin} Min.
+          </div>
+        </div>
+      );
+    }
+
+    const handoff = perLegHandoffByIdx.get(legIndex);
+    const legCopyKey = `leg-copy:${legIndex}`;
+    const isCopied = copiedId === legCopyKey;
+    return (
+      <div className="live-handoff-bar" aria-label="Übergabe Bahn-Etappe">
+        <div className="live-handoff-meta">
+          Rad: <strong>{leg.bikeCarriage.cost}</strong>
+          {followingTransfer && (
+            <> · Danach: <strong>{followingTransfer.bufferMin} Min.</strong> in {followingTransfer.hubName}</>
+          )}
+        </div>
+        {handoff && (
+          <div className="live-handoff-chips">
+            {handoff.links.map((link) => (
+              <a
+                key={`${legIndex}-${link.label}`}
+                className="preset-chip"
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={link.scope}
+              >
+                <ExternalLink size={12} aria-hidden="true" /> {link.label}
+              </a>
+            ))}
+            <button
+              type="button"
+              className={`preset-chip${handoff.preferCopyOverDeepLink ? ' preset-chip--active' : ''}`}
+              data-copied={isCopied ? '' : undefined}
+              onClick={() => handleCopyText(legCopyKey, handoff.copyText, handoff.copyTargetLabel)}
+            >
+              {isCopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}{' '}
+              {isCopied ? 'Kopiert' : handoff.copyTargetLabel}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const handleShareRouteLink = () => {
+    const url = buildShareableTripUrl(route, nodeMap, effectiveDate, effectiveProfile);
+    handleCopyText('route-share-link', url, 'Share-Link');
+  };
+
   return (
     <div
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Umstiegs-Modus"
+      aria-label="Live-Modus · Unterwegs-Begleiter"
       onClick={onClose}
       onWheel={(e) => e.stopPropagation()}
     >
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="inspector-header">
           <div>
-            <span className="badge badge--walk">Reise- &amp; Umstiegs-Modus</span>
+            <span className="badge badge--walk">Live · Unterwegs-Begleiter</span>
             <h2>
               {route.legs[0]?.fromLabelOverride || nodeMap.get(route.legs[0].fromNodeId)?.short_name}{' '}
               →{' '}
@@ -395,9 +559,21 @@ export default function JourneyModeModal({
                 nodeMap.get(route.legs[route.legs.length - 1].toNodeId)?.short_name}
             </h2>
           </div>
-          <button type="button" className="close-btn" onClick={onClose} aria-label="Schließen">
-            <X size={16} />
-          </button>
+          <div className="live-header-actions">
+            {onFocusMapTarget && (
+              <button
+                type="button"
+                className="live-header-map-btn"
+                onClick={() => onFocusMapTarget(current.mapTarget || {})}
+              >
+                <MapIcon size={14} aria-hidden="true" />
+                <span>Karte</span>
+              </button>
+            )}
+            <button type="button" className="close-btn" onClick={onClose} aria-label="Schließen">
+              <X size={16} />
+            </button>
+          </div>
         </div>
 
         {/* Local, push-free travel pace & optional opt-in location check */}
@@ -451,7 +627,7 @@ export default function JourneyModeModal({
           )}
         </section>
 
-        <div className="journey-step-pills" role="tablist" aria-label="Reiseschritte">
+        <div className="journey-step-pills" role="tablist" aria-label="Live-Phasen">
           {steps.map((step, i) => (
             <button
               key={`${step.kind}-${i}`}
@@ -461,8 +637,7 @@ export default function JourneyModeModal({
               className={`preset-chip${i === safeStepIdx ? ' preset-chip--active' : ''}`}
               onClick={() => setStepIdx(i)}
             >
-              {i + 1}.{' '}
-              {step.kind === 'transfer' ? 'Umstieg' : step.kind === 'leg' ? 'Etappe' : 'Im Zug'}
+              {i + 1}. {step.phaseLabel}
             </button>
           ))}
         </div>
@@ -478,9 +653,11 @@ export default function JourneyModeModal({
           </div>
 
           <div className="journey-focus-headline-row">
-            {current.kind === 'transfer' ? (
+            {current.phase === 'transfer' ? (
               <BellOff size={20} aria-hidden="true" />
-            ) : current.kind === 'leg' ? (
+            ) : current.phase === 'bike_stage' ? (
+              <Bike size={20} aria-hidden="true" />
+            ) : current.phase === 'ride' ? (
               <TrainFront size={20} aria-hidden="true" />
             ) : (
               <CheckCircle2 size={20} color="var(--color-eco-emerald)" aria-hidden="true" />
@@ -511,7 +688,7 @@ export default function JourneyModeModal({
                   <div className="journey-access-chips" aria-label="Hub- und Zugangshinweise">
                     {current.accessChips.map((chip) => {
                       const chipKey = `${safeStepIdx}:${chip.id}`;
-                      const isCopied = copiedChipId === chipKey;
+                      const isCopied = copiedId === chipKey;
                       return (
                         <button
                           key={chip.id}
@@ -520,7 +697,7 @@ export default function JourneyModeModal({
                           data-copied={isCopied ? '' : undefined}
                           aria-label={`${chip.categoryLabel}: ${chip.shortValue}. Hinweis kopieren`}
                           onClick={() =>
-                            handleCopyChip(chipKey, chip.copyText, chip.categoryLabel)
+                            handleCopyText(chipKey, chip.copyText, chip.categoryLabel)
                           }
                         >
                           <span className="journey-access-chip-cat">{chip.categoryLabel}</span>
@@ -536,9 +713,6 @@ export default function JourneyModeModal({
                       );
                     })}
                   </div>
-                  <span className="journey-copy-status" role="status">
-                    {copyStatusText}
-                  </span>
                 </div>
               )}
 
@@ -558,12 +732,21 @@ export default function JourneyModeModal({
                   </button>
                 </div>
               )}
+
+              {current.nextLeg &&
+                current.nextLegIndex !== undefined &&
+                renderLegHandoffBar(current.nextLeg, current.nextLegIndex)}
             </div>
           )}
 
           {current.kind !== 'transfer' && (
             <p className="journey-focus-detail">{current.detail}</p>
           )}
+
+          {current.kind === 'leg' &&
+            current.leg &&
+            current.legIndex !== undefined &&
+            renderLegHandoffBar(current.leg, current.legIndex, current.followingTransfer)}
 
           {/* Strictly ONLY on relaxed in_transit / post_trip steps — never on transfer or active leg */}
           {current.kind === 'post_transfer_feedback' && current.feedbackPrompt && (
@@ -587,7 +770,44 @@ export default function JourneyModeModal({
               <span>{current.extra}</span>
             </div>
           )}
+
+          <span className="journey-copy-status" role="status">
+            {copyStatusText}
+          </span>
         </div>
+
+        {/* Route-wide compact export & offline snapshot bar */}
+        <section className="live-route-export-bar" aria-label="Route exportieren und Offline-Stand">
+          <div className="live-route-export-head">
+            <span className="live-route-export-label">Route gesamt</span>
+            <span className="live-snapshot-stamp">
+              Offline-Snapshot:{' '}
+              {snapshotSavedAt ? formatSnapshotTimestampDe(snapshotSavedAt) : 'Noch kein Snapshot'}
+            </span>
+          </div>
+          <div className="live-handoff-chips">
+            <button
+              type="button"
+              className="preset-chip"
+              onClick={() => downloadModumTripJson(route, nodeMap, effectiveDate, effectiveProfile)}
+            >
+              <FileJson size={12} aria-hidden="true" /> modum-trip.json
+            </button>
+            <button
+              type="button"
+              className="preset-chip"
+              data-copied={copiedId === 'route-share-link' ? '' : undefined}
+              onClick={handleShareRouteLink}
+            >
+              {copiedId === 'route-share-link' ? (
+                <Check size={12} aria-hidden="true" />
+              ) : (
+                <Link2 size={12} aria-hidden="true" />
+              )}{' '}
+              {copiedId === 'route-share-link' ? 'Kopiert' : 'Share-Link'}
+            </button>
+          </div>
+        </section>
 
         <div className="action-row">
           <button

@@ -571,3 +571,59 @@ export function evaluateHubProximity(
     label: `Noch ${distanceKm.toFixed(1)} km bis ${hubName}`,
   };
 }
+
+export type MobileSheetSnap = 'peek' | 'half' | 'full';
+
+/**
+ * Deterministic state transitions for the mobile bottom sheet.
+ * `toggle_map` always minimizes back to `peek` from `half` or `full` (never a no-op).
+ */
+export function resolveMobileSheetSnap(
+  current: MobileSheetSnap,
+  action: 'toggle_map' | 'cycle_handle' | 'drag_up' | 'drag_down'
+): MobileSheetSnap {
+  if (action === 'toggle_map') {
+    return current === 'peek' ? 'half' : 'peek';
+  }
+  if (action === 'cycle_handle') {
+    if (current === 'peek') return 'half';
+    if (current === 'half') return 'full';
+    return 'half';
+  }
+  if (action === 'drag_up') {
+    return current === 'peek' ? 'half' : 'full';
+  }
+  return current === 'full' ? 'half' : 'peek';
+}
+
+/**
+ * Clear, non-redundant label for the sheet drag handle (never duplicates the "Karte" button).
+ */
+export function getMobileSheetHandleLabel(snap: MobileSheetSnap): string {
+  if (snap === 'peek') return 'Hochziehen';
+  if (snap === 'half') return 'Vollansicht';
+  return 'Halbe Ansicht';
+}
+
+export type LiveStepPhase = 'ride' | 'transfer' | 'bike_stage' | 'feedback';
+
+/**
+ * Maps a Live-mode step to its consistent phase & German display label.
+ */
+export function getLiveStepPhaseMeta(
+  kind: 'leg' | 'transfer' | 'post_transfer_feedback',
+  leg?: RouteLeg,
+  isFinalArrival = false
+): { phase: LiveStepPhase; label: string } {
+  if (kind === 'transfer') {
+    return { phase: 'transfer', label: 'Umstieg' };
+  }
+  if (kind === 'post_transfer_feedback') {
+    return { phase: 'feedback', label: isFinalArrival ? 'Abschluss' : 'Im Zug' };
+  }
+  if (leg?.mode === 'bike') {
+    return { phase: 'bike_stage', label: 'Rad-Etappe' };
+  }
+  return { phase: 'ride', label: 'Fahrt' };
+}
+

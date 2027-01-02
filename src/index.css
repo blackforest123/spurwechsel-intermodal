@@ -2806,6 +2806,7 @@ html.modal-open .map-stage {
   /* Default peek keeps ~75% of mobile viewport on the map without layout reflow */
   .app-shell--sheet-peek .sidebar {
     --sheet-y: calc(100% - 196px - env(safe-area-inset-bottom, 0px));
+    transform: translate3d(0, calc(var(--sheet-y) + var(--sheet-drag-y, 0px)), 0);
   }
 
   .app-shell--sheet-peek .brand-header,
@@ -2825,22 +2826,22 @@ html.modal-open .map-stage {
     --sheet-y: 0px;
   }
 
-  /* When iOS virtual keyboard is open, pin sheet cleanly above keyboard & reclaim header space */
-  .app-shell--kb-open .sidebar {
+  /* When iOS virtual keyboard is open, pin expanded sheet above keyboard — never override peek */
+  .app-shell--kb-open:not(.app-shell--sheet-peek) .sidebar {
     --sheet-y: 0px;
     padding-bottom: 0;
     border-radius: 16px 16px 0 0;
   }
 
-  .app-shell--kb-open .brand-header,
-  .app-shell--kb-open .legal-banner,
-  .app-shell--kb-open .legal-footer {
+  .app-shell--kb-open:not(.app-shell--sheet-peek) .brand-header,
+  .app-shell--kb-open:not(.app-shell--sheet-peek) .legal-banner,
+  .app-shell--kb-open:not(.app-shell--sheet-peek) .legal-footer {
     display: none;
   }
 
   .mobile-sheet-chrome {
     position: relative;
-    z-index: 4;
+    z-index: 20;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -2849,7 +2850,7 @@ html.modal-open .map-stage {
     border-bottom: 1px solid var(--border-subtle);
     border-radius: 18px 18px 0 0;
     flex-shrink: 0;
-    touch-action: none;
+    touch-action: manipulation;
     user-select: none;
     -webkit-user-select: none;
   }
@@ -2900,6 +2901,8 @@ html.modal-open .map-stage {
   }
 
   .mobile-sheet-snap-btn {
+    position: relative;
+    z-index: 22;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2915,6 +2918,7 @@ html.modal-open .map-stage {
     font-weight: 700;
     cursor: pointer;
     flex-shrink: 0;
+    touch-action: manipulation;
   }
 
   .mobile-sheet-peek-body {
@@ -4442,6 +4446,107 @@ html.modal-open .map-stage {
 
   .journey-location-refresh {
     min-width: 44px;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Live Mode: Compact Per-Step Handoff & Route Export / Snapshot Bar
+   ------------------------------------------------------------------ */
+.live-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.live-header-map-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--pine-700);
+  background: var(--pine-50);
+  color: var(--pine-800);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.live-handoff-bar {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.live-handoff-meta {
+  font-size: 0.73rem;
+  line-height: 1.35;
+  opacity: 0.94;
+}
+
+.live-handoff-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.live-handoff-chips .preset-chip {
+  background: var(--surface-card);
+  color: var(--ink-primary);
+  border-color: color-mix(in srgb, var(--color-surface-white) 55%, transparent);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.live-handoff-chips .preset-chip--active {
+  background: var(--color-clean-slate);
+  color: var(--pine-800);
+  border-color: var(--color-surface-white);
+}
+
+.live-route-export-bar {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.live-route-export-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.live-route-export-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-muted);
+}
+
+.live-snapshot-stamp {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 768px) {
+  .live-header-map-btn,
+  .live-handoff-chips .preset-chip,
+  .live-route-export-bar .preset-chip {
+    min-height: 44px;
   }
 }
 
