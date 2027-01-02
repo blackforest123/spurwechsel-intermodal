@@ -41,8 +41,8 @@ export default function ContextFeedbackCard({
   const [noteSaved, setNoteSaved] = useState(false);
   const [lastVote, setLastVote] = useState<'up' | 'down' | null>(null);
 
-  // Stay strictly silent during active transfers / boarding / cycling
-  if (prompt.silent) return null;
+  // Stay strictly silent during active transfers / boarding / cycling / pre-trip planning
+  if (prompt.silent || (prompt.phase !== 'in_transit' && prompt.phase !== 'post_trip')) return null;
 
   const status = statusMap[promptKey];
   if (status === 'dismissed') return null;

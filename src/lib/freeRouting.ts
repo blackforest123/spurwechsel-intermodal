@@ -611,6 +611,29 @@ export interface EarlyExitStopCandidate {
   arrivalIso?: string;
 }
 
+export type RoutingFailureKind = 'offline' | 'timeout' | 'rate_limited' | 'network_error';
+
+export interface RoutingFailureSignal {
+  kind: RoutingFailureKind;
+  status?: number;
+  message: string;
+  atMs: number;
+}
+
+let lastRoutingFailure: RoutingFailureSignal | null = null;
+
+export function getLastRoutingFailure(): RoutingFailureSignal | null {
+  return lastRoutingFailure;
+}
+
+export function clearLastRoutingFailure(): void {
+  lastRoutingFailure = null;
+}
+
+function recordRoutingFailure(kind: RoutingFailureKind, message: string, status?: number): void {
+  lastRoutingFailure = { kind, status, message, atMs: Date.now() };
+}
+
 async function fetchDirectTransitousRoute(
   from: RouteEndpoint,
   to: RouteEndpoint,
@@ -622,6 +645,10 @@ async function fetchDirectTransitousRoute(
   regionalOnly = false,
   outEarlyStops?: EarlyExitStopCandidate[]
 ): Promise<ComputedRoute | null> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    recordRoutingFailure('offline', 'Keine Internetverbindung (Offline-Modus).');
+    return null;
+  }
   try {
     const [, m] = travelDate.split('-').map(Number);
     const offset = m > 3 && m < 10 ? '+02:00' : '+01:00';
@@ -663,12 +690,19 @@ async function fetchDirectTransitousRoute(
 
     let res = await fetch(url.toString(), { signal: AbortSignal.timeout(11000) });
     if (!res.ok) {
+      if (res.status === 429) {
+        recordRoutingFailure('rate_limited', 'Fahrplan-API kurzzeitig überlastet (HTTP 429).', 429);
+        return null;
+      }
       // e.g. "query time 2027-06-12 06:15 is outside of loaded timetable window [A, B["
       const errText = await res.text().catch(() => '');
       const win = errText.match(
         /window \[(\d{4}-\d{2}-\d{2}) [\d:]+, (\d{4}-\d{2}-\d{2}) [\d:]+\[/
       );
-      if (!win) return null;
+      if (!win) {
+        recordRoutingFailure('network_error', `Fahrplan-API antwortete mit HTTP ${res.status}.`, res.status);
+        return null;
+      }
       const winEndMs = new Date(`${win[2]}T00:00:00Z`).getTime();
       const winStartMs = Math.max(new Date(`${win[1]}T00:00:00Z`).getTime(), minAllowedMs);
       const WEEK_MS = 7 * 86_400_000;
@@ -681,7 +715,16 @@ async function fetchDirectTransitousRoute(
       url.searchParams.set('time', isoTime);
       shiftedToTypicalDay = true;
       res = await fetch(url.toString(), { signal: AbortSignal.timeout(11000) });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        recordRoutingFailure(
+          res.status === 429 ? 'rate_limited' : 'network_error',
+          res.status === 429
+            ? 'Fahrplan-API kurzzeitig überlastet (HTTP 429).'
+            : `Fahrplan-API antwortete mit HTTP ${res.status}.`,
+          res.status
+        );
+        return null;
+      }
     }
     const data = await res.json();
     const itin = Array.isArray(data?.itineraries)
@@ -1125,7 +1168,17 @@ async function fetchDirectTransitousRoute(
       warnings,
       isFreeRoute: true,
     };
-  } catch {
+  } catch (err) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      recordRoutingFailure('offline', 'Keine Internetverbindung (Offline-Modus).');
+    } else if (
+      err instanceof Error &&
+      (err.name === 'TimeoutError' || err.name === 'AbortError' || /timeout/i.test(err.message))
+    ) {
+      recordRoutingFailure('timeout', 'Zeitüberschreitung beim Abruf der Fahrplandaten.');
+    } else {
+      recordRoutingFailure('network_error', 'Fahrplandaten aktuell nicht erreichbar.');
+    }
     return null;
   }
 }
@@ -2266,6 +2319,10 @@ export async function computeFreeIntermodalRoutes(
   regionalOnly = false
 ): Promise<ComputedRoute[]> {
   if (from.id === to.id) return [];
+  clearLastRoutingFailure();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    recordRoutingFailure('offline', 'Keine Internetverbindung (Offline-Modus).');
+  }
 
   const validVias = viaStops.filter(
     (v) => v.endpoint.id !== from.id && v.endpoint.id !== to.id

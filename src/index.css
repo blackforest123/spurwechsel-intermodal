@@ -4044,6 +4044,407 @@ html.modal-open .map-stage {
   }
 }
 
+/* ------------------------------------------------------------------
+   Journey Mode: Local Travel Pace, Buffer Light, Access Chips, Plan B
+   ------------------------------------------------------------------ */
+.journey-pace-bar {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.journey-pace-bar--tight_now {
+  background: var(--danger-100);
+  border-color: color-mix(in srgb, var(--color-alert-crimson) 40%, var(--border-subtle));
+}
+
+.journey-pace-bar--transfer_now {
+  background: var(--bus-100);
+  border-color: color-mix(in srgb, var(--color-hub-amber) 48%, var(--border-subtle));
+}
+
+.journey-pace-bar--completed {
+  background: var(--trail-100);
+  border-color: color-mix(in srgb, var(--color-eco-emerald) 45%, var(--border-subtle));
+}
+
+.journey-pace-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.journey-pace-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.journey-pace-headline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  color: var(--ink-primary);
+}
+
+.journey-pace-subline {
+  font-size: 0.74rem;
+  color: var(--ink-secondary);
+  line-height: 1.35;
+}
+
+.journey-location-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.journey-location-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  min-height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-card);
+  color: var(--ink-primary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.journey-location-toggle--on {
+  background: var(--pine-700);
+  border-color: var(--pine-700);
+  color: var(--color-surface-white);
+}
+
+.journey-location-refresh {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-card);
+  color: var(--ink-primary);
+  cursor: pointer;
+}
+
+.journey-location-status {
+  font-size: 0.73rem;
+  color: var(--ink-secondary);
+  padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.journey-focus-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.journey-focus-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  opacity: 0.92;
+}
+
+.journey-focus-time {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  opacity: 0.92;
+}
+
+.journey-focus-headline-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.journey-focus-headline {
+  font-size: 1.02rem;
+  line-height: 1.3;
+}
+
+.journey-focus-detail {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  opacity: 0.95;
+}
+
+.journey-focus-extra {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  font-size: 0.78rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.journey-transfer-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.journey-buffer-pill {
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: var(--surface-card);
+  color: var(--ink-primary);
+  border: 1.5px solid var(--border-subtle);
+}
+
+.journey-buffer-pill--tight {
+  background: var(--danger-100);
+  border-color: var(--color-alert-crimson);
+  color: var(--danger-700);
+}
+
+.journey-buffer-pill--ok {
+  background: var(--bus-100);
+  border-color: var(--color-hub-amber);
+  color: var(--bus-700);
+}
+
+.journey-buffer-pill--relaxed {
+  background: var(--trail-100);
+  border-color: var(--color-eco-emerald);
+  color: var(--trail-700);
+}
+
+.journey-buffer-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.journey-buffer-reason {
+  font-size: 0.74rem;
+  color: var(--ink-secondary);
+  line-height: 1.35;
+}
+
+.journey-access-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.journey-access-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.journey-access-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 8px 9px;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--color-surface-white) 35%, transparent);
+  background: var(--surface-card);
+  color: var(--ink-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.journey-access-chip--ok {
+  border-left: 3px solid var(--color-eco-emerald);
+}
+
+.journey-access-chip--warn {
+  border-left: 3px solid var(--color-hub-amber);
+}
+
+.journey-access-chip--danger {
+  border-left: 3px solid var(--color-alert-crimson);
+}
+
+.journey-access-chip[data-copied] {
+  background: var(--trail-100);
+}
+
+.journey-access-chip-cat {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.journey-access-chip-val {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.journey-copy-status {
+  min-height: 1.1em;
+  font-size: 0.72rem;
+  font-weight: 600;
+  opacity: 0.95;
+}
+
+.journey-plan-b-card {
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--color-surface-white) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-surface-white) 32%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.journey-plan-b-kicker {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.9;
+}
+
+.journey-plan-b-copy p {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.journey-plan-b-btn {
+  width: 100%;
+  justify-content: space-between;
+  background: var(--color-surface-white);
+  color: var(--pine-800);
+  border-color: var(--color-surface-white);
+  font-weight: 700;
+  min-height: 44px;
+}
+
+.journey-feedback-embed {
+  margin-top: 6px;
+}
+
+/* ------------------------------------------------------------------
+   Per-Leg Rail Handoff, Offline Snapshot Banner & GPX Import Hub Card
+   ------------------------------------------------------------------ */
+.leg-handoff-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.leg-handoff-link {
+  text-decoration: none;
+}
+
+.snapshot-banner {
+  border-radius: var(--radius-md);
+  padding: 11px 12px;
+  background: var(--bus-100);
+  border: 1px solid color-mix(in srgb, var(--color-hub-amber) 50%, var(--border-subtle));
+  color: var(--ink-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.snapshot-banner-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.snapshot-banner-meta {
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+}
+
+.snapshot-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.import-hub-card {
+  border-radius: var(--radius-md);
+  padding: 11px 12px;
+  background: var(--rail-100);
+  border: 1px solid color-mix(in srgb, var(--color-transit-cyan) 38%, var(--border-subtle));
+  color: var(--ink-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.import-hub-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--rail-700);
+}
+
+.import-hub-meta {
+  font-size: 0.73rem;
+  color: var(--ink-secondary);
+  line-height: 1.38;
+}
+
+.import-hub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 768px) {
+  .journey-access-chips {
+    grid-template-columns: 1fr;
+  }
+
+  .journey-location-toggle,
+  .journey-location-refresh,
+  .leg-handoff-row .preset-chip,
+  .snapshot-banner-actions .btn,
+  .import-hub-actions .preset-chip {
+    min-height: 44px;
+  }
+
+  .journey-location-refresh {
+    min-width: 44px;
+  }
+}
+
 /* Respect reduced motion preferences (battery-friendly & accessible) */
 @media (prefers-reduced-motion: reduce) {
   *,

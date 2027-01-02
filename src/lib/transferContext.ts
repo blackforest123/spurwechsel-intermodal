@@ -118,7 +118,7 @@ export function getTransferPrimaryStatus(
   ];
 }
 
-function parseLocalDateTimeMs(dateIso: string, hhmm: string): number | null {
+export function parseLocalDateTimeMs(dateIso: string, hhmm: string): number | null {
   const dateParts = dateIso.split('-').map(Number);
   const timeParts = hhmm.split(':').map(Number);
   if (dateParts.length !== 3 || timeParts.length < 2) return null;
@@ -280,18 +280,16 @@ export function evaluateFeedbackContext(
     };
   }
 
-  // 5. Relaxed pre-trip planning (> 8 min before departure): subtle community pulse for transfer hub
+  // 5. Before departure (pre_trip_calm): remain strictly silent — feedback only in_transit or post_trip
   return {
-    silent: false,
+    silent: true,
     phase: 'pre_trip_calm',
     hubId: defaultHubId,
     hubName: defaultHubName,
     hubNode: defaultHubNode,
     coordinates: defaultCoords,
     country: defaultCountry,
-    kicker: 'Community-Erfahrung · 1-Klick',
-    question: transferLegs.length > 0
-      ? `Kennst du den Umstieg in ${defaultHubName}?`
-      : `Wie klappt Rad & Bahn am Startpunkt ${defaultHubName}?`,
+    kicker: 'Vor Abfahrt ruhig',
+    question: '',
   };
 }

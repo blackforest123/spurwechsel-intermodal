@@ -18,8 +18,10 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FileJson,
   Footprints,
   Leaf,
+  Link2,
   LocateFixed,
   Map as MapIcon,
   MoreHorizontal,
@@ -37,6 +39,8 @@ import {
   ThumbsDown,
   ThumbsUp,
   TrainFront,
+  Upload,
+  WifiOff,
   X,
   Zap,
 } from 'lucide-react';
@@ -57,6 +61,9 @@ import type {
   WeekendTour,
 } from './types/graph';
 import {
+  buildShareableTripUrl,
+  decodeTripFromHash,
+  downloadModumTripJson,
   downloadRouteGpx,
   downloadRouteIcs,
   downloadSequenceGpx,
@@ -68,7 +75,20 @@ import {
   formatBookingCopyText,
   getBookingLinks,
   getOsmAndDirectUrl,
+  getPerLegBookingHandoffs,
+  parseGpxImport,
+  parseIcsImport,
+  parseModumTripJson,
+  shareOrDownloadGpx,
+  type ImportedGpxTrack,
 } from './lib/exporters';
+import {
+  clearLastTourSnapshot,
+  formatSnapshotTimestampDe,
+  loadLastTourSnapshot,
+  saveLastTourSnapshot,
+  type LastTourSnapshot,
+} from './lib/lastTourCache';
 import {
   addComment,
   buildCustomDestinationNodes,
@@ -110,10 +130,12 @@ import {
 import { fetchBikeInfraAlongRoute, type OsmBikeInfraPoint } from './lib/osmBikePlaces';
 import {
   computeFreeIntermodalRoutes,
+  getLastRoutingFailure,
   inferCountryFromCoords,
   isWithinPilotRegion,
   nodeToEndpoint,
   reverseGeocodeRegionalPoint,
+  type RoutingFailureSignal,
 } from './lib/freeRouting';
 import MapView from './components/MapView';
 import HubInspector from './components/HubInspector';
@@ -389,6 +411,23 @@ export default function App() {
   }, []);
   const [routingLoading, setRoutingLoading] = useState(false);
   const [selectedRouteIndex, setSelectedRouteIndex] = useState(0);
+  const [isOffline, setIsOffline] = useState(
+    () => typeof navigator !== 'undefined' && navigator.onLine === false
+  );
+  const [routingRetryTick, setRoutingRetryTick] = useState(0);
+  const [routingFailure, setRoutingFailure] = useState<RoutingFailureSignal | null>(null);
+  const [lastSnapshot, setLastSnapshot] = useState<LastTourSnapshot | null>(() =>
+    loadLastTourSnapshot()
+  );
+  const [importedRouteOverride, setImportedRouteOverride] = useState<{
+    route: ComputedRoute;
+    sourceLabel: string;
+    gpxTrack?: ImportedGpxTrack;
+  } | null>(null);
+  const [importNotice, setImportNotice] = useState<{ kind: 'info' | 'warning'; text: string } | null>(null);
+  const [shareLinkCopied, setShareLinkCopied] = useState(false);
+  const [copiedLegKey, setCopiedLegKey] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [comments, setComments] = useState<NodeComment[]>(() => loadComments());
   const [inspectedNode, setInspectedNode] = useState<KnowledgeNode | null>(null);
@@ -661,11 +700,73 @@ export default function App() {
     setQuickTripsVersion((v) => v + 1);
   }, []);
 
+  // Track browser online/offline state for clean snapshot failover
+  useEffect(() => {
+    const goOnline = () => setIsOffline(false);
+    const goOffline = () => setIsOffline(true);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
+
+  // Load shareable group trip from URL fragment (#modum-trip=v1....)
+  useEffect(() => {
+    const applyHashTrip = () => {
+      const decoded = decodeTripFromHash(window.location.hash);
+      if (!decoded) return;
+      if (!decoded.ok) {
+        setImportNotice({ kind: 'warning', text: decoded.error });
+        return;
+      }
+      const { trip, route, travelDate: hashDate } = decoded;
+      const firstLeg = route.legs[0];
+      const lastLeg = route.legs[route.legs.length - 1];
+      const startCoord = firstLeg?.geometry[0] || [7.8414, 47.9977];
+      const endCoord = lastLeg?.geometry[lastLeg.geometry.length - 1] || [7.5895, 47.5474];
+      userOverrodeStartRef.current = true;
+      userOverrodeEndRef.current = true;
+      setFromEndpoint({
+        kind: 'custom',
+        id: firstLeg.fromNodeId,
+        name: firstLeg.fromLabelOverride || firstLeg.fromNodeId,
+        shortName: (firstLeg.fromLabelOverride || firstLeg.fromNodeId).split(',')[0],
+        subtitle: 'Aus geteiltem Link',
+        country: route.countries[0] || 'DE',
+        coordinates: startCoord,
+      });
+      setToEndpoint({
+        kind: 'custom',
+        id: lastLeg.toNodeId,
+        name: lastLeg.toLabelOverride || lastLeg.toNodeId,
+        shortName: (lastLeg.toLabelOverride || lastLeg.toNodeId).split(',')[0],
+        subtitle: 'Aus geteiltem Link',
+        country: route.countries[route.countries.length - 1] || 'DE',
+        coordinates: endCoord,
+      });
+      setIsNowMode(false);
+      setTravelDate(hashDate);
+      setDepartureTime(trip.departTime);
+      setImportedRouteOverride({ route, sourceLabel: 'Gruppen-Link (#Hash)' });
+      setImportNotice({
+        kind: 'info',
+        text: `Geteilte Tour „${trip.label}“ geladen (Puffer ${trip.bufferMin} Min.).`,
+      });
+      setSidebarTab('planner');
+    };
+    applyHashTrip();
+    window.addEventListener('hashchange', applyHashTrip);
+    return () => window.removeEventListener('hashchange', applyHashTrip);
+  }, []);
+
   // Compute routes (curated graph, free endpoints, and optional via-stops!)
   useEffect(() => {
     if (!graph || !fromEndpoint || !toEndpoint) return;
     if (fromEndpoint.id === toEndpoint.id) {
       setBaseRoutes([]);
+      setRoutingFailure(null);
       return;
     }
 
@@ -686,14 +787,31 @@ export default function App() {
       viaStops,
       viaFinalMode,
       regionalOnly
-    ).then((computed) => {
-      if (!cancelled) {
-        setBaseRoutes(computed);
-        setSelectedRouteIndex(0);
-        setRoutingLoading(false);
-        setOsmMessage(null);
-      }
-    });
+    )
+      .then((computed) => {
+        if (!cancelled) {
+          setBaseRoutes(computed);
+          setSelectedRouteIndex(0);
+          setRoutingLoading(false);
+          setOsmMessage(null);
+          setRoutingFailure(getLastRoutingFailure());
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBaseRoutes([]);
+          setRoutingLoading(false);
+          setRoutingFailure(
+            getLastRoutingFailure() || {
+              kind: isOffline ? 'offline' : 'network_error',
+              message: isOffline
+                ? 'Keine Internetverbindung (Offline-Modus).'
+                : 'Routing aktuell nicht erreichbar.',
+              atMs: Date.now(),
+            }
+          );
+        }
+      });
 
     return () => {
       cancelled = true;
@@ -710,6 +828,8 @@ export default function App() {
     viaStops,
     viaFinalMode,
     regionalOnly,
+    routingRetryTick,
+    isOffline,
   ]);
 
   // Apply optional manual OSM refinements, personal profile speeds/buffers, AND bike-share ranking
@@ -776,7 +896,35 @@ export default function App() {
     );
   }, [baseRoutes, osmOverrides, personalProfile, preference, routeRatings]);
 
-  const activeRoute = routes[selectedRouteIndex] || routes[0] || null;
+  const liveActiveRoute = routes[selectedRouteIndex] || routes[0] || null;
+  const usingSnapshotFallback = Boolean(
+    !importedRouteOverride &&
+      !routingLoading &&
+      !liveActiveRoute &&
+      lastSnapshot &&
+      (isOffline || routingFailure !== null)
+  );
+  const snapshotFallback = usingSnapshotFallback ? lastSnapshot : null;
+  const activeRoute =
+    importedRouteOverride?.route || liveActiveRoute || snapshotFallback?.route || null;
+
+  // Persist last successful route as offline failover snapshot (never overwritten by failed requests)
+  useEffect(() => {
+    if (!liveActiveRoute || !fromEndpoint || !toEndpoint || liveActiveRoute.legs.length === 0) {
+      return;
+    }
+    const saved = saveLastTourSnapshot({
+      route: liveActiveRoute,
+      nodeMap,
+      from: fromEndpoint,
+      to: toEndpoint,
+      travelDate,
+      departureTime,
+    });
+    if (saved.ok) {
+      setLastSnapshot(loadLastTourSnapshot());
+    }
+  }, [liveActiveRoute, nodeMap, fromEndpoint, toEndpoint, travelDate, departureTime]);
 
   const activeBikeLegs = useMemo(
     () => (activeRoute ? activeRoute.legs.filter((l) => l.mode === 'bike' && l.geometry.length >= 2) : []),
@@ -888,6 +1036,260 @@ export default function App() {
     setBookingCopied(true);
     window.setTimeout(() => setBookingCopied(false), 2000);
   }, [activeRoute, nodeMap, travelDate, departureTime, profile, resolvedStations]);
+
+  const perLegHandoffs = useMemo(
+    () =>
+      activeRoute
+        ? getPerLegBookingHandoffs(
+            activeRoute,
+            nodeMap,
+            travelDate,
+            profile === 'bike',
+            resolvedStations
+          )
+        : [],
+    [activeRoute, nodeMap, travelDate, profile, resolvedStations]
+  );
+
+  const perLegHandoffByIdx = useMemo(() => {
+    const map = new Map<number, (typeof perLegHandoffs)[number]>();
+    for (const h of perLegHandoffs) map.set(h.legIndex, h);
+    return map;
+  }, [perLegHandoffs]);
+
+  const writeClipboardWithFallback = useCallback(async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch {
+        // ignore
+      }
+      ta.remove();
+    }
+  }, []);
+
+  const handleCopyLegText = useCallback(
+    async (legKey: string, text: string) => {
+      await writeClipboardWithFallback(text);
+      setCopiedLegKey(legKey);
+      window.setTimeout(() => {
+        setCopiedLegKey((curr) => (curr === legKey ? null : curr));
+      }, 2000);
+    },
+    [writeClipboardWithFallback]
+  );
+
+  const handleCopyShareLink = useCallback(async () => {
+    if (!activeRoute) return;
+    const url = buildShareableTripUrl(activeRoute, nodeMap, travelDate, personalProfile);
+    await writeClipboardWithFallback(url);
+    setShareLinkCopied(true);
+    setImportNotice({
+      kind: 'info',
+      text: 'Gruppen-Link (#Hash) kopiert – ohne Server direkt teilbar.',
+    });
+    window.setTimeout(() => setShareLinkCopied(false), 2200);
+  }, [activeRoute, nodeMap, travelDate, personalProfile, writeClipboardWithFallback]);
+
+  const handleShareSnapshotGpx = useCallback(async (snap: LastTourSnapshot) => {
+    await shareOrDownloadGpx(
+      `modum-snapshot-${snap.travelDate}.gpx`,
+      snap.gpxXml,
+      snap.route.label,
+      'share'
+    );
+  }, []);
+
+  const handleImportTripFile = useCallback(
+    async (evt: React.ChangeEvent<HTMLInputElement>) => {
+      const file = evt.target.files?.[0];
+      evt.target.value = '';
+      if (!file) return;
+
+      const text = await file.text();
+      const lowerName = file.name.toLowerCase();
+      const allNodes = Array.from(nodeMap.values());
+
+      if (lowerName.endsWith('.gpx') || /<gpx[\s>]/i.test(text)) {
+        const res = parseGpxImport(text, allNodes);
+        if (!res.ok) {
+          setImportNotice({ kind: 'warning', text: res.error });
+          return;
+        }
+        const { track } = res;
+        const startCoord = track.coordinates[0];
+        const endCoord = track.coordinates[track.coordinates.length - 1];
+        userOverrodeStartRef.current = true;
+        userOverrodeEndRef.current = true;
+        setFromEndpoint({
+          kind: 'custom',
+          id: `gpx-start:${startCoord[0].toFixed(4)},${startCoord[1].toFixed(4)}`,
+          name: `Start: ${track.name}`,
+          shortName: track.name.slice(0, 22),
+          subtitle: 'Aus GPX-Import',
+          country: inferCountryFromCoords(startCoord[0], startCoord[1]),
+          coordinates: startCoord,
+        });
+        setToEndpoint({
+          kind: 'custom',
+          id: `gpx-end:${endCoord[0].toFixed(4)},${endCoord[1].toFixed(4)}`,
+          name: `Ziel: ${track.name}`,
+          shortName: `Ziel ${track.name.slice(0, 16)}`,
+          subtitle: 'Aus GPX-Import',
+          country: inferCountryFromCoords(endCoord[0], endCoord[1]),
+          coordinates: endCoord,
+        });
+        setViaStops([]);
+        setViaFinalMode('auto');
+        setImportedRouteOverride({
+          route: track.route,
+          sourceLabel: `GPX-Datei (${file.name})`,
+          gpxTrack: track,
+        });
+        setImportNotice({
+          kind: 'info',
+          text: `GPX „${track.name}“ geladen (${track.distanceKm} km, +${track.elevationGainM} hm). Unten kannst du Start/Ziel mit Bahn-Hubs verknüpfen.`,
+        });
+        setSidebarTab('planner');
+        return;
+      }
+
+      if (lowerName.endsWith('.ics') || /BEGIN:VCALENDAR/i.test(text)) {
+        const res = parseIcsImport(text, allNodes);
+        if (!res.ok) {
+          setImportNotice({ kind: 'warning', text: res.error });
+          return;
+        }
+        const { primaryEvent, matchedFrom, matchedTo } = res;
+        const clamped = clampFutureDateTime(primaryEvent.dateIso, primaryEvent.departTime);
+        setIsNowMode(false);
+        setTravelDate(clamped.dateIso);
+        setDepartureTime(clamped.timeHHMM);
+        if (matchedFrom) {
+          userOverrodeStartRef.current = true;
+          setFromEndpoint(nodeToEndpoint(matchedFrom));
+        }
+        if (matchedTo) {
+          userOverrodeEndRef.current = true;
+          setToEndpoint(nodeToEndpoint(matchedTo));
+        }
+        setImportedRouteOverride(null);
+        setImportNotice({
+          kind: 'info',
+          text: `Kalendertermin „${primaryEvent.summary}“ übernommen (${primaryEvent.dateIso}, ${primaryEvent.departTime} Uhr).`,
+        });
+        setSidebarTab('planner');
+        return;
+      }
+
+      const res = parseModumTripJson(text);
+      if (!res.ok) {
+        setImportNotice({ kind: 'warning', text: res.error });
+        return;
+      }
+      const { trip, route, travelDate: importedDate } = res;
+      const firstLeg = route.legs[0];
+      const lastLeg = route.legs[route.legs.length - 1];
+      const startCoord = firstLeg?.geometry[0] || [7.8414, 47.9977];
+      const endCoord = lastLeg?.geometry[lastLeg.geometry.length - 1] || [7.5895, 47.5474];
+      userOverrodeStartRef.current = true;
+      userOverrodeEndRef.current = true;
+      setFromEndpoint({
+        kind: 'custom',
+        id: firstLeg.fromNodeId,
+        name: firstLeg.fromLabelOverride || firstLeg.fromNodeId,
+        shortName: (firstLeg.fromLabelOverride || firstLeg.fromNodeId).split(',')[0],
+        subtitle: 'Aus modum-trip.json',
+        country: route.countries[0] || 'DE',
+        coordinates: startCoord,
+      });
+      setToEndpoint({
+        kind: 'custom',
+        id: lastLeg.toNodeId,
+        name: lastLeg.toLabelOverride || lastLeg.toNodeId,
+        shortName: (lastLeg.toLabelOverride || lastLeg.toNodeId).split(',')[0],
+        subtitle: 'Aus modum-trip.json',
+        country: route.countries[route.countries.length - 1] || 'DE',
+        coordinates: endCoord,
+      });
+      setIsNowMode(false);
+      setTravelDate(importedDate);
+      setDepartureTime(trip.departTime);
+      setImportedRouteOverride({ route, sourceLabel: file.name });
+      setImportNotice({
+        kind: 'info',
+        text: `modum-trip.json „${trip.label}“ importiert (${route.legs.length} Etappen, Puffer ${trip.bufferMin} Min.).`,
+      });
+      setSidebarTab('planner');
+    },
+    [nodeMap]
+  );
+
+  const handleLinkGpxToHubs = useCallback(
+    (mode: 'to_start' | 'from_end' | 'both') => {
+      const track = importedRouteOverride?.gpxTrack;
+      if (!track) return;
+      const startCoord = track.coordinates[0];
+      const endCoord = track.coordinates[track.coordinates.length - 1];
+      const gpxStartEp: RouteEndpoint = {
+        kind: 'custom',
+        id: `gpx-start:${startCoord[0].toFixed(4)},${startCoord[1].toFixed(4)}`,
+        name: `Start: ${track.name}`,
+        shortName: `Start ${track.name.slice(0, 14)}`,
+        subtitle: 'GPX-Einstieg',
+        country: inferCountryFromCoords(startCoord[0], startCoord[1]),
+        coordinates: startCoord,
+      };
+      const gpxEndEp: RouteEndpoint = {
+        kind: 'custom',
+        id: `gpx-end:${endCoord[0].toFixed(4)},${endCoord[1].toFixed(4)}`,
+        name: `Ziel: ${track.name}`,
+        shortName: `Ziel ${track.name.slice(0, 14)}`,
+        subtitle: 'GPX-Ausstieg',
+        country: inferCountryFromCoords(endCoord[0], endCoord[1]),
+        coordinates: endCoord,
+      };
+
+      userOverrodeStartRef.current = true;
+      userOverrodeEndRef.current = true;
+      setProfile('bike');
+      setImportedRouteOverride(null);
+
+      if (mode === 'to_start' && track.nearestStartHub) {
+        setFromEndpoint(nodeToEndpoint(track.nearestStartHub));
+        setToEndpoint(gpxStartEp);
+        setViaStops([]);
+        setViaFinalMode('bike');
+      } else if (mode === 'from_end' && track.nearestEndHub) {
+        setFromEndpoint(gpxEndEp);
+        setToEndpoint(nodeToEndpoint(track.nearestEndHub));
+        setViaStops([]);
+        setViaFinalMode('bike');
+      } else if (mode === 'both' && track.nearestStartHub && track.nearestEndHub) {
+        setFromEndpoint(nodeToEndpoint(track.nearestStartHub));
+        setToEndpoint(nodeToEndpoint(track.nearestEndHub));
+        setViaStops([
+          { id: `via-gpx-start-${Date.now()}`, endpoint: gpxStartEp, incomingMode: 'bike' },
+          { id: `via-gpx-end-${Date.now()}`, endpoint: gpxEndEp, incomingMode: 'bike' },
+        ]);
+        setViaFinalMode('transit');
+      }
+      setImportNotice({
+        kind: 'info',
+        text: 'GPX-Track mit nächstgelegenen Bahn-Hubs verknüpft – Route wird berechnet.',
+      });
+    },
+    [importedRouteOverride]
+  );
 
   const liveTransitPair = useMemo(() => {
     if (!activeRoute) return null;
@@ -1347,6 +1749,7 @@ export default function App() {
     setFromEndpoint(toEndpoint);
     setToEndpoint(fromEndpoint);
     setViaStops((prev) => (prev.length > 1 ? [...prev].reverse() : prev));
+    setImportedRouteOverride(null);
   };
 
   const handleAddComment = useCallback((input: NewCommentInput) => {
@@ -1382,6 +1785,8 @@ export default function App() {
     } catch {
       // Ignore storage errors
     }
+    clearLastTourSnapshot();
+    setLastSnapshot(null);
     setComments([]);
     setFavoritePlaces([]);
     setPersonalProfile(loadPersonalProfile());
@@ -1547,6 +1952,62 @@ export default function App() {
   };
 
   if (loadError) {
+    if (lastSnapshot) {
+      return (
+        <main style={{ padding: 20, maxWidth: 580, margin: '24px auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <section className="snapshot-banner" role="status" aria-label="Offline-Snapshot geladen">
+            <div className="snapshot-banner-head">
+              <WifiOff size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+              <div>
+                <strong>Offline-Snapshot aktiv</strong>
+                <div className="snapshot-banner-meta">
+                  Zuletzt gespeichert: {formatSnapshotTimestampDe(lastSnapshot.savedAt)} ({loadError})
+                </div>
+              </div>
+            </div>
+            <div className="snapshot-banner-actions">
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => handleShareSnapshotGpx(lastSnapshot)}
+              >
+                <Share2 size={14} /> Snapshot-GPX teilen
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => window.location.reload()}
+              >
+                <RefreshCw size={14} /> Erneut laden
+              </button>
+            </div>
+          </section>
+
+          <section className="itinerary-card">
+            <h2 style={{ margin: 0, fontSize: '1.05rem' }}>{lastSnapshot.route.label}</h2>
+            <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
+              {lastSnapshot.from.shortName} → {lastSnapshot.to.shortName} ·{' '}
+              {lastSnapshot.route.departTime}–{lastSnapshot.route.arriveTime} ·{' '}
+              {lastSnapshot.route.totalDistanceKm} km
+            </p>
+            {lastSnapshot.hubHints.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <strong style={{ fontSize: '0.8rem' }}>Gespeicherte Umstiegs-Hinweise</strong>
+                {lastSnapshot.hubHints.map((h) => (
+                  <div key={h.hubId} className="transfer-card" style={{ padding: 10 }}>
+                    <strong>{h.hubName} ({h.bufferMin} Min.)</strong>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
+                      {h.elevatorNotes}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </main>
+      );
+    }
+
     return (
       <main style={{ padding: 32, maxWidth: 540, margin: '48px auto' }}>
         <div role="alert" className="alert-banner alert-banner--error">
@@ -1875,9 +2336,33 @@ export default function App() {
                     <small>Fahrzeug, Fitness &amp; E-Bike-Akku</small>
                   </span>
                 </button>
+                <button
+                  id="menu-import-trip-file"
+                  type="button"
+                  role="menuitem"
+                  className="more-menu-item"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    fileInputRef.current?.click();
+                  }}
+                >
+                  <Upload size={14} color="var(--rail-700)" />
+                  <span>
+                    <strong>Tour / GPX / ICS importieren</strong>
+                    <small>Tracks mit Bahn-Hubs verknüpfen</small>
+                  </span>
+                </button>
               </div>
             )}
           </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,.gpx,.ics,application/json,application/gpx+xml,text/calendar,text/xml"
+            style={{ display: 'none' }}
+            aria-label="GPX-, ICS- oder modum-trip.json-Datei importieren"
+            onChange={handleImportTripFile}
+          />
         </nav>
 
         {!legalAck && (
@@ -1987,6 +2472,7 @@ export default function App() {
                     userOverrodeStartRef.current = true;
                     setFromEndpoint(ep);
                     setMapPickMode(null);
+                    setImportedRouteOverride(null);
                   }}
                   onStartMapPick={() => {
                     setMapPickMode((m) => (m === 'start' ? null : 'start'));
@@ -2007,6 +2493,7 @@ export default function App() {
                     userOverrodeEndRef.current = true;
                     setToEndpoint(ep);
                     setMapPickMode(null);
+                    setImportedRouteOverride(null);
                     // Picking an event as destination jumps to its date (future dates only)
                     const evtDate = nodeMap.get(ep.id)?.event_date;
                     if (evtDate) {
@@ -2317,20 +2804,155 @@ export default function App() {
             </div>
           )}
 
+          {importNotice && (
+            <div
+              role="status"
+              className={`alert-banner ${
+                importNotice.kind === 'warning' ? 'alert-banner--warning' : 'alert-banner--info'
+              }`}
+              style={{ alignItems: 'center', justifyContent: 'space-between' }}
+            >
+              <span>{importNotice.text}</span>
+              <button
+                type="button"
+                className="close-btn"
+                aria-label="Hinweis schließen"
+                onClick={() => setImportNotice(null)}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+
+          {importedRouteOverride && (
+            <section className="import-hub-card" aria-label="Importierte Tour">
+              <div className="import-hub-title">
+                Import aktiv: {importedRouteOverride.sourceLabel}
+              </div>
+              {importedRouteOverride.gpxTrack && (
+                <>
+                  <div className="import-hub-meta">
+                    Track: <strong>{importedRouteOverride.gpxTrack.name}</strong> ·{' '}
+                    {importedRouteOverride.gpxTrack.distanceKm} km · +
+                    {importedRouteOverride.gpxTrack.elevationGainM} hm (
+                    {importedRouteOverride.gpxTrack.pointCount} Punkte)
+                    {importedRouteOverride.gpxTrack.nearestStartHub && (
+                      <>
+                        <br />
+                        Nächster Start-Hub:{' '}
+                        <strong>{importedRouteOverride.gpxTrack.nearestStartHub.short_name}</strong> (
+                        {importedRouteOverride.gpxTrack.startHubDistKm} km)
+                      </>
+                    )}
+                    {importedRouteOverride.gpxTrack.nearestEndHub && (
+                      <>
+                        <br />
+                        Nächster Ziel-Hub:{' '}
+                        <strong>{importedRouteOverride.gpxTrack.nearestEndHub.short_name}</strong> (
+                        {importedRouteOverride.gpxTrack.endHubDistKm} km)
+                      </>
+                    )}
+                  </div>
+                  <div className="import-hub-actions">
+                    {importedRouteOverride.gpxTrack.nearestStartHub && (
+                      <button
+                        type="button"
+                        className="preset-chip preset-chip--active"
+                        onClick={() => handleLinkGpxToHubs('to_start')}
+                      >
+                        Bahn → GPX-Start
+                      </button>
+                    )}
+                    {importedRouteOverride.gpxTrack.nearestEndHub && (
+                      <button
+                        type="button"
+                        className="preset-chip preset-chip--active"
+                        onClick={() => handleLinkGpxToHubs('from_end')}
+                      >
+                        GPX-Ziel → Bahn
+                      </button>
+                    )}
+                    {importedRouteOverride.gpxTrack.nearestStartHub &&
+                      importedRouteOverride.gpxTrack.nearestEndHub && (
+                        <button
+                          type="button"
+                          className="preset-chip"
+                          onClick={() => handleLinkGpxToHubs('both')}
+                        >
+                          Beide Hubs verknüpfen
+                        </button>
+                      )}
+                  </div>
+                </>
+              )}
+              <div className="import-hub-actions">
+                <button
+                  type="button"
+                  className="preset-chip"
+                  onClick={() => {
+                    setImportedRouteOverride(null);
+                    setRoutingRetryTick((t) => t + 1);
+                  }}
+                >
+                  <RefreshCw size={11} /> Live neu berechnen
+                </button>
+              </div>
+            </section>
+          )}
+
+          {snapshotFallback && (
+            <section className="snapshot-banner" role="status" aria-label="Offline-Snapshot aktiv">
+              <div className="snapshot-banner-head">
+                <WifiOff size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+                <div>
+                  <strong>
+                    {isOffline
+                      ? 'Offline – letzte gespeicherte Route aktiv'
+                      : routingFailure?.kind === 'rate_limited'
+                        ? 'API überlastet (HTTP 429) – Snapshot aktiv'
+                        : routingFailure?.kind === 'timeout'
+                          ? 'Zeitüberschreitung – Snapshot aktiv'
+                          : 'Netzwerkfehler – Snapshot aktiv'}
+                  </strong>
+                  <div className="snapshot-banner-meta">
+                    Snapshot vom {formatSnapshotTimestampDe(snapshotFallback.savedAt)} (14 Tage gültig).
+                    Der letzte gültige Stand wird nicht überschrieben.
+                  </div>
+                </div>
+              </div>
+              <div className="snapshot-banner-actions">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => handleShareSnapshotGpx(snapshotFallback)}
+                >
+                  <Share2 size={14} /> Snapshot-GPX
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setRoutingRetryTick((t) => t + 1)}
+                >
+                  <RefreshCw size={14} /> Erneut versuchen
+                </button>
+              </div>
+            </section>
+          )}
+
           {/* Route Alternatives */}
-          {fromEndpoint.id === toEndpoint.id ? (
+          {fromEndpoint.id === toEndpoint.id && !importedRouteOverride ? (
             <div role="alert" className="alert-banner alert-banner--warning">
               <AlertTriangle size={16} />
               <span>Bitte wähle unterschiedliche Start- und Zielpunkte.</span>
             </div>
-          ) : routingLoading ? (
+          ) : routingLoading && !importedRouteOverride ? (
             <div className="alert-banner alert-banner--info">
               <Compass size={16} style={{ flexShrink: 0 }} />
               <span>
                 Berechne intermodale Verbindungen …
               </span>
             </div>
-          ) : routes.length === 0 ? (
+          ) : routes.length === 0 && !importedRouteOverride && !snapshotFallback ? (
             <div role="alert" className="alert-banner alert-banner--warning">
               <AlertTriangle size={16} />
               <span>
@@ -2338,7 +2960,7 @@ export default function App() {
                 wähle einen anderen Start-/Zielpunkt in der Region.
               </span>
             </div>
-          ) : (
+          ) : importedRouteOverride || snapshotFallback ? null : (
             <>
               <div className="section-heading">
                 <span>{routes.length} intermodale Verbindungen</span>
@@ -2405,7 +3027,7 @@ export default function App() {
           )}
 
           {/* Active Route Detail & Itinerary */}
-          {activeRoute && !routingLoading && (
+          {activeRoute && (!routingLoading || importedRouteOverride || snapshotFallback) && (
             <section className="itinerary-card" aria-label="Reiseverlauf und Export">
               <div className="co2-strip">
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
@@ -2834,6 +3456,38 @@ export default function App() {
                             </div>
                           )}
 
+                          {leg.bookingProvider !== 'none' && (() => {
+                            const handoff = perLegHandoffByIdx.get(idx);
+                            if (!handoff) return null;
+                            const legCopyKey = `${activeRoute.id}:${idx}`;
+                            const isLegCopied = copiedLegKey === legCopyKey;
+                            return (
+                              <div className="leg-handoff-row" aria-label={`Buchung & Übergabe Etappe ${idx + 1}`}>
+                                {handoff.links.map((link) => (
+                                  <a
+                                    key={`${legCopyKey}-${link.label}`}
+                                    className="preset-chip leg-handoff-link"
+                                    href={link.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={link.scope}
+                                  >
+                                    <ExternalLink size={11} aria-hidden="true" /> {link.label}
+                                  </a>
+                                ))}
+                                <button
+                                  type="button"
+                                  className={`preset-chip${handoff.preferCopyOverDeepLink ? ' preset-chip--active' : ''}`}
+                                  onClick={() => handleCopyLegText(legCopyKey, handoff.copyText)}
+                                  title={handoff.copyText}
+                                >
+                                  {isLegCopied ? <Check size={11} aria-hidden="true" /> : <Copy size={11} aria-hidden="true" />}{' '}
+                                  {isLegCopied ? 'Kopiert' : handoff.copyTargetLabel}
+                                </button>
+                              </div>
+                            );
+                          })()}
+
                           <button
                             type="button"
                             className="leg-station-btn"
@@ -2947,19 +3601,53 @@ export default function App() {
                         <Download size={14} /> Gesamt-GPX
                       </button>
                       <button
-                        id="btn-comment-destination"
+                        id="btn-export-trip-json"
                         type="button"
                         className="btn"
-                        onClick={() => {
-                          const target =
-                            nodeMap.get(toEndpoint.id) || endpointToInspectableNode(toEndpoint);
-                          setInspectedNode(target);
-                          setMobileView('map');
-                        }}
+                        onClick={() =>
+                          downloadModumTripJson(activeRoute, nodeMap, travelDate, personalProfile)
+                        }
+                        title="Kompaktes modum-trip.json Austauschformat (inkl. Etappen, Radpolitik, Puffer & GPX-Referenz)"
                       >
-                        <MessageSquarePlus size={14} /> Hinweis geben
+                        <FileJson size={14} /> modum-trip.json
                       </button>
                     </div>
+
+                    <div className="action-row">
+                      <button
+                        id="btn-copy-share-hash"
+                        type="button"
+                        className="btn"
+                        onClick={handleCopyShareLink}
+                        title="Teilbaren Gruppen-Link ohne Server (URL-Fragment #Hash) kopieren"
+                      >
+                        {shareLinkCopied ? <Check size={14} /> : <Link2 size={14} />}
+                        {shareLinkCopied ? 'Link kopiert ✓' : 'Gruppen-Link'}
+                      </button>
+                      <button
+                        id="btn-import-trip-file"
+                        type="button"
+                        className="btn"
+                        onClick={() => fileInputRef.current?.click()}
+                        title="Bestehende GPX-, ICS- oder modum-trip.json-Datei importieren"
+                      >
+                        <Upload size={14} /> Import (.gpx/.ics)
+                      </button>
+                    </div>
+
+                    <button
+                      id="btn-comment-destination"
+                      type="button"
+                      className="btn btn--full"
+                      onClick={() => {
+                        const target =
+                          nodeMap.get(toEndpoint.id) || endpointToInspectableNode(toEndpoint);
+                        setInspectedNode(target);
+                        setMobileView('map');
+                      }}
+                    >
+                      <MessageSquarePlus size={14} /> Hinweis geben
+                    </button>
 
                     {(hasUnenrichedBikeLegs || activeRoute.bikeDistanceKm > 0) && (
                       <button
@@ -3354,8 +4042,45 @@ export default function App() {
           <JourneyModeModal
             route={activeRoute}
             nodeMap={nodeMap}
+            personalProfile={personalProfile}
+            travelProfile={profile}
+            travelDate={travelDate}
             onClose={() => setShowJourneyMode(false)}
             onAddComment={handleAddComment}
+            onTriggerPlanBNextConnection={(nextDepartTime, hubName) => {
+              handleChangeDepartureTime(nextDepartTime);
+              setImportedRouteOverride(null);
+              setImportNotice({
+                kind: 'info',
+                text: `Plan B aktiv: Abfahrt auf ${nextDepartTime} Uhr verschoben (nächster Anschluss ab ${hubName}).`,
+              });
+            }}
+            onTriggerPlanBEarlierExit={(hub) => {
+              const hubEp: RouteEndpoint = {
+                kind: nodeMap.has(hub.hubId) && (nodeMap.get(hub.hubId)!.type === 'hub' || nodeMap.get(hub.hubId)!.type === 'region') ? 'node' : 'custom',
+                id: hub.hubId,
+                name: hub.hubName,
+                shortName: hub.hubName,
+                subtitle: 'Plan B: Früherer Ausstieg',
+                country: inferCountryFromCoords(hub.coordinates[0], hub.coordinates[1]),
+                coordinates: hub.coordinates,
+                nodeId: nodeMap.has(hub.hubId) ? hub.hubId : undefined,
+              };
+              setProfile('bike');
+              setViaStops([
+                {
+                  id: `plan-b-exit-${Date.now()}`,
+                  endpoint: hubEp,
+                  incomingMode: 'transit',
+                },
+              ]);
+              setViaFinalMode('bike');
+              setImportedRouteOverride(null);
+              setImportNotice({
+                kind: 'info',
+                text: `Plan B aktiv: Früherer Ausstieg in ${hub.hubName}, Reststrecke per Rad.`,
+              });
+            }}
           />
         </ModalPortal>
       )}
