@@ -1,5 +1,5 @@
 import type {
-  CatalogCategory,
+  CatalogCategoryDef,
   CatalogEntry,
   CatalogKind,
   CatalogSeasonality,
@@ -39,15 +39,22 @@ export type CatalogImportResult =
       errors: string[];
     };
 
+export const CATEGORY_SLUG_RE = /^[a-z0-9][a-z0-9_-]{1,39}$/;
+
+export const BUILT_IN_CATALOG_CATEGORIES: readonly CatalogCategoryDef[] = [
+  { id: 'brevet', label: 'Brevet', builtIn: true },
+  { id: 'gravel', label: 'Gravel', builtIn: true },
+  { id: 'mtb', label: 'MTB', builtIn: true },
+  { id: 'postfossil', label: 'Postfossil', builtIn: true },
+  { id: 'camp_bike', label: 'Rad-Camping', builtIn: true },
+  { id: 'alt_place', label: 'Alternativer Platz', builtIn: true },
+];
+
+const BUILT_IN_CATEGORY_MAP = new Map<string, CatalogCategoryDef>(
+  BUILT_IN_CATALOG_CATEGORIES.map((c) => [c.id, c])
+);
+
 const VALID_KINDS = new Set<string>(['event', 'camp', 'shelter', 'hub']);
-const VALID_CATEGORIES = new Set<string>([
-  'brevet',
-  'gravel',
-  'mtb',
-  'postfossil',
-  'camp_bike',
-  'alt_place',
-]);
 const VALID_COUNTRIES = new Set<string>(['DE', 'FR', 'CH', 'AT', 'IT']);
 const VALID_SEASONALITIES = new Set<string>(['year_round', 'seasonal', 'unconfirmed']);
 const VALID_SOURCES = new Set<string>(['curated', 'user']);
@@ -55,20 +62,82 @@ const VALID_SOURCES = new Set<string>(['curated', 'user']);
 const ID_RE = /^[a-z0-9][a-z0-9_-]{1,95}$/;
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-const CATEGORY_LABELS: Record<CatalogCategory, string> = {
-  brevet: 'Brevet',
-  gravel: 'Gravel',
-  mtb: 'MTB',
-  postfossil: 'Postfossil',
-  camp_bike: 'Rad-Camping',
-  alt_place: 'Alternativer Platz',
-};
-
 const SEASONALITY_LABELS: Record<CatalogSeasonality, string> = {
   year_round: 'Ganzjährig',
   seasonal: 'Saisonal',
   unconfirmed: 'Termin/Status unbestätigt',
 };
+
+export function slugifyCategoryId(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^[_-]+|[_-]+$/g, '')
+    .slice(0, 40);
+}
+
+export function isValidCatalogCategoryDef(raw: unknown): raw is CatalogCategoryDef {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.id !== 'string' || !CATEGORY_SLUG_RE.test(obj.id)) return false;
+  if (typeof obj.label !== 'string') return false;
+  const trimmed = obj.label.trim();
+  if (trimmed.length < 1 || trimmed.length > 80) return false;
+  return true;
+}
+
+export function mergeCatalogCategories(liveCustom: unknown): CatalogCategoryDef[] {
+  const byId = new Map<string, CatalogCategoryDef>();
+  for (const def of BUILT_IN_CATALOG_CATEGORIES) {
+    byId.set(def.id, { ...def });
+  }
+  const extra: CatalogCategoryDef[] = [];
+  if (Array.isArray(liveCustom)) {
+    const seenExtra = new Set<string>();
+    for (const raw of liveCustom) {
+      if (!isValidCatalogCategoryDef(raw)) continue;
+      const label = raw.label.trim();
+      if (byId.has(raw.id)) {
+        byId.set(raw.id, {
+          id: raw.id,
+          label,
+          builtIn: true,
+          updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : undefined,
+        });
+      } else if (!seenExtra.has(raw.id)) {
+        seenExtra.add(raw.id);
+        extra.push({
+          id: raw.id,
+          label,
+          builtIn: false,
+          updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : undefined,
+        });
+      }
+    }
+  }
+  extra.sort((a, b) => a.label.localeCompare(b.label, 'de'));
+  return [...Array.from(byId.values()), ...extra];
+}
+
+export function getCategoryLabel(
+  categoryId: string,
+  categories?: readonly CatalogCategoryDef[]
+): string {
+  if (categories) {
+    const hit = categories.find((c) => c.id === categoryId);
+    if (hit) return hit.label;
+  }
+  const builtIn = BUILT_IN_CATEGORY_MAP.get(categoryId);
+  if (builtIn) return builtIn.label;
+  const pretty = categoryId.replace(/[_-]+/g, ' ').trim();
+  return pretty ? pretty.charAt(0).toUpperCase() + pretty.slice(1) : categoryId;
+}
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
@@ -146,8 +215,10 @@ export function validateCatalogEntryDetailed(
   if (typeof entry.kind !== 'string' || !VALID_KINDS.has(entry.kind)) {
     errors.push(`${label}: ungültiges kind (${String(entry.kind)}).`);
   }
-  if (typeof entry.category !== 'string' || !VALID_CATEGORIES.has(entry.category)) {
-    errors.push(`${label}: ungültige category (${String(entry.category)}).`);
+  if (typeof entry.category !== 'string' || !CATEGORY_SLUG_RE.test(entry.category)) {
+    errors.push(
+      `${label}: ungültige category (${String(entry.category)}) – erlaubt: 2–40 Zeichen (a-z, 0-9, -, _).`
+    );
   }
   if (typeof entry.country !== 'string' || !VALID_COUNTRIES.has(entry.country)) {
     errors.push(`${label}: ungültiges country (${String(entry.country)}).`);
@@ -479,9 +550,12 @@ function shortLabel(name: string): string {
  * Converts a validated `CatalogEntry` (`coords: [lat, lon]`) into a `KnowledgeNode`
  * (`coordinates: [lon, lat]` GeoJSON order for MapLibre / routing).
  */
-export function catalogEntryToNode(entry: CatalogEntry): KnowledgeNode {
+export function catalogEntryToNode(
+  entry: CatalogEntry,
+  categoryLabels?: ReadonlyMap<string, string>
+): KnowledgeNode {
   const [lat, lon] = entry.coords;
-  const categoryLabel = CATEGORY_LABELS[entry.category] || entry.category;
+  const categoryLabel = categoryLabels?.get(entry.category) || getCategoryLabel(entry.category);
   const dateLabel =
     formatDateRange(entry.startDate, entry.endDate) ||
     (entry.seasonality === 'unconfirmed' ? 'Termin noch offen' : undefined);

@@ -6,15 +6,18 @@ import {
   Eye,
   EyeOff,
   FileJson,
+  Link2,
   MapPin,
   Plus,
   Shield,
+  Tag,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import type {
   CatalogCategory,
+  CatalogCategoryDef,
   CatalogEntry,
   CatalogKind,
   CatalogSeasonality,
@@ -22,20 +25,32 @@ import type {
 } from '../types/catalog';
 import type { CountryCode } from '../types/graph';
 import {
+  CATEGORY_SLUG_RE,
+  getCategoryLabel,
   parseImportedCatalogJson,
+  slugifyCategoryId,
   validateCatalogEntryDetailed,
 } from '../lib/catalogStore';
+import {
+  buildGeminiCatalogPrompt,
+  parsePastedPlaces,
+  parsedPlaceToCatalogEntry,
+  type PlacePasteParseResult,
+} from '../lib/placeImportParser';
 
 type AdminFilter = 'all' | 'needs_check' | 'hidden' | 'events' | 'places';
 
 interface AdminCatalogModalProps {
   liveItems: CatalogEntry[];
   staticItems: CatalogEntry[];
+  categories: CatalogCategoryDef[];
   pickedCoords: [number, number] | null;
   onClearPickedCoords: () => void;
   onRequestMapPick: () => void;
   onSaveItem: (entry: CatalogEntry) => Promise<void>;
   onDeleteItem: (itemId: string) => Promise<void>;
+  onSaveCategory: (cat: CatalogCategoryDef) => Promise<void>;
+  onDeleteCategory: (categoryId: string) => Promise<void>;
   onSeedFromStatic: () => Promise<{ uploaded: number; skipped: number }>;
   onClose: () => void;
 }
@@ -73,11 +88,14 @@ function slugifyId(name: string): string {
 export default function AdminCatalogModal({
   liveItems,
   staticItems,
+  categories,
   pickedCoords,
   onClearPickedCoords,
   onRequestMapPick,
   onSaveItem,
   onDeleteItem,
+  onSaveCategory,
+  onDeleteCategory,
   onSeedFromStatic,
   onClose,
 }: AdminCatalogModalProps) {
@@ -90,6 +108,14 @@ export default function AdminCatalogModal({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
+  const [mapsOpen, setMapsOpen] = useState(false);
+  const [mapsText, setMapsText] = useState('');
+  const [mapsPreview, setMapsPreview] = useState<PlacePasteParseResult | null>(null);
+  const [catPanelOpen, setCatPanelOpen] = useState(false);
+  const [newCatLabel, setNewCatLabel] = useState('');
+  const [newCatId, setNewCatId] = useState('');
+  const [newCatIdTouched, setNewCatIdTouched] = useState(false);
+  const [confirmDeleteCatId, setConfirmDeleteCatId] = useState<string | null>(null);
 
   useEffect(() => {
     if (pickedCoords) {
@@ -249,40 +275,126 @@ export default function AdminCatalogModal({
   };
 
   const handleCopyGeminiPrompt = async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    const prompt = [
-      'Suche nach neuen Rad-Events, Gravel/MTB-Terminen, Brevets oder radfreundlichen Camping-/Übernachtungsplätzen im Korridor Oberrhein / Schwarzwald / Elsass / Basel / Schweiz / Vorarlberg / Südtirol.',
-      'Gib das Ergebnis AUSSCHLIESSLICH als gültiges JSON-Array im folgenden MODUM-Schema zurück (kein zusätzlicher Text):',
-      '[',
-      '  {',
-      '    "id": "kleinbuchstaben-mit-bindestrich-2027",',
-      '    "kind": "event" | "camp" | "shelter" | "hub",',
-      '    "category": "brevet" | "gravel" | "mtb" | "postfossil" | "camp_bike" | "alt_place",',
-      '    "country": "DE" | "FR" | "CH" | "AT" | "IT",',
-      '    "name": "Klarer Name",',
-      '    "coords": [47.9977, 7.8414], // WICHTIG: [lat, lon]!',
-      '    "startDate": "2027-06-15", // optional YYYY-MM-DD',
-      '    "endDate": "2027-06-16", // optional >= startDate',
-      '    "seasonality": "year_round" | "seasonal" | "unconfirmed",',
-      '    "railAccess": "Kurzer Hinweis zur Bahnanreise",',
-      '    "bikeNotes": "Rad-Hinweise (bei unsicheren Koordinaten: needsCoordCheck: true ergänzen)",',
-      '    "sourceUrl": "https://offizielle-quelle.example",',
-      `    "verifiedAt": "${today}",`,
-      '    "needsCoordCheck": true',
-      '  }',
-      ']',
-      'Meine Suchkriterien: [HIER DEINE KRITERIEN EINFÜGEN]',
-    ].join('\n');
+    const prompt = buildGeminiCatalogPrompt(categories, 'public');
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard) {
         await navigator.clipboard.writeText(prompt);
         setStatusMsg({
           kind: 'ok',
-          text: 'KI-Prompt für Gemini kopiert! Einfach in Gemini einfügen, Kriterien ergänzen und das JSON-Ergebnis unten einfügen.',
+          text: 'KI-Prompt für Gemini kopiert (inkl. aller Live-Kategorien)! Einfach einfügen, Kriterien ergänzen und das JSON-Ergebnis unten einfügen.',
         });
       }
     } catch {
       setStatusMsg({ kind: 'error', text: 'Zwischenablage nicht verfügbar.' });
+    }
+  };
+
+  const handleParseAdminMaps = () => {
+    const res = parsePastedPlaces(mapsText);
+    setMapsPreview(res);
+    if (res.places.length === 1 && res.shortLinksDetected.length === 0) {
+      const p = res.places[0];
+      setLatText(String(p.lat));
+      setLonText(String(p.lon));
+      setForm((curr) => ({
+        ...curr,
+        name: p.name,
+        country: p.country,
+        coords: [p.lat, p.lon],
+        sourceUrl: p.sourceUrl || curr.sourceUrl,
+        needsCoordCheck: false,
+        bikeNotes: curr.bikeNotes.replace(/\s*needsCoordCheck:\s*true[^.]*\.?/gi, '').trim(),
+      }));
+      setStatusMsg({
+        kind: 'ok',
+        text: `Ort „${p.name}“ (${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · ${p.country}) ins Formular übernommen.`,
+      });
+    } else if (res.places.length === 0 && res.errors.length > 0 && res.shortLinksDetected.length === 0) {
+      setStatusMsg({ kind: 'error', text: res.errors[0] });
+    } else {
+      setStatusMsg(null);
+    }
+  };
+
+  const handleBulkImportAdminMaps = async () => {
+    if (!mapsPreview || mapsPreview.places.length === 0) return;
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      let imported = 0;
+      for (const p of mapsPreview.places) {
+        const entry = parsedPlaceToCatalogEntry(p, {
+          kind: form.kind,
+          category: form.category,
+          source: 'curated',
+        });
+        await onSaveItem({ ...entry, source: 'curated' });
+        imported += 1;
+      }
+      setMapsText('');
+      setMapsPreview(null);
+      setMapsOpen(false);
+      setStatusMsg({
+        kind: 'ok',
+        text: `${imported} Ort(e) aus Link/Koordinaten live in Firestore importiert.`,
+      });
+    } catch (err) {
+      setStatusMsg({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Kartenlink-Import fehlgeschlagen.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveCategory = async () => {
+    const label = newCatLabel.trim();
+    const id = (newCatId.trim() || slugifyCategoryId(label)).toLowerCase();
+    if (!label || label.length > 80) {
+      setStatusMsg({ kind: 'error', text: 'Bitte eine Kategorie-Bezeichnung (1–80 Zeichen) angeben.' });
+      return;
+    }
+    if (!CATEGORY_SLUG_RE.test(id)) {
+      setStatusMsg({
+        kind: 'error',
+        text: 'Kategorie-ID ungültig (2–40 Zeichen: Kleinbuchstaben a–z, 0–9, _ oder -).',
+      });
+      return;
+    }
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      await onSaveCategory({ id, label });
+      setNewCatLabel('');
+      setNewCatId('');
+      setNewCatIdTouched(false);
+      setForm((curr) => ({ ...curr, category: id }));
+      setStatusMsg({ kind: 'ok', text: `Kategorie „${label}“ (${id}) live gespeichert.` });
+    } catch (err) {
+      setStatusMsg({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Kategorie konnte nicht gespeichert werden.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteCategoryClick = async (categoryId: string, label: string) => {
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      await onDeleteCategory(categoryId);
+      setConfirmDeleteCatId(null);
+      setStatusMsg({ kind: 'ok', text: `Kategorie „${label}“ gelöscht.` });
+    } catch (err) {
+      setStatusMsg({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Kategorie konnte nicht gelöscht werden.',
+      });
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -380,6 +492,22 @@ export default function AdminCatalogModal({
               <Copy size={14} /> KI-Prompt kopieren
             </button>
             <button
+              id="btn-admin-maps-import"
+              type="button"
+              className="btn btn--secondary cloud-btn-touch"
+              onClick={() => setMapsOpen((v) => !v)}
+            >
+              <Link2 size={14} /> Google Maps / Link
+            </button>
+            <button
+              id="btn-admin-categories"
+              type="button"
+              className="btn btn--secondary cloud-btn-touch"
+              onClick={() => setCatPanelOpen((v) => !v)}
+            >
+              <Tag size={14} /> Kategorien ({categories.length})
+            </button>
+            <button
               type="button"
               className="btn btn--secondary cloud-btn-touch"
               disabled={busy}
@@ -408,6 +536,173 @@ export default function AdminCatalogModal({
             </button>
           </div>
 
+          {mapsOpen && (
+            <section className="cloud-card">
+              <h3 className="cloud-card-title">
+                <Link2 size={15} /> Google Maps / Link / Koordinaten einfügen
+              </h3>
+              <p className="cloud-card-text">
+                Unterstützt lange Google-Maps-Links, Apple Maps, OpenStreetMap, <code>geo:</code>
+                -Links sowie Dezimal-/DMS-Koordinaten (einzeln oder mehrere Zeilen).
+              </p>
+              <textarea
+                rows={4}
+                className="cloud-textarea"
+                placeholder="https://www.google.com/maps/place/... oder 47.9977, 7.8414"
+                aria-label="Google-Maps-Link oder Koordinaten einfügen"
+                value={mapsText}
+                onChange={(e) => setMapsText(e.target.value)}
+              />
+              <div className="cloud-actions-row">
+                <button
+                  type="button"
+                  className="btn btn--primary cloud-btn-touch"
+                  disabled={busy || !mapsText.trim()}
+                  onClick={handleParseAdminMaps}
+                >
+                  <Check size={14} /> Auswerten
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--secondary cloud-btn-touch"
+                  onClick={() => {
+                    setMapsOpen(false);
+                    setMapsPreview(null);
+                  }}
+                >
+                  Schließen
+                </button>
+              </div>
+
+              {mapsPreview && mapsPreview.shortLinksDetected.length > 0 && (
+                <div className="alert-banner alert-banner--warning" role="alert">
+                  <span>
+                    Kurzlink erkannt (<code>maps.app.goo.gl</code> / <code>goo.gl/maps</code>).
+                    Browser blockieren die Weiterleitung per CORS – bitte den Link einmal im Browser
+                    öffnen und die lange URL oder Koordinaten kopieren (oder in Gemini mit dem
+                    KI-Prompt umwandeln).
+                  </span>
+                </div>
+              )}
+
+              {mapsPreview && mapsPreview.places.length > 1 && (
+                <div className="cloud-list">
+                  {mapsPreview.places.map((p, idx) => (
+                    <div key={`${p.lat}-${p.lon}-${idx}`} className="cloud-list-item">
+                      <div>
+                        <strong>{p.name}</strong>
+                        <div className="cloud-list-meta">
+                          {p.country} · {p.lat.toFixed(5)}, {p.lon.toFixed(5)} · {p.provider}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    className="btn btn--primary cloud-btn-touch"
+                    disabled={busy}
+                    onClick={handleBulkImportAdminMaps}
+                  >
+                    <Plus size={14} /> Alle {mapsPreview.places.length} Orte live importieren
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+
+          {catPanelOpen && (
+            <section className="cloud-card">
+              <h3 className="cloud-card-title">
+                <Tag size={15} /> Katalog-Kategorien verwalten
+              </h3>
+              <p className="cloud-card-text">
+                Die 6 Standard-Kategorien sind offline verfügbar; neue Kategorien werden live in
+                Firestore gespeichert und erscheinen sofort in Admin-Katalog, Private Orte &amp;
+                KI-Prompt.
+              </p>
+              <div className="cloud-category-list">
+                {categories.map((cat) => (
+                  <span key={cat.id} className="cloud-category-chip">
+                    <strong>{cat.label}</strong>
+                    <code>{cat.id}</code>
+                    {cat.builtIn ? (
+                      <span className="badge badge--neutral" style={{ fontSize: '0.62rem' }}>
+                        Standard
+                      </span>
+                    ) : confirmDeleteCatId === cat.id ? (
+                      <button
+                        type="button"
+                        className="btn btn--primary cloud-btn-danger"
+                        style={{ padding: '2px 8px', fontSize: '0.68rem', minHeight: 28 }}
+                        disabled={busy}
+                        onClick={() => handleDeleteCategoryClick(cat.id, cat.label)}
+                      >
+                        Löschen?
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="cloud-cat-delete-btn"
+                        aria-label={`Kategorie ${cat.label} löschen`}
+                        onClick={() => setConfirmDeleteCatId(cat.id)}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
+              <div className="cloud-form-grid">
+                <label className="cloud-field">
+                  <span>Bezeichnung *</span>
+                  <input
+                    type="text"
+                    placeholder="z. B. E-Bike Ladepunkt"
+                    maxLength={80}
+                    value={newCatLabel}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setNewCatLabel(val);
+                      if (!newCatIdTouched) {
+                        setNewCatId(slugifyCategoryId(val));
+                      }
+                    }}
+                  />
+                </label>
+                <label className="cloud-field">
+                  <span>ID-Slug (a-z, 0-9, _, -)</span>
+                  <input
+                    type="text"
+                    placeholder="z. B. ebike_ladepunkt"
+                    maxLength={40}
+                    value={newCatId}
+                    onChange={(e) => {
+                      setNewCatIdTouched(true);
+                      setNewCatId(e.target.value);
+                    }}
+                  />
+                </label>
+              </div>
+              <div className="cloud-actions-row">
+                <button
+                  type="button"
+                  className="btn btn--primary cloud-btn-touch"
+                  disabled={busy || !newCatLabel.trim()}
+                  onClick={handleSaveCategory}
+                >
+                  <Plus size={14} /> Kategorie speichern
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--secondary cloud-btn-touch"
+                  onClick={() => setCatPanelOpen(false)}
+                >
+                  Schließen
+                </button>
+              </div>
+            </section>
+          )}
+
           {pasteOpen && (
             <section className="cloud-card">
               <h3 className="cloud-card-title">
@@ -420,16 +715,7 @@ export default function AdminCatalogModal({
               </p>
               <textarea
                 rows={7}
-                style={{
-                  width: '100%',
-                  padding: '8px 10px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-subtle)',
-                  background: 'var(--surface-elevated)',
-                  color: 'var(--ink-primary)',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.75rem',
-                }}
+                className="cloud-textarea"
                 placeholder='[ { "id": "gravel-event-2027", "kind": "event", ... } ]'
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}
@@ -494,12 +780,14 @@ export default function AdminCatalogModal({
                   value={form.category}
                   onChange={(e) => setForm({ ...form, category: e.target.value as CatalogCategory })}
                 >
-                  <option value="brevet">brevet</option>
-                  <option value="gravel">gravel</option>
-                  <option value="mtb">mtb</option>
-                  <option value="postfossil">postfossil</option>
-                  <option value="camp_bike">camp_bike</option>
-                  <option value="alt_place">alt_place</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.label} ({cat.id})
+                    </option>
+                  ))}
+                  {!categories.some((c) => c.id === form.category) && (
+                    <option value={form.category}>{form.category}</option>
+                  )}
                 </select>
               </label>
               <label className="cloud-field">
@@ -660,7 +948,7 @@ export default function AdminCatalogModal({
                         <span className="badge badge--bus">Ausgeblendet</span>{' '}
                       </>
                     )}
-                    {item.kind} · {item.country}{' '}
+                    {item.kind} · {getCategoryLabel(item.category, categories)} · {item.country}{' '}
                     {item.startDate ? `· ${item.startDate}` : ''}
                     {(item.needsCoordCheck || item.bikeNotes.includes('needsCoordCheck: true')) && (
                       <>

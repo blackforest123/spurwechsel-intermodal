@@ -4958,6 +4958,73 @@ html.modal-open .map-stage {
   color: var(--ink-muted);
 }
 
+.cloud-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-elevated);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  resize: vertical;
+}
+
+.cloud-category-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cloud-category-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.74rem;
+  color: var(--ink-primary);
+}
+
+.cloud-category-chip code {
+  font-size: 0.68rem;
+  color: var(--ink-secondary);
+}
+
+.cloud-cat-delete-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 999px;
+}
+
+.cloud-cat-delete-btn:hover,
+.cloud-cat-delete-btn:focus-visible {
+  color: var(--color-alert-crimson);
+  outline: none;
+}
+
+@media (max-width: 768px) {
+  .cloud-field input,
+  .cloud-field select,
+  .cloud-textarea {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .cloud-cat-delete-btn {
+    min-width: 32px;
+    min-height: 32px;
+  }
+}
+
 /* Respect reduced motion preferences (battery-friendly & accessible) */
 @media (prefers-reduced-motion: reduce) {
   *,

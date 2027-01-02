@@ -5,8 +5,11 @@ import {
   Check,
   Cloud,
   CloudOff,
+  Copy,
   Download,
   ExternalLink,
+  FileJson,
+  Link2,
   LogIn,
   LogOut,
   MapPin,
@@ -20,12 +23,23 @@ import {
 import { isFirebaseConfigured } from '../config/firebaseConfig';
 import type {
   CatalogCategory,
+  CatalogCategoryDef,
   CatalogEntry,
   CatalogKind,
 } from '../types/catalog';
 import type { CloudPrivateRoute, PrivateRouteStatus } from '../types/cloud';
 import type { ComputedRoute, CountryCode, KnowledgeNode, PersonalProfile } from '../types/graph';
-import { validateCatalogEntryDetailed } from '../lib/catalogStore';
+import {
+  getCategoryLabel,
+  parseImportedCatalogJson,
+  validateCatalogEntryDetailed,
+} from '../lib/catalogStore';
+import {
+  buildGeminiCatalogPrompt,
+  parsePastedPlaces,
+  parsedPlaceToCatalogEntry,
+  type PlacePasteParseResult,
+} from '../lib/placeImportParser';
 import {
   buildUserAccountExportJson,
   downloadUserAccountExportJson,
@@ -52,6 +66,7 @@ interface AccountModalProps {
   privateRoutes: CloudPrivateRoute[];
   privatePlaces: CatalogEntry[];
   localUserPlaces: CatalogEntry[];
+  categories: CatalogCategoryDef[];
   pickedCoords: [number, number] | null;
   onClearPickedCoords: () => void;
   onRequestMapPick: () => void;
@@ -96,6 +111,7 @@ export default function AccountModal({
   privateRoutes,
   privatePlaces,
   localUserPlaces,
+  categories,
   pickedCoords,
   onClearPickedCoords,
   onRequestMapPick,
@@ -134,6 +150,11 @@ export default function AccountModal({
   const [placeRailAccess, setPlaceRailAccess] = useState('');
   const [placeBikeNotes, setPlaceBikeNotes] = useState('');
   const [placeUrl, setPlaceUrl] = useState('https://');
+  const [placePasteJsonOpen, setPlacePasteJsonOpen] = useState(false);
+  const [placePasteJsonText, setPlacePasteJsonText] = useState('');
+  const [placeMapsOpen, setPlaceMapsOpen] = useState(false);
+  const [placeMapsText, setPlaceMapsText] = useState('');
+  const [placeMapsPreview, setPlaceMapsPreview] = useState<PlacePasteParseResult | null>(null);
 
   // DSGVO delete confirmation
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
@@ -272,6 +293,119 @@ export default function AccountModal({
       setStatusMsg({
         kind: 'error',
         text: err instanceof Error ? err.message : 'Übernahme fehlgeschlagen.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCopyPrivateGeminiPrompt = async () => {
+    const prompt = buildGeminiCatalogPrompt(categories, 'private');
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(prompt);
+        setStatusMsg({
+          kind: 'ok',
+          text: 'KI-Prompt für Gemini kopiert! Kriterien ergänzen und das JSON-Ergebnis unter „JSON einfügen (KI-Import)“ einfügen.',
+        });
+      }
+    } catch {
+      setStatusMsg({ kind: 'error', text: 'Zwischenablage nicht verfügbar.' });
+    }
+  };
+
+  const handlePrivatePasteJsonImport = async () => {
+    if (!user) return;
+    const cleaned = placePasteJsonText
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    if (!cleaned) {
+      setStatusMsg({ kind: 'error', text: 'Bitte zuerst das JSON-Ergebnis einfügen.' });
+      return;
+    }
+    const parsed = parseImportedCatalogJson(cleaned, 'private-paste-catalog.json');
+    if (!parsed.ok) {
+      setStatusMsg({ kind: 'error', text: parsed.error });
+      return;
+    }
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      let imported = 0;
+      for (const entry of parsed.entries) {
+        await onSavePrivatePlace({ ...entry, source: 'user' });
+        imported += 1;
+      }
+      const droppedInfo =
+        parsed.dropped > 0
+          ? ` (${parsed.dropped} fehlerhafte verworfen${parsed.errors[0] ? `: ${parsed.errors[0]}` : ''})`
+          : '';
+      setPlacePasteJsonText('');
+      setPlacePasteJsonOpen(false);
+      setStatusMsg({
+        kind: parsed.dropped > 0 ? 'error' : 'ok',
+        text: `${imported} private(r) Ort(e) geprüft & gespeichert${droppedInfo}.`,
+      });
+    } catch (err) {
+      setStatusMsg({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'KI-Import fehlgeschlagen.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleParsePrivateMaps = () => {
+    const res = parsePastedPlaces(placeMapsText);
+    setPlaceMapsPreview(res);
+    if (res.places.length === 1 && res.shortLinksDetected.length === 0) {
+      const p = res.places[0];
+      setPlaceName(p.name);
+      setPlaceLat(String(p.lat));
+      setPlaceLon(String(p.lon));
+      setPlaceCountry(p.country);
+      if (p.sourceUrl) setPlaceUrl(p.sourceUrl);
+      setStatusMsg({
+        kind: 'ok',
+        text: `Ort „${p.name}“ (${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · ${p.country}) ins Formular übernommen.`,
+      });
+    } else if (res.places.length === 0 && res.errors.length > 0 && res.shortLinksDetected.length === 0) {
+      setStatusMsg({ kind: 'error', text: res.errors[0] });
+    } else {
+      setStatusMsg(null);
+    }
+  };
+
+  const handleBulkImportPrivateMaps = async () => {
+    if (!user || !placeMapsPreview || placeMapsPreview.places.length === 0) return;
+    setBusy(true);
+    setStatusMsg(null);
+    try {
+      let imported = 0;
+      for (const p of placeMapsPreview.places) {
+        const entry = parsedPlaceToCatalogEntry(p, {
+          idPrefix: 'priv',
+          kind: placeKind,
+          category: placeCategory,
+          source: 'user',
+        });
+        await onSavePrivatePlace(entry);
+        imported += 1;
+      }
+      setPlaceMapsText('');
+      setPlaceMapsPreview(null);
+      setPlaceMapsOpen(false);
+      setStatusMsg({
+        kind: 'ok',
+        text: `${imported} Ort(e) aus Link/Koordinaten privat gespeichert.`,
+      });
+    } catch (err) {
+      setStatusMsg({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Kartenlink-Import fehlgeschlagen.',
       });
     } finally {
       setBusy(false);
@@ -592,6 +726,146 @@ export default function AccountModal({
 
               {tab === 'places' && (
                 <section className="cloud-section">
+                  <div className="cloud-actions-row">
+                    <button
+                      id="btn-private-json-import"
+                      type="button"
+                      className="btn btn--primary cloud-btn-touch"
+                      onClick={() => setPlacePasteJsonOpen((v) => !v)}
+                    >
+                      <FileJson size={14} /> JSON einfügen (KI-Import)
+                    </button>
+                    <button
+                      id="btn-private-copy-prompt"
+                      type="button"
+                      className="btn btn--secondary cloud-btn-touch"
+                      onClick={handleCopyPrivateGeminiPrompt}
+                    >
+                      <Copy size={14} /> KI-Prompt kopieren
+                    </button>
+                    <button
+                      id="btn-private-maps-import"
+                      type="button"
+                      className="btn btn--secondary cloud-btn-touch"
+                      onClick={() => setPlaceMapsOpen((v) => !v)}
+                    >
+                      <Link2 size={14} /> Google Maps / Link
+                    </button>
+                  </div>
+
+                  {placePasteJsonOpen && (
+                    <div className="cloud-card">
+                      <h3 className="cloud-card-title">
+                        <FileJson size={15} /> JSON aus Gemini / KI privat importieren
+                      </h3>
+                      <p className="cloud-card-text">
+                        Füge hier das JSON-Array aus Gemini ein. Alle Einträge werden geprüft und
+                        strikt privat in deinem Konto gespeichert (nur für dich sichtbar).
+                      </p>
+                      <textarea
+                        rows={6}
+                        className="cloud-textarea"
+                        placeholder='[ { "id": "priv-spot-2027", "kind": "camp", ... } ]'
+                        aria-label="JSON für private Orte einfügen"
+                        value={placePasteJsonText}
+                        onChange={(e) => setPlacePasteJsonText(e.target.value)}
+                      />
+                      <div className="cloud-actions-row">
+                        <button
+                          type="button"
+                          className="btn btn--primary cloud-btn-touch"
+                          disabled={busy || !placePasteJsonText.trim()}
+                          onClick={handlePrivatePasteJsonImport}
+                        >
+                          <Check size={14} /> {busy ? 'Importiere …' : 'Prüfen & privat speichern'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--secondary cloud-btn-touch"
+                          onClick={() => setPlacePasteJsonOpen(false)}
+                        >
+                          Schließen
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {placeMapsOpen && (
+                    <div className="cloud-card">
+                      <h3 className="cloud-card-title">
+                        <Link2 size={15} /> Google Maps / Link / Koordinaten einfügen
+                      </h3>
+                      <p className="cloud-card-text">
+                        Unterstützt lange Google-Maps-Links, Apple Maps, OpenStreetMap,{' '}
+                        <code>geo:</code>-Links sowie Dezimal-/DMS-Koordinaten (einzeln oder mehrere
+                        Zeilen).
+                      </p>
+                      <textarea
+                        rows={4}
+                        className="cloud-textarea"
+                        placeholder="https://www.google.com/maps/place/... oder 47.9977, 7.8414"
+                        aria-label="Google-Maps-Link oder Koordinaten einfügen"
+                        value={placeMapsText}
+                        onChange={(e) => setPlaceMapsText(e.target.value)}
+                      />
+                      <div className="cloud-actions-row">
+                        <button
+                          type="button"
+                          className="btn btn--primary cloud-btn-touch"
+                          disabled={busy || !placeMapsText.trim()}
+                          onClick={handleParsePrivateMaps}
+                        >
+                          <Check size={14} /> Auswerten
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--secondary cloud-btn-touch"
+                          onClick={() => {
+                            setPlaceMapsOpen(false);
+                            setPlaceMapsPreview(null);
+                          }}
+                        >
+                          Schließen
+                        </button>
+                      </div>
+
+                      {placeMapsPreview && placeMapsPreview.shortLinksDetected.length > 0 && (
+                        <div className="alert-banner alert-banner--warning" role="alert">
+                          <span>
+                            Kurzlink erkannt (<code>maps.app.goo.gl</code> / <code>goo.gl/maps</code>
+                            ). Browser blockieren die Weiterleitung per CORS – bitte den Link einmal
+                            im Browser öffnen und die lange URL oder Koordinaten kopieren (oder in
+                            Gemini mit dem KI-Prompt umwandeln).
+                          </span>
+                        </div>
+                      )}
+
+                      {placeMapsPreview && placeMapsPreview.places.length > 1 && (
+                        <div className="cloud-list">
+                          {placeMapsPreview.places.map((p, idx) => (
+                            <div key={`${p.lat}-${p.lon}-${idx}`} className="cloud-list-item">
+                              <div>
+                                <strong>{p.name}</strong>
+                                <div className="cloud-list-meta">
+                                  {p.country} · {p.lat.toFixed(5)}, {p.lon.toFixed(5)} · {p.provider}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                          <button
+                            type="button"
+                            className="btn btn--primary cloud-btn-touch"
+                            disabled={busy}
+                            onClick={handleBulkImportPrivateMaps}
+                          >
+                            <Plus size={14} /> Alle {placeMapsPreview.places.length} Orte privat
+                            speichern
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div className="cloud-card">
                     <h3 className="cloud-card-title">Neuen privaten Ort anlegen</h3>
                     <div className="cloud-form-grid">
@@ -636,12 +910,14 @@ export default function AccountModal({
                           value={placeCategory}
                           onChange={(e) => setPlaceCategory(e.target.value as CatalogCategory)}
                         >
-                          <option value="camp_bike">Rad-Camping</option>
-                          <option value="alt_place">Alternativer Platz</option>
-                          <option value="brevet">Brevet</option>
-                          <option value="gravel">Gravel</option>
-                          <option value="mtb">MTB</option>
-                          <option value="postfossil">Postfossil</option>
+                          {categories.map((cat) => (
+                            <option key={cat.id} value={cat.id}>
+                              {cat.label}
+                            </option>
+                          ))}
+                          {!categories.some((c) => c.id === placeCategory) && (
+                            <option value={placeCategory}>{placeCategory}</option>
+                          )}
                         </select>
                       </label>
                       <label className="cloud-field">
@@ -735,8 +1011,8 @@ export default function AccountModal({
                           <div>
                             <strong>{place.name}</strong>
                             <div className="cloud-list-meta">
-                              {place.country} · {place.coords[0].toFixed(4)},{' '}
-                              {place.coords[1].toFixed(4)}
+                              {getCategoryLabel(place.category, categories)} · {place.country} ·{' '}
+                              {place.coords[0].toFixed(4)}, {place.coords[1].toFixed(4)}
                             </div>
                           </div>
                           <button

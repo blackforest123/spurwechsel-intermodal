@@ -2,13 +2,23 @@ import type { CountryCode } from './graph';
 
 export type CatalogKind = 'event' | 'camp' | 'shelter' | 'hub';
 
-export type CatalogCategory =
+export type BuiltInCatalogCategory =
   | 'brevet'
   | 'gravel'
   | 'mtb'
   | 'postfossil'
   | 'camp_bike'
   | 'alt_place';
+
+/** Category ID slug (`^[a-z0-9][a-z0-9_-]{1,39}$`). Built-in or admin-created via `/catalog_categories`. */
+export type CatalogCategory = string;
+
+export interface CatalogCategoryDef {
+  id: string;
+  label: string;
+  builtIn?: boolean;
+  updatedAt?: string;
+}
 
 export type CatalogSource = 'curated' | 'user';
 

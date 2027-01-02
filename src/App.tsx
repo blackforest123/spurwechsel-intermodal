@@ -170,11 +170,12 @@ import {
   clearUserCatalogEntries,
   loadModumCatalog,
   loadUserCatalogEntries,
+  mergeCatalogCategories,
   mergeCatalogWithUserEntries,
   parseImportedCatalogJson,
   saveUserCatalogEntries,
 } from './lib/catalogStore';
-import type { CatalogEntry } from './types/catalog';
+import type { CatalogCategoryDef, CatalogEntry } from './types/catalog';
 import { getBrowserLiveLocation, pickInspiringDestination } from './lib/liveLocation';
 import { useVisualViewport } from './hooks/useVisualViewport';
 import {
@@ -197,6 +198,7 @@ import {
 } from './lib/firebase';
 import {
   deleteAllUserCloudData,
+  deleteCatalogCategory,
   deleteCatalogItem,
   deletePrivatePlace,
   deletePrivateRoute,
@@ -206,9 +208,11 @@ import {
   savePrivatePlace,
   savePrivateRoute,
   seedCatalogFromStatic,
+  subscribeCatalogCategories,
   subscribePrivatePlaces,
   subscribePrivateRoutes,
   subscribePublicCatalog,
+  upsertCatalogCategory,
   upsertCatalogItem,
 } from './lib/cloudSync';
 import type { CloudPrivateRoute } from './types/cloud';
@@ -471,6 +475,7 @@ export default function App() {
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [showAdminCatalogModal, setShowAdminCatalogModal] = useState(false);
   const [liveCatalogEntries, setLiveCatalogEntries] = useState<CatalogEntry[]>([]);
+  const [liveCustomCategories, setLiveCustomCategories] = useState<CatalogCategoryDef[]>([]);
   const [privateRoutes, setPrivateRoutes] = useState<CloudPrivateRoute[]>([]);
   const [privatePlaces, setPrivatePlaces] = useState<CatalogEntry[]>([]);
   const [coordPickTarget, setCoordPickTarget] = useState<'admin-catalog' | 'private-place' | null>(null);
@@ -491,6 +496,7 @@ export default function App() {
       setAuthUser(null);
       setProfileSyncState('local');
       setLiveCatalogEntries([]);
+      setLiveCustomCategories([]);
       setPrivateRoutes([]);
       setPrivatePlaces([]);
       return;
@@ -499,6 +505,7 @@ export default function App() {
     if (!services) return;
 
     let unsubCatalog: (() => void) | null = null;
+    let unsubCategories: (() => void) | null = null;
     let unsubRoutes: (() => void) | null = null;
     let unsubPlaces: (() => void) | null = null;
 
@@ -506,6 +513,12 @@ export default function App() {
       (items) => setLiveCatalogEntries(items),
       () => {
         // Offline or unconfigured Firestore: fall back silently to static modum-catalog-2027.json
+      }
+    );
+    unsubCategories = subscribeCatalogCategories(
+      (cats) => setLiveCustomCategories(cats),
+      () => {
+        // Offline or unconfigured Firestore: fall back silently to the 6 built-in categories
       }
     );
 
@@ -552,6 +565,7 @@ export default function App() {
     return () => {
       unsubAuth();
       unsubCatalog?.();
+      unsubCategories?.();
       unsubRoutes?.();
       unsubPlaces?.();
     };
@@ -793,14 +807,31 @@ export default function App() {
     [favoritePlaces]
   );
 
+  const catalogCategories = useMemo(
+    () => mergeCatalogCategories(liveCustomCategories),
+    [liveCustomCategories]
+  );
+
+  const categoryLabelMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of catalogCategories) map.set(c.id, c.label);
+    return map;
+  }, [catalogCategories]);
+
   const mergedCatalogNodes = useMemo(() => {
     const publicMerged = mergePublicCatalogWithLive(curatedCatalogEntries, liveCatalogEntries);
     const merged = mergeCatalogWithUserEntries(publicMerged, [
       ...userCatalogEntries,
       ...privatePlaces,
     ]);
-    return merged.entries.map(catalogEntryToNode);
-  }, [curatedCatalogEntries, liveCatalogEntries, userCatalogEntries, privatePlaces]);
+    return merged.entries.map((entry) => catalogEntryToNode(entry, categoryLabelMap));
+  }, [
+    curatedCatalogEntries,
+    liveCatalogEntries,
+    userCatalogEntries,
+    privatePlaces,
+    categoryLabelMap,
+  ]);
 
   const customDestinationNodes = useMemo(() => {
     const seen = new Set(existingNodeIds);
@@ -4569,6 +4600,7 @@ export default function App() {
             privateRoutes={privateRoutes}
             privatePlaces={privatePlaces}
             localUserPlaces={userCatalogEntries}
+            categories={catalogCategories}
             pickedCoords={pickedPrivateCoords}
             onClearPickedCoords={() => setPickedPrivateCoords(null)}
             onRequestMapPick={() => {
@@ -4641,6 +4673,7 @@ export default function App() {
           <AdminCatalogModal
             liveItems={liveCatalogEntries}
             staticItems={curatedCatalogEntries}
+            categories={catalogCategories}
             pickedCoords={pickedAdminCoords}
             onClearPickedCoords={() => setPickedAdminCoords(null)}
             onRequestMapPick={() => {
@@ -4653,6 +4686,12 @@ export default function App() {
             }}
             onDeleteItem={async (itemId) => {
               await deleteCatalogItem(itemId);
+            }}
+            onSaveCategory={async (cat) => {
+              await upsertCatalogCategory(cat, authUser.uid);
+            }}
+            onDeleteCategory={async (categoryId) => {
+              await deleteCatalogCategory(categoryId);
             }}
             onSeedFromStatic={async () => {
               const existingIds = new Set(liveCatalogEntries.map((i) => i.id));

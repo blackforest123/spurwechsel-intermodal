@@ -7,7 +7,7 @@
       "properties": {
         "id": { "type": "string", "maxLength": 96, "pattern": "^[a-z0-9][a-z0-9_-]{1,95}$" },
         "kind": { "type": "string", "enum": ["event", "camp", "shelter", "hub"] },
-        "category": { "type": "string", "enum": ["brevet", "gravel", "mtb", "postfossil", "camp_bike", "alt_place"] },
+        "category": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-z0-9][a-z0-9_-]{1,39}$" },
         "country": { "type": "string", "enum": ["DE", "FR", "CH", "AT", "IT"] },
         "name": { "type": "string", "maxLength": 200 },
         "coords": { "type": "array", "description": "[lat, lon] within pilot corridor (42.2..55.2, -5.5..17.5)", "minItems": 2, "maxItems": 2 },
@@ -23,10 +23,23 @@
         "regionLabel": { "type": "string", "maxLength": 120 },
         "source": { "type": "string", "enum": ["curated", "user"] },
         "needsCoordCheck": { "type": "boolean" },
+        "hidden": { "type": "boolean" },
         "updatedAt": { "type": "string", "maxLength": 40 },
         "updatedByUid": { "type": "string", "maxLength": 128 }
       },
       "required": ["id", "kind", "category", "country", "name", "coords", "railAccess", "bikeNotes", "sourceUrl", "verifiedAt"]
+    },
+    "CatalogCategoryDoc": {
+      "title": "Public Catalog Category Definition",
+      "description": "Dynamic admin-managed category label extending the 6 built-in catalog categories. Public read-only; writable only by verified admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-z0-9][a-z0-9_-]{1,39}$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "updatedAt": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "label", "updatedAt", "updatedByUid"]
     },
     "UserAccountDoc": {
       "title": "User Account Profile",
@@ -67,7 +80,7 @@
         "id": { "type": "string", "maxLength": 96, "pattern": "^[a-z0-9][a-z0-9_-]{1,95}$" },
         "ownerId": { "type": "string", "maxLength": 128 },
         "kind": { "type": "string", "enum": ["event", "camp", "shelter", "hub"] },
-        "category": { "type": "string", "enum": ["brevet", "gravel", "mtb", "postfossil", "camp_bike", "alt_place"] },
+        "category": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-z0-9][a-z0-9_-]{1,39}$" },
         "country": { "type": "string", "enum": ["DE", "FR", "CH", "AT", "IT"] },
         "name": { "type": "string", "maxLength": 200 },
         "coords": { "type": "array", "description": "[lat, lon] within pilot corridor (42.2..55.2, -5.5..17.5)", "minItems": 2, "maxItems": 2 },
@@ -82,6 +95,7 @@
         "nearestHubId": { "type": "string", "maxLength": 100 },
         "regionLabel": { "type": "string", "maxLength": 120 },
         "needsCoordCheck": { "type": "boolean" },
+        "hidden": { "type": "boolean" },
         "createdAt": { "type": "string", "maxLength": 40 },
         "updatedAt": { "type": "string", "maxLength": 40 }
       },
@@ -92,6 +106,10 @@
     "/catalog/{itemId}": {
       "schema": "CatalogItem",
       "description": "Public read-only catalog of events, bike camps, shelters, and hubs. Admin-only write."
+    },
+    "/catalog_categories/{categoryId}": {
+      "schema": "CatalogCategoryDoc",
+      "description": "Public read-only catalog category definitions. Admin-only write."
     },
     "/users/{userId}": {
       "schema": "UserAccountDoc",

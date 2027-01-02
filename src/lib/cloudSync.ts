@@ -8,10 +8,15 @@ import {
   setDoc,
   type Unsubscribe,
 } from 'firebase/firestore';
-import type { CatalogEntry } from '../types/catalog';
+import type { CatalogCategoryDef, CatalogEntry } from '../types/catalog';
 import type { CloudAccountExport, CloudPrivateRoute, PrivateRouteStatus } from '../types/cloud';
 import type { ComputedRoute, KnowledgeNode, PersonalProfile } from '../types/graph';
-import { isValidCatalogEntry, sanitizeCatalogEntries } from './catalogStore';
+import {
+  CATEGORY_SLUG_RE,
+  isValidCatalogCategoryDef,
+  isValidCatalogEntry,
+  sanitizeCatalogEntries,
+} from './catalogStore';
 import { buildModumTripJson } from './exporters';
 import { OperationType, getFirebaseServices, handleFirestoreError } from './firebase';
 
@@ -297,6 +302,75 @@ export async function seedCatalogFromStatic(
     uploaded += 1;
   }
   return { uploaded, skipped };
+}
+
+/**
+ * Validates and formats a `CatalogCategoryDef` for Firestore `/catalog_categories/{categoryId}` writes.
+ */
+export function categoryDefToFirestorePayload(
+  cat: CatalogCategoryDef,
+  adminUid: string,
+  nowIso = new Date().toISOString()
+): Record<string, unknown> {
+  const id = (cat.id || '').trim();
+  const label = (cat.label || '').trim();
+  if (!CATEGORY_SLUG_RE.test(id)) {
+    throw new Error(`Ungültige Kategorie-ID (${id || 'leer'}) – erlaubt: 2–40 Zeichen (a-z, 0-9, -, _).`);
+  }
+  if (label.length < 1 || label.length > 80) {
+    throw new Error('Kategorie-Bezeichnung muss 1–80 Zeichen lang sein.');
+  }
+  return {
+    id,
+    label,
+    updatedAt: nowIso.slice(0, 40),
+    updatedByUid: adminUid.slice(0, 128),
+  };
+}
+
+export function subscribeCatalogCategories(
+  onData: (categories: CatalogCategoryDef[]) => void,
+  onError?: (err: unknown) => void
+): Unsubscribe | null {
+  const services = getFirebaseServices(false);
+  if (!services) return null;
+  return onSnapshot(
+    collection(services.db, 'catalog_categories'),
+    (snap) => {
+      const rawItems = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+      onData(rawItems.filter(isValidCatalogCategoryDef));
+    },
+    (err) => {
+      if (onError) onError(err);
+      else console.warn('Public catalog categories listener error:', err);
+    }
+  );
+}
+
+export async function upsertCatalogCategory(
+  cat: CatalogCategoryDef,
+  adminUid: string
+): Promise<void> {
+  const services = getFirebaseServices(false);
+  if (!services) throw new Error('Firebase ist nicht initialisiert.');
+  const path = `catalog_categories/${cat.id}`;
+  try {
+    const payload = categoryDefToFirestorePayload(cat, adminUid);
+    await setDoc(doc(services.db, 'catalog_categories', String(payload.id)), payload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteCatalogCategory(categoryId: string): Promise<void> {
+  const services = getFirebaseServices(false);
+  if (!services) throw new Error('Firebase ist nicht initialisiert.');
+  const path = `catalog_categories/${categoryId}`;
+  try {
+    await deleteDoc(doc(services.db, 'catalog_categories', categoryId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
 }
 
 export async function loadCloudProfile(uid: string): Promise<PersonalProfile | null> {

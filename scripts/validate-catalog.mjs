@@ -10,14 +10,7 @@ export const PILOT_CORRIDOR_BOUNDS = {
 };
 
 const VALID_KINDS = new Set(['event', 'camp', 'shelter', 'hub']);
-const VALID_CATEGORIES = new Set([
-  'brevet',
-  'gravel',
-  'mtb',
-  'postfossil',
-  'camp_bike',
-  'alt_place',
-]);
+const CATEGORY_SLUG_RE = /^[a-z0-9][a-z0-9_-]{1,39}$/;
 const VALID_COUNTRIES = new Set(['DE', 'FR', 'CH', 'AT', 'IT']);
 const VALID_SEASONALITIES = new Set(['year_round', 'seasonal', 'unconfirmed']);
 const VALID_SOURCES = new Set(['curated', 'user']);
@@ -118,8 +111,8 @@ export function validateCatalogData(data) {
       countsByKind[item.kind] = (countsByKind[item.kind] || 0) + 1;
     }
 
-    if (!VALID_CATEGORIES.has(item.category)) {
-      errors.push(`${label}: ungültige category "${item.category}".`);
+    if (typeof item.category !== 'string' || !CATEGORY_SLUG_RE.test(item.category)) {
+      errors.push(`${label}: ungültige category "${item.category}" (erlaubt: 2–40 Zeichen, a-z, 0-9, -, _).`);
     }
 
     if (!VALID_COUNTRIES.has(item.country)) {

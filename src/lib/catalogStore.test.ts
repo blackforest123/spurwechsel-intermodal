@@ -5,12 +5,15 @@ import {
   USER_CATALOG_STORAGE_KEY,
   catalogEntryToNode,
   clearUserCatalogEntries,
+  getCategoryLabel,
   isValidCatalogEntry,
   loadUserCatalogEntries,
+  mergeCatalogCategories,
   mergeCatalogWithUserEntries,
   parseImportedCatalogJson,
   sanitizeCatalogEntries,
   saveUserCatalogEntries,
+  slugifyCategoryId,
   validateCatalogEntryDetailed,
   type StorageLike,
 } from './catalogStore';
@@ -114,7 +117,11 @@ describe('isValidCatalogEntry & validateCatalogEntryDetailed & sanitizeCatalogEn
     expect(isValidCatalogEntry({ ...makeEntry(), name: '   ' })).toBe(false);
     expect(isValidCatalogEntry({ ...makeEntry(), coords: [47.99] })).toBe(false);
     expect(isValidCatalogEntry({ ...makeEntry(), kind: 'plane' })).toBe(false);
-    expect(isValidCatalogEntry({ ...makeEntry(), category: 'car' })).toBe(false);
+    expect(isValidCatalogEntry({ ...makeEntry(), category: '' })).toBe(false);
+    expect(isValidCatalogEntry({ ...makeEntry(), category: 'x' })).toBe(false);
+    expect(isValidCatalogEntry({ ...makeEntry(), category: 'Invalid Space!' })).toBe(false);
+    expect(isValidCatalogEntry(makeEntry({ category: 'cafe_stop' }))).toBe(true);
+    expect(isValidCatalogEntry(makeEntry({ category: 'ebike-charge' }))).toBe(true);
     expect(isValidCatalogEntry({ ...makeEntry(), country: 'US' })).toBe(false);
     expect(
       isValidCatalogEntry(makeEntry({ startDate: '2027-07-20', endDate: '2027-07-18' }))
@@ -146,6 +153,30 @@ describe('isValidCatalogEntry & validateCatalogEntryDetailed & sanitizeCatalogEn
     expect(dropped).toBe(2);
     expect(errors.some((e) => e.includes('doppelte id "dup-id"'))).toBe(true);
     expect(valid.every((e) => e.source === 'user')).toBe(true);
+  });
+
+  it('slugifies, merges, validates, and resolves dynamic catalog categories', () => {
+    expect(slugifyCategoryId('E-Bike Ladepunkt (Süd)')).toBe('e_bike_ladepunkt_sued');
+    expect(slugifyCategoryId('Café & Bäckerei')).toBe('cafe_baeckerei');
+
+    const merged = mergeCatalogCategories([
+      { id: 'cafe_stop', label: 'Café-Stop' },
+      { id: 'gravel', label: 'Gravel & Allroad' },
+      { id: 'BAD ID', label: 'Ignore me' },
+      { id: 'empty_label', label: '   ' },
+    ]);
+    expect(merged.find((c) => c.id === 'gravel')).toMatchObject({
+      label: 'Gravel & Allroad',
+      builtIn: true,
+    });
+    expect(merged.find((c) => c.id === 'cafe_stop')).toMatchObject({
+      label: 'Café-Stop',
+      builtIn: false,
+    });
+    expect(merged.some((c) => c.id === 'BAD ID')).toBe(false);
+    expect(merged.some((c) => c.id === 'empty_label')).toBe(false);
+    expect(getCategoryLabel('cafe_stop', merged)).toBe('Café-Stop');
+    expect(getCategoryLabel('water_point')).toBe('Water point');
   });
 });
 

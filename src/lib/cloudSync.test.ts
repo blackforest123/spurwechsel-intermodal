@@ -6,6 +6,7 @@ import type { StorageLike } from './catalogStore';
 import {
   buildUserAccountExportJson,
   catalogEntryToFirestorePayload,
+  categoryDefToFirestorePayload,
   isValidPrivateRoute,
   mergePublicCatalogWithLive,
   privatePlaceToFirestorePayload,
@@ -159,5 +160,25 @@ describe('cloudSync & privacy/admin guards', () => {
     expect(exported.schemaVersion).toBe(1);
     expect(exported.privateRoutes).toHaveLength(1);
     expect(exported.privatePlaces).toHaveLength(1);
+  });
+
+  it('validates dynamic catalog category Firestore payloads', () => {
+    const payload = categoryDefToFirestorePayload(
+      { id: 'ebike_ladepunkt', label: '  E-Bike Ladepunkt  ' },
+      'admin-uid',
+      '2027-01-02T10:00:00Z'
+    );
+    expect(payload).toEqual({
+      id: 'ebike_ladepunkt',
+      label: 'E-Bike Ladepunkt',
+      updatedAt: '2027-01-02T10:00:00Z',
+      updatedByUid: 'admin-uid',
+    });
+    expect(() =>
+      categoryDefToFirestorePayload({ id: 'BAD ID!', label: 'Test' }, 'admin-uid')
+    ).toThrow();
+    expect(() =>
+      categoryDefToFirestorePayload({ id: 'valid_id', label: '   ' }, 'admin-uid')
+    ).toThrow();
   });
 });

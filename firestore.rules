@@ -10,7 +10,7 @@ rules_version = '2';
 //   Required fields:
 //     - id: string (regex ^[a-z0-9][a-z0-9_-]{1,95}$, matches itemId, immutable)
 //     - kind: string ('event' | 'camp' | 'shelter' | 'hub')
-//     - category: string ('brevet' | 'gravel' | 'mtb' | 'postfossil' | 'camp_bike' | 'alt_place')
+//     - category: string (slug regex ^[a-z0-9][a-z0-9_-]{1,39}$, 2..40 chars)
 //     - country: string ('DE' | 'FR' | 'CH' | 'AT' | 'IT')
 //     - name: string (1..200 chars)
 //     - coords: list of 2 numbers [lat, lon] (lat 42.2..55.2, lon -5.5..17.5)
@@ -30,6 +30,15 @@ rules_version = '2';
 //     - hidden: bool
 //     - updatedAt: string (0..40 chars)
 //     - updatedByUid: string (0..128 chars; if present must match request.auth.uid)
+//
+// Collection: /catalog_categories/{categoryId}
+//   Public read-only catalog category definitions extending the 6 built-in catalog categories.
+//   Contains zero PII (only slug, label, updatedAt, and admin UID); writable only by verified admin.
+//   Required fields (no extra fields allowed):
+//     - id: string (regex ^[a-z0-9][a-z0-9_-]{1,39}$, 2..40 chars, matches categoryId, immutable)
+//     - label: string (1..80 chars)
+//     - updatedAt: string (1..40 chars)
+//     - updatedByUid: string (1..128 chars; must match request.auth.uid)
 //
 // Collection: /users/{userId}
 //   Private user mobility profile document. Strictly owner-only. No collection listing.
@@ -71,11 +80,12 @@ rules_version = '2';
 //   Path                                | Guest       | Signed-in User | Owner         | Verified Admin
 //   ------------------------------------+-------------+----------------+---------------+---------------
 //   /catalog/{itemId}                   | get, list   | get, list      | N/A           | read, write*
+//   /catalog_categories/{categoryId}    | get, list   | get, list      | N/A           | read, write*
 //   /users/{userId}                     | deny        | deny (no list) | get, c, u, d* | owner only
 //   /users/{userId}/routes/{routeId}    | deny        | deny           | full CRUD*    | owner only
 //   /users/{userId}/places/{placeId}    | deny        | deny           | full CRUD*    | owner only
 //   /{document=**} (all other paths)    | deny        | deny           | deny          | deny
-//   (* subject to strict schema, enum, coordinate, date, URL, size, and immutability validators)
+//   (* subject to strict schema, slug, enum, coordinate, date, URL, size, and immutability validators)
 // ===============================================================
 
 service cloud.firestore {
@@ -132,7 +142,10 @@ service cloud.firestore {
         data.id.size() <= 96 &&
         data.id.matches("^[a-z0-9][a-z0-9_-]{1,95}$") &&
         data.kind in ['event', 'camp', 'shelter', 'hub'] &&
-        data.category in ['brevet', 'gravel', 'mtb', 'postfossil', 'camp_bike', 'alt_place'] &&
+        data.category is string &&
+        data.category.size() >= 2 &&
+        data.category.size() <= 40 &&
+        data.category.matches("^[a-z0-9][a-z0-9_-]{1,39}$") &&
         data.country in ['DE', 'FR', 'CH', 'AT', 'IT'] &&
         data.name is string &&
         data.name.size() > 0 &&
@@ -179,6 +192,24 @@ service cloud.firestore {
         (!('source' in data) || data.source in ['curated', 'user']) &&
         (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40)) &&
         (!('updatedByUid' in data) || (data.updatedByUid is string && data.updatedByUid.size() <= 128));
+    }
+
+    function isValidCatalogCategory(data) {
+      return data.keys().hasAll(['id', 'label', 'updatedAt', 'updatedByUid']) &&
+        data.keys().hasOnly(['id', 'label', 'updatedAt', 'updatedByUid']) &&
+        data.id is string &&
+        data.id.size() >= 2 &&
+        data.id.size() <= 40 &&
+        data.id.matches("^[a-z0-9][a-z0-9_-]{1,39}$") &&
+        data.label is string &&
+        data.label.size() >= 1 &&
+        data.label.size() <= 80 &&
+        data.updatedAt is string &&
+        data.updatedAt.size() >= 1 &&
+        data.updatedAt.size() <= 40 &&
+        data.updatedByUid is string &&
+        data.updatedByUid.size() >= 1 &&
+        data.updatedByUid.size() <= 128;
     }
 
     function isValidUserAccount(data) {
@@ -274,6 +305,21 @@ service cloud.firestore {
         request.resource.data.id == itemId &&
         areImmutableFieldsUnchanged(['id']) &&
         (!('updatedByUid' in request.resource.data) || request.resource.data.updatedByUid == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    // Public read-only catalog category definitions (zero PII, explicitly open for guests).
+    match /catalog_categories/{categoryId} {
+      allow get, list: if true;
+      allow create: if isAdmin() &&
+        isValidCatalogCategory(request.resource.data) &&
+        request.resource.data.id == categoryId &&
+        request.resource.data.updatedByUid == request.auth.uid;
+      allow update: if isAdmin() &&
+        isValidCatalogCategory(request.resource.data) &&
+        request.resource.data.id == categoryId &&
+        areImmutableFieldsUnchanged(['id']) &&
+        request.resource.data.updatedByUid == request.auth.uid;
       allow delete: if isAdmin();
     }
 
