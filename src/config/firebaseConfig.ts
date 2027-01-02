@@ -30,7 +30,7 @@ const INLINE_FIREBASE_CONFIG: Partial<ModumFirebaseConfig> = {
   messagingSenderId: '454030442578',
   appId: '1:454030442578:web:bb76cb7acf5615c94b1f8b',
   databaseId: '',
-  adminUid: '',
+  adminUid: 'Xr0PYWsf4tdtnZvf0O31QptZvd43',
 };
 
 const env = (import.meta as { env?: Record<string, string | undefined> }).env ?? {};

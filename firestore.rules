@@ -6,7 +6,7 @@ rules_version = '2';
 //
 // Collection: /catalog/{itemId}
 //   Public read-only curated catalog of events, bike camps, shelters, and hubs.
-//   Contains zero PII; admin writes are locked (fail-closed) until the anonymous admin Firebase Auth UID is configured.
+//   Contains zero PII; admin writes to /catalog/{itemId} are restricted to the configured anonymous admin UID.
 //   Required fields:
 //     - id: string (regex ^[a-z0-9][a-z0-9_-]{1,95}$, matches itemId, immutable)
 //     - kind: string ('event' | 'camp' | 'shelter' | 'hub')
@@ -93,9 +93,10 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      // Fail-closed until the anonymous admin Firebase Auth UID is configured:
-      // return isAuthenticated() && request.auth.token.email_verified == true && request.auth.uid == '<ADMIN_UID>';
-      return false;
+      return isAuthenticated()
+        && 'email_verified' in request.auth.token
+        && request.auth.token.email_verified == true
+        && request.auth.uid == 'Xr0PYWsf4tdtnZvf0O31QptZvd43';
     }
 
     function areImmutableFieldsUnchanged(fields) {
