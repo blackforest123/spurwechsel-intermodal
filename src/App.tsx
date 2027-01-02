@@ -14,6 +14,7 @@ import {
   Calendar,
   CalendarPlus,
   Clock,
+  Cloud,
   Compass,
   Copy,
   Download,
@@ -32,6 +33,7 @@ import {
   Route,
   Search,
   Share2,
+  Shield,
   SlidersHorizontal,
   Sparkles,
   Star,
@@ -183,6 +185,33 @@ import DiscoverSearchPanel from './components/DiscoverSearchPanel';
 import ModalPortal from './components/ModalPortal';
 import PersonalProfileModal from './components/PersonalProfileModal';
 import LegalModal, { type LegalTab } from './components/LegalModal';
+import AccountModal from './components/AccountModal';
+import AdminCatalogModal from './components/AdminCatalogModal';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { isFirebaseConfigured } from './config/firebaseConfig';
+import {
+  clearCloudConsent,
+  getFirebaseServices,
+  hasCloudConsent,
+  isAdminUser,
+} from './lib/firebase';
+import {
+  deleteAllUserCloudData,
+  deleteCatalogItem,
+  deletePrivatePlace,
+  deletePrivateRoute,
+  loadCloudProfile,
+  mergePublicCatalogWithLive,
+  saveCloudProfile,
+  savePrivatePlace,
+  savePrivateRoute,
+  seedCatalogFromStatic,
+  subscribePrivatePlaces,
+  subscribePrivateRoutes,
+  subscribePublicCatalog,
+  upsertCatalogItem,
+} from './lib/cloudSync';
+import type { CloudPrivateRoute } from './types/cloud';
 import IntermodalTimelineBar from './components/IntermodalTimelineBar';
 import QuickTripsModal from './components/QuickTripsModal';
 import ViaStopsModal from './components/ViaStopsModal';
@@ -434,6 +463,80 @@ export default function App() {
       cancelled = true;
     };
   }, []);
+
+  const [cloudConsent, setCloudConsentState] = useState<boolean>(() => hasCloudConsent());
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [showAccountModal, setShowAccountModal] = useState(false);
+  const [showAdminCatalogModal, setShowAdminCatalogModal] = useState(false);
+  const [liveCatalogEntries, setLiveCatalogEntries] = useState<CatalogEntry[]>([]);
+  const [privateRoutes, setPrivateRoutes] = useState<CloudPrivateRoute[]>([]);
+  const [privatePlaces, setPrivatePlaces] = useState<CatalogEntry[]>([]);
+  const [coordPickTarget, setCoordPickTarget] = useState<'admin-catalog' | 'private-place' | null>(null);
+  const [pickedAdminCoords, setPickedAdminCoords] = useState<[number, number] | null>(null);
+  const [pickedPrivateCoords, setPickedPrivateCoords] = useState<[number, number] | null>(null);
+
+  // Strict opt-in: Firebase SDK is ONLY initialized when configured AND user explicitly consented
+  useEffect(() => {
+    if (!isFirebaseConfigured() || !cloudConsent) {
+      setAuthUser(null);
+      setLiveCatalogEntries([]);
+      setPrivateRoutes([]);
+      setPrivatePlaces([]);
+      return;
+    }
+    const services = getFirebaseServices(false);
+    if (!services) return;
+
+    let unsubCatalog: (() => void) | null = null;
+    let unsubRoutes: (() => void) | null = null;
+    let unsubPlaces: (() => void) | null = null;
+
+    unsubCatalog = subscribePublicCatalog(
+      (items) => setLiveCatalogEntries(items),
+      () => {
+        // Offline or unconfigured Firestore: fall back silently to static modum-catalog-2027.json
+      }
+    );
+
+    const unsubAuth = onAuthStateChanged(services.auth, (nextUser) => {
+      setAuthUser(nextUser);
+      unsubRoutes?.();
+      unsubPlaces?.();
+      unsubRoutes = null;
+      unsubPlaces = null;
+
+      if (!nextUser) {
+        setPrivateRoutes([]);
+        setPrivatePlaces([]);
+        return;
+      }
+
+      unsubRoutes = subscribePrivateRoutes(
+        nextUser.uid,
+        (routes) => setPrivateRoutes(routes),
+        () => {}
+      );
+      unsubPlaces = subscribePrivatePlaces(
+        nextUser.uid,
+        (places) => setPrivatePlaces(places),
+        () => {}
+      );
+      loadCloudProfile(nextUser.uid)
+        .then((remoteProfile) => {
+          if (remoteProfile) {
+            setPersonalProfile((prev) => ({ ...prev, ...remoteProfile }));
+          }
+        })
+        .catch(() => {});
+    });
+
+    return () => {
+      unsubAuth();
+      unsubCatalog?.();
+      unsubRoutes?.();
+      unsubPlaces?.();
+    };
+  }, [cloudConsent]);
   const [routingLoading, setRoutingLoading] = useState(false);
   const [selectedRouteIndex, setSelectedRouteIndex] = useState(0);
   const [isOffline, setIsOffline] = useState(
@@ -672,9 +775,13 @@ export default function App() {
   );
 
   const mergedCatalogNodes = useMemo(() => {
-    const merged = mergeCatalogWithUserEntries(curatedCatalogEntries, userCatalogEntries);
+    const publicMerged = mergePublicCatalogWithLive(curatedCatalogEntries, liveCatalogEntries);
+    const merged = mergeCatalogWithUserEntries(publicMerged, [
+      ...userCatalogEntries,
+      ...privatePlaces,
+    ]);
     return merged.entries.map(catalogEntryToNode);
-  }, [curatedCatalogEntries, userCatalogEntries]);
+  }, [curatedCatalogEntries, liveCatalogEntries, userCatalogEntries, privatePlaces]);
 
   const customDestinationNodes = useMemo(() => {
     const seen = new Set(existingNodeIds);
@@ -1910,6 +2017,8 @@ export default function App() {
     }
     clearUserCatalogEntries();
     setUserCatalogEntries([]);
+    clearCloudConsent();
+    setCloudConsentState(false);
     clearLastTourSnapshot();
     setLastSnapshot(null);
     setComments([]);
@@ -1931,6 +2040,20 @@ export default function App() {
         return;
       }
       setMapNotice(null);
+
+      if (coordPickTarget === 'admin-catalog') {
+        setPickedAdminCoords([lat, lng]);
+        setCoordPickTarget(null);
+        setShowAdminCatalogModal(true);
+        return;
+      }
+      if (coordPickTarget === 'private-place') {
+        setPickedPrivateCoords([lat, lng]);
+        setCoordPickTarget(null);
+        setShowAccountModal(true);
+        return;
+      }
+
       const endpoint = await reverseGeocodeRegionalPoint(lng, lat);
 
       if (sequencePickTarget && activeWeekendTour) {
@@ -2012,7 +2135,7 @@ export default function App() {
       const existing = nodeMap.get(endpoint.id);
       setInspectedNode(existing || endpointToInspectableNode(endpoint));
     },
-    [mapPickMode, sequencePickTarget, activeWeekendTour, handleUpdateWeekendTour, nodeMap]
+    [mapPickMode, sequencePickTarget, activeWeekendTour, handleUpdateWeekendTour, nodeMap, coordPickTarget]
   );
 
   const handleEnrichBikeLegsWithOsm = async () => {
@@ -2457,6 +2580,44 @@ export default function App() {
                     <small>Fahrzeug, Fitness &amp; E-Bike-Akku</small>
                   </span>
                 </button>
+                <button
+                  id="menu-account-cloud"
+                  type="button"
+                  role="menuitem"
+                  className="more-menu-item"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    setShowAccountModal(true);
+                  }}
+                >
+                  <Cloud size={14} color="var(--rail-700)" />
+                  <span>
+                    <strong>{authUser ? 'Konto & Privat' : 'Konto anbinden (Opt-in)'}</strong>
+                    <small>
+                      {authUser
+                        ? `${privateRoutes.length} Routen · ${privatePlaces.length} Orte`
+                        : 'Optional, 0 € Spark, kein Tracking'}
+                    </small>
+                  </span>
+                </button>
+                {isAdminUser(authUser) && (
+                  <button
+                    id="menu-admin-catalog"
+                    type="button"
+                    role="menuitem"
+                    className="more-menu-item"
+                    onClick={() => {
+                      setShowMoreMenu(false);
+                      setShowAdminCatalogModal(true);
+                    }}
+                  >
+                    <Shield size={14} color="var(--pine-700)" />
+                    <span>
+                      <strong>Admin-Katalog (Live)</strong>
+                      <small>{liveCatalogEntries.length} live · Karten-Picker</small>
+                    </span>
+                  </button>
+                )}
                 <button
                   id="menu-import-trip-file"
                   type="button"
@@ -3769,6 +3930,16 @@ export default function App() {
                     </div>
 
                     <button
+                      id="btn-save-private-route"
+                      type="button"
+                      className="btn btn--full"
+                      onClick={() => setShowAccountModal(true)}
+                      title="Route privat in deinem optionalen Account speichern (kein Login-Zwang)"
+                    >
+                      <Cloud size={14} /> {authUser ? 'Route privat speichern' : 'Konto: Privat speichern'}
+                    </button>
+
+                    <button
                       id="btn-comment-destination"
                       type="button"
                       className="btn btn--full"
@@ -3935,21 +4106,28 @@ export default function App() {
           showQuickTripsModal ||
           showViaModal ||
           showJourneyMode ||
+          showAccountModal ||
+          showAdminCatalogModal ||
           legalModalTab !== null
         }
         mapPickMode={mapPickMode}
         sequencePickLabel={
-          sequencePickTarget
-            ? sequencePickTarget.field === 'from'
-              ? 'Etappenstart / Abfahrt'
-              : sequencePickTarget.field === 'to'
-                ? 'Etappenziel / Ankunft'
-                : 'Unterkunft-Standort'
-            : null
+          coordPickTarget === 'admin-catalog'
+            ? 'Katalog-Koordinate (Admin)'
+            : coordPickTarget === 'private-place'
+              ? 'Privater Ort'
+              : sequencePickTarget
+                ? sequencePickTarget.field === 'from'
+                  ? 'Etappenstart / Abfahrt'
+                  : sequencePickTarget.field === 'to'
+                    ? 'Etappenziel / Ankunft'
+                    : 'Unterkunft-Standort'
+                : null
         }
         onCancelMapPick={() => {
           setMapPickMode(null);
           setSequencePickTarget(null);
+          setCoordPickTarget(null);
         }}
         onToggleKnowledgeOverlay={() => setShowKnowledgeOverlay((v) => !v)}
         onOverrideRouteSegment={(leg, _legIndex, targetMode) => {
@@ -4308,6 +4486,111 @@ export default function App() {
               setMobileView('map');
             }}
             onClose={() => setShowViaModal(false)}
+          />
+        </ModalPortal>
+      )}
+
+      {showAccountModal && (
+        <ModalPortal onClose={() => setShowAccountModal(false)}>
+          <AccountModal
+            user={authUser}
+            personalProfile={personalProfile}
+            activeRoute={activeRoute}
+            nodeMap={nodeMap}
+            travelDate={travelDate}
+            privateRoutes={privateRoutes}
+            privatePlaces={privatePlaces}
+            localUserPlaces={userCatalogEntries}
+            pickedCoords={pickedPrivateCoords}
+            onClearPickedCoords={() => setPickedPrivateCoords(null)}
+            onRequestMapPick={() => {
+              setShowAccountModal(false);
+              setCoordPickTarget('private-place');
+              setMobileView('map');
+            }}
+            onSavePrivateRoute={async (route) => {
+              if (!authUser) return;
+              await savePrivateRoute(authUser.uid, route);
+            }}
+            onDeletePrivateRoute={async (routeId) => {
+              if (!authUser) return;
+              await deletePrivateRoute(authUser.uid, routeId);
+            }}
+            onLoadPrivateRoute={(savedRoute) => {
+              const parsed = parseModumTripJson(savedRoute.tripJson);
+              if (!parsed.ok) {
+                setImportNotice({ kind: 'warning', text: parsed.error });
+                return;
+              }
+              setIsNowMode(false);
+              setTravelDate(parsed.travelDate);
+              setDepartureTime(savedRoute.departTime);
+              setImportedRouteOverride({
+                route: parsed.route,
+                sourceLabel: `Privat: ${savedRoute.label}`,
+              });
+              setImportNotice({
+                kind: 'info',
+                text: `Private Route „${savedRoute.label}“ in den Planer geladen.`,
+              });
+              setSidebarTab('planner');
+              setShowAccountModal(false);
+            }}
+            onSavePrivatePlace={async (entry) => {
+              if (!authUser) return;
+              await savePrivatePlace(authUser.uid, entry);
+            }}
+            onDeletePrivatePlace={async (placeId) => {
+              if (!authUser) return;
+              await deletePrivatePlace(authUser.uid, placeId);
+            }}
+            onSyncProfileToCloud={async () => {
+              if (!authUser) return;
+              await saveCloudProfile(authUser.uid, personalProfile);
+            }}
+            onDeleteAllCloudData={async () => {
+              if (!authUser) return;
+              await deleteAllUserCloudData(authUser.uid);
+              setPrivateRoutes([]);
+              setPrivatePlaces([]);
+            }}
+            onOpenAdminCatalog={() => {
+              setShowAccountModal(false);
+              setShowAdminCatalogModal(true);
+            }}
+            onOpenPrivacyDocs={() => {
+              setShowAccountModal(false);
+              setLegalModalTab('privacy');
+            }}
+            onConsentChanged={(accepted) => setCloudConsentState(accepted)}
+            onClose={() => setShowAccountModal(false)}
+          />
+        </ModalPortal>
+      )}
+
+      {showAdminCatalogModal && isAdminUser(authUser) && authUser && (
+        <ModalPortal onClose={() => setShowAdminCatalogModal(false)}>
+          <AdminCatalogModal
+            liveItems={liveCatalogEntries}
+            staticItems={curatedCatalogEntries}
+            pickedCoords={pickedAdminCoords}
+            onClearPickedCoords={() => setPickedAdminCoords(null)}
+            onRequestMapPick={() => {
+              setShowAdminCatalogModal(false);
+              setCoordPickTarget('admin-catalog');
+              setMobileView('map');
+            }}
+            onSaveItem={async (entry) => {
+              await upsertCatalogItem(entry, authUser.uid);
+            }}
+            onDeleteItem={async (itemId) => {
+              await deleteCatalogItem(itemId);
+            }}
+            onSeedFromStatic={async () => {
+              const existingIds = new Set(liveCatalogEntries.map((i) => i.id));
+              return seedCatalogFromStatic(curatedCatalogEntries, authUser.uid, existingIds);
+            }}
+            onClose={() => setShowAdminCatalogModal(false)}
           />
         </ModalPortal>
       )}

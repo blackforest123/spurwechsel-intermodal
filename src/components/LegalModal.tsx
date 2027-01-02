@@ -168,13 +168,14 @@ export default function LegalModal({
                 </span>
               </p>
 
-              <h3>2. Grundsatz: Keine Accounts, kein Tracking</h3>
+              <h3>2. Grundsatz: Local-First, kein Login-Zwang, kein Tracking</h3>
               <p>
-                Dieser Prototyp benötigt derzeit kein Benutzerkonto und setzt{' '}
-                <strong>keine Analyse-, Werbe- oder Tracking-Cookies</strong> ein. Alle persönlichen
-                Einstellungen, Kommentare und eigenen Touren verbleiben ausschließlich lokal in
-                deinem Browser (<code>localStorage</code>) und werden nicht an einen eigenen
-                Anwendungsserver übertragen.
+                MODUM funktioniert vollständig ohne Benutzerkonto und setzt{' '}
+                <strong>keine Analyse-, Werbe- oder Tracking-Cookies</strong> ein (auch kein Firebase
+                Analytics). Ohne deine ausdrückliche Einwilligung im Konto-Dialog verbleiben alle
+                persönlichen Einstellungen, Kommentare, Favoriten und eigenen Touren ausschließlich
+                lokal in deinem Browser (<code>localStorage</code>) und es wird keine Verbindung zu
+                Firebase aufgebaut.
               </p>
 
               <h3>3. Lokal gespeicherte Daten (localStorage)</h3>
@@ -197,6 +198,25 @@ export default function LegalModal({
                   bearbeiteten Schnelltouren.
                 </li>
                 <li>
+                  <code>spurwechsel_favorite_places_v1</code> – deine gespeicherten Lieblingsorte.
+                </li>
+                <li>
+                  <code>spurwechsel_custom_events_v1</code> – lokal angelegte oder per{' '}
+                  <code>.ics</code> importierte Events.
+                </li>
+                <li>
+                  <code>modum:user-catalog:v1</code> – deine eigenen importierten Katalog-Einträge (
+                  <code>source: &apos;user&apos;</code>).
+                </li>
+                <li>
+                  <code>modum:last-tour:v1</code> – Offline-Snapshot der letzten erfolgreichen Route
+                  (max. 14 Tage TTL).
+                </li>
+                <li>
+                  <code>modum:cloud-consent:v1</code> – deine optionale Einwilligung zur
+                  Cloud-Anmeldung (jederzeit widerrufbar).
+                </li>
+                <li>
                   <code>spurwechsel_legal_ack_v1</code> – Speicherung, dass der Erstbesuchs-Hinweis
                   bestätigt wurde.
                 </li>
@@ -206,8 +226,8 @@ export default function LegalModal({
                 <div>
                   <strong>Lokale Browserdaten verwalten</strong>
                   <div style={{ fontSize: '0.73rem', color: 'var(--ink-secondary)' }}>
-                    Löscht Profil, Kommentare, eigene Touren und Hinweis-Status sofort aus diesem
-                    Browser.
+                    Löscht Profil, Kommentare, eigene Touren, Offline-Snapshot, Cloud-Einwilligung
+                    und Hinweis-Status sofort aus diesem Browser.
                   </div>
                 </div>
                 {!confirmClear ? (
@@ -250,8 +270,8 @@ export default function LegalModal({
               </div>
               {clearedNotice && (
                 <div className="legal-callout legal-callout--ok">
-                  Alle lokalen <code>spurwechsel_*</code>-Daten wurden aus diesem Browser entfernt
-                  und auf den Ausgangszustand zurückgesetzt.
+                  Alle lokalen <code>spurwechsel_*</code>- und <code>modum:*</code>-Daten wurden aus
+                  diesem Browser entfernt und auf den Ausgangszustand zurückgesetzt.
                 </div>
               )}
 
@@ -259,9 +279,10 @@ export default function LegalModal({
               <p>
                 Bei Aufruf dieser statischen Web-App über <strong>GitHub Pages</strong> (GitHub
                 Inc., USA) werden technisch notwendige Server-Logs (u. a. IP-Adresse, Zeitpunkt,
-                Browser) verarbeitet. Außerdem ruft dein Browser direkt folgende Drittanbieter auf,
-                um Karten, Fahrpläne und Radrouten darzustellen (dabei wird technisch bedingt deine
-                IP-Adresse und ggf. ein abgefragter Koordinaten- oder Suchbereich übermittelt):
+                Browser) verarbeitet. Es werden <strong>keine externen Schriftarten</strong>{' '}
+                (z. B. Google Fonts) geladen – MODUM nutzt datensparsame Systemschriften. Außerdem
+                ruft dein Browser bei aktiver Planung direkt folgende offene Drittanbieter auf
+                (technisch bedingt mit IP-Adresse und abgefragtem Koordinaten-/Suchbereich):
               </p>
               <ul className="legal-list">
                 <li>
@@ -288,34 +309,57 @@ export default function LegalModal({
                   <strong>Open-Meteo Elevation API</strong> (<code>api.open-meteo.com</code>) –
                   Höhendaten im Fallback-Modus.
                 </li>
-                <li>
-                  <strong>Google Fonts</strong> (<code>fonts.googleapis.com</code> /{' '}
-                  <code>fonts.gstatic.com</code>) – Webschriftarten (Hinweis: vor Produktivbetrieb
-                  empfiehlt sich Self-Hosting der Schriften, um externe Font-Abrufe ganz zu
-                  vermeiden).
-                </li>
               </ul>
 
               <h3>5. Rechtsgrundlagen &amp; deine Rechte (DSGVO)</h3>
               <p>
                 Rechtsgrundlage für die technisch erforderliche Auslieferung und von dir aktiv
                 ausgelösten Routen-/Fahrplanabfragen ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes
-                Interesse am funktionsfähigen Betrieb). Dir stehen gegenüber der verantwortlichen
-                Stelle die Rechte auf <strong>Auskunft (Art. 15)</strong>,{' '}
-                <strong>Berichtigung (Art. 16)</strong>, <strong>Löschung (Art. 17)</strong>,{' '}
-                <strong>Einschränkung (Art. 18)</strong>,{' '}
+                Interesse am funktionsfähigen Betrieb). Für die optionale Konto-Anmeldung gilt deine
+                ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a DSGVO, § 25 TDDDG) bzw. die
+                Bereitstellung der von dir gewünschten Synchronisationsfunktion (Art. 6 Abs. 1
+                lit. b DSGVO). Dir stehen gegenüber der verantwortlichen Stelle die Rechte auf{' '}
+                <strong>Auskunft (Art. 15)</strong>, <strong>Berichtigung (Art. 16)</strong>,{' '}
+                <strong>Löschung (Art. 17)</strong>, <strong>Einschränkung (Art. 18)</strong>,{' '}
                 <strong>Datenübertragbarkeit (Art. 20)</strong>,{' '}
-                <strong>Widerspruch (Art. 21)</strong> sowie ein{' '}
+                <strong>Widerspruch (Art. 21)</strong>,{' '}
+                <strong>Widerruf deiner Einwilligung (Art. 7 Abs. 3)</strong> sowie ein{' '}
                 <strong>Beschwerderecht bei einer Aufsichtsbehörde (Art. 77 DSGVO)</strong> zu.
               </p>
 
-              <h3>6. Ausblick auf spätere Cloud-Version</h3>
-              <p>
-                Sollte MODUM künftig optional über Google Cloud Run / Firebase (z. B. mit
-                Google Sign-In und Cloud Firestore für geteilte Community-Hinweise) betrieben
-                werden, wird diese Erklärung vorab um Auftragsverarbeiter, Speicherorte (EU) und
-                Löschprozesse für Kontodaten ergänzt.
-              </p>
+              <h3>6. Optionale Konten &amp; Cloud-Sync (Firebase Auth &amp; Cloud Firestore)</h3>
+              <ul className="legal-list">
+                <li>
+                  <strong>Striktes Opt-in (kein Tracking):</strong> Das Firebase-SDK wird erst nach
+                  deiner ausdrücklichen Zustimmung im Dialog <em>Konto &amp; Privat</em> geladen.
+                  Es ist <strong>kein Firebase Analytics</strong> eingebunden.
+                </li>
+                <li>
+                  <strong>Anbieter &amp; Speicherort:</strong> Google Ireland Limited / Google LLC
+                  (Absicherung über EU-US Data Privacy Framework &amp; Standardvertragsklauseln).
+                  Empfohlener Firestore-Standort: <code>europe-west3</code> (Frankfurt am Main, EU).
+                </li>
+                <li>
+                  <strong>Gespeicherte Kontodaten:</strong> Firebase-UID, dein Mobilitätsprofil (
+                  <code>/users/{'{uid}'}</code>), deine privaten Routen (
+                  <code>/users/{'{uid}'}/routes</code>) und deine privaten Orte (
+                  <code>/users/{'{uid}'}/places</code>). Andere Nutzer:innen haben darauf keinen
+                  Zugriff. Der öffentliche Katalog (<code>/catalog</code>) enthält keine
+                  personenbezogenen Daten Dritter.
+                </li>
+                <li>
+                  <strong>Self-Service-Rechte direkt in der App:</strong> Im Tab{' '}
+                  <em>Konto &amp; DSGVO</em> kannst du jederzeit alle deine Cloud-Daten als JSON
+                  exportieren (<strong>Art. 20 DSGVO</strong>) oder alle Cloud-Daten inklusive
+                  Firebase-Konto endgültig löschen (<strong>Art. 17 DSGVO</strong>).
+                </li>
+                <li>
+                  <strong>Betreiber-Hinweis vor breiter Veröffentlichung:</strong> Vor dem
+                  öffentlichen Produktivbetrieb müssen im Impressum reale Betreiberdaten (§ 5 DDG,
+                  § 18 Abs. 2 MStV) eingetragen und in der Firebase Console das Data Processing
+                  Addendum (AVV/DPA) bestätigt werden.
+                </li>
+              </ul>
             </section>
           )}
 
@@ -396,7 +440,7 @@ export default function LegalModal({
 
               <h3>Kontakt</h3>
               <p>
-                E-Mail: <span className="legal-placeholder">[E-Mail-Adresse einsetzen]</span>
+                E-Mail: <code>modum-support@googlegroups.com</code>
                 <br />
                 Telefon: <span className="legal-placeholder">[Telefonnummer optional einsetzen]</span>
               </p>

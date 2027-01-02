@@ -1,0 +1,109 @@
+{
+  "entities": {
+    "CatalogItem": {
+      "title": "Public Catalog Item",
+      "description": "Curated public event, bike camp, shelter, or hub (no PII). Read publicly by guests; writable only by verified admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 96, "pattern": "^[a-z0-9][a-z0-9_-]{1,95}$" },
+        "kind": { "type": "string", "enum": ["event", "camp", "shelter", "hub"] },
+        "category": { "type": "string", "enum": ["brevet", "gravel", "mtb", "postfossil", "camp_bike", "alt_place"] },
+        "country": { "type": "string", "enum": ["DE", "FR", "CH", "AT", "IT"] },
+        "name": { "type": "string", "maxLength": 200 },
+        "coords": { "type": "array", "description": "[lat, lon] within pilot corridor (42.2..55.2, -5.5..17.5)", "minItems": 2, "maxItems": 2 },
+        "railAccess": { "type": "string", "maxLength": 1000 },
+        "bikeNotes": { "type": "string", "maxLength": 1500 },
+        "sourceUrl": { "type": "string", "maxLength": 2048 },
+        "verifiedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "startDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "endDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "seasonality": { "type": "string", "enum": ["year_round", "seasonal", "unconfirmed"] },
+        "seasonNote": { "type": "string", "maxLength": 600 },
+        "nearestHubId": { "type": "string", "maxLength": 100 },
+        "regionLabel": { "type": "string", "maxLength": 120 },
+        "source": { "type": "string", "enum": ["curated", "user"] },
+        "needsCoordCheck": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "updatedByUid": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "kind", "category", "country", "name", "coords", "railAccess", "bikeNotes", "sourceUrl", "verifiedAt"]
+    },
+    "UserAccountDoc": {
+      "title": "User Account Profile",
+      "description": "Private user mobility profile synchronized under /users/{userId}. Strictly owner-only.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "schemaVersion": { "type": "integer" },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "personalProfile": { "type": "object", "description": "Compact PersonalProfile settings map (<= 30 keys)" }
+      },
+      "required": ["uid", "schemaVersion", "updatedAt", "personalProfile"]
+    },
+    "PrivateRoute": {
+      "title": "Private Saved Route",
+      "description": "Private saved intermodal route belonging strictly to /users/{userId}.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 96, "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{1,95}$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "label": { "type": "string", "maxLength": 200 },
+        "subtitle": { "type": "string", "maxLength": 300 },
+        "travelDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "departTime": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["planned", "done", "favorite"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "tripJson": { "type": "string", "maxLength": 65536 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "label", "subtitle", "travelDate", "departTime", "status", "notes", "tripJson", "createdAt", "updatedAt"]
+    },
+    "PrivatePlace": {
+      "title": "Private Saved Place",
+      "description": "Private camp, spot, event, or shelter belonging strictly to /users/{userId}.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 96, "pattern": "^[a-z0-9][a-z0-9_-]{1,95}$" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["event", "camp", "shelter", "hub"] },
+        "category": { "type": "string", "enum": ["brevet", "gravel", "mtb", "postfossil", "camp_bike", "alt_place"] },
+        "country": { "type": "string", "enum": ["DE", "FR", "CH", "AT", "IT"] },
+        "name": { "type": "string", "maxLength": 200 },
+        "coords": { "type": "array", "description": "[lat, lon] within pilot corridor (42.2..55.2, -5.5..17.5)", "minItems": 2, "maxItems": 2 },
+        "railAccess": { "type": "string", "maxLength": 1000 },
+        "bikeNotes": { "type": "string", "maxLength": 1500 },
+        "sourceUrl": { "type": "string", "maxLength": 2048 },
+        "verifiedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "startDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "endDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "seasonality": { "type": "string", "enum": ["year_round", "seasonal", "unconfirmed"] },
+        "seasonNote": { "type": "string", "maxLength": 600 },
+        "nearestHubId": { "type": "string", "maxLength": 100 },
+        "regionLabel": { "type": "string", "maxLength": 120 },
+        "needsCoordCheck": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "kind", "category", "country", "name", "coords", "railAccess", "bikeNotes", "sourceUrl", "verifiedAt", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/catalog/{itemId}": {
+      "schema": "CatalogItem",
+      "description": "Public read-only catalog of events, bike camps, shelters, and hubs. Admin-only write."
+    },
+    "/users/{userId}": {
+      "schema": "UserAccountDoc",
+      "description": "Private user mobility profile doc. Strictly owner-only."
+    },
+    "/users/{userId}/routes/{routeId}": {
+      "schema": "PrivateRoute",
+      "description": "User's private saved intermodal routes. Strictly owner-only."
+    },
+    "/users/{userId}/places/{placeId}": {
+      "schema": "PrivatePlace",
+      "description": "User's private saved places and custom catalog entries. Strictly owner-only."
+    }
+  }
+}

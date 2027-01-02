@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "firebase": "^13.5.1",
     "lucide-react": "^0.511.0",
     "maplibre-gl": "^5.5.0",
     "react": "^19.1.0",

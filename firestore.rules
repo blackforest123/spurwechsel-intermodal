@@ -1,0 +1,318 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (matches firebase-blueprint.json)
+// ===============================================================
+//
+// Collection: /catalog/{itemId}
+//   Public read-only curated catalog of events, bike camps, shelters, and hubs.
+//   Contains zero PII; admin writes are locked (fail-closed) until the anonymous admin Firebase Auth UID is configured.
+//   Required fields:
+//     - id: string (regex ^[a-z0-9][a-z0-9_-]{1,95}$, matches itemId, immutable)
+//     - kind: string ('event' | 'camp' | 'shelter' | 'hub')
+//     - category: string ('brevet' | 'gravel' | 'mtb' | 'postfossil' | 'camp_bike' | 'alt_place')
+//     - country: string ('DE' | 'FR' | 'CH' | 'AT' | 'IT')
+//     - name: string (1..200 chars)
+//     - coords: list of 2 numbers [lat, lon] (lat 42.2..55.2, lon -5.5..17.5)
+//     - railAccess: string (0..1000 chars)
+//     - bikeNotes: string (0..1500 chars)
+//     - sourceUrl: string (http:// or https://, <= 2048 chars)
+//     - verifiedAt: string (ISO calendar date YYYY-MM-DD)
+//   Optional fields:
+//     - startDate: string (ISO calendar date YYYY-MM-DD)
+//     - endDate: string (ISO calendar date YYYY-MM-DD, requires startDate, >= startDate)
+//     - seasonality: string ('year_round' | 'seasonal' | 'unconfirmed')
+//     - seasonNote: string (0..600 chars)
+//     - nearestHubId: string (0..100 chars)
+//     - regionLabel: string (0..120 chars)
+//     - source: string ('curated' | 'user')
+//     - needsCoordCheck: bool
+//     - updatedAt: string (0..40 chars)
+//     - updatedByUid: string (0..128 chars; if present must match request.auth.uid)
+//
+// Collection: /users/{userId}
+//   Private user mobility profile document. Strictly owner-only. No collection listing.
+//   Required fields (no extra fields allowed):
+//     - uid: string (1..128 chars, matches userId, immutable)
+//     - schemaVersion: int (== 1)
+//     - updatedAt: string (1..40 chars)
+//     - personalProfile: map (<= 30 keys)
+//
+// Subcollection: /users/{userId}/routes/{routeId}
+//   Private saved intermodal routes belonging strictly to /users/{userId}.
+//   Required fields (no extra fields allowed):
+//     - id: string (regex ^[a-zA-Z0-9][a-zA-Z0-9_-]{1,95}$, matches routeId, immutable)
+//     - ownerId: string (1..128 chars, matches userId, immutable)
+//     - label: string (1..200 chars)
+//     - subtitle: string (0..300 chars)
+//     - travelDate: string (ISO calendar date YYYY-MM-DD)
+//     - departTime: string (0..10 chars)
+//     - status: string ('planned' | 'done' | 'favorite')
+//     - notes: string (0..1000 chars)
+//     - tripJson: string (0..65536 chars)
+//     - createdAt: string (1..40 chars, immutable)
+//     - updatedAt: string (1..40 chars)
+//
+// Subcollection: /users/{userId}/places/{placeId}
+//   Private saved places and custom catalog entries belonging strictly to /users/{userId}.
+//   Required fields:
+//     - id: string (regex ^[a-z0-9][a-z0-9_-]{1,95}$, matches placeId, immutable)
+//     - ownerId: string (1..128 chars, matches userId, immutable)
+//     - kind, category, country, name, coords, railAccess, bikeNotes, sourceUrl, verifiedAt (same as CatalogItem)
+//     - createdAt: string (1..40 chars, immutable)
+//     - updatedAt: string (1..40 chars)
+//   Optional fields:
+//     - startDate, endDate, seasonality, seasonNote, nearestHubId, regionLabel, needsCoordCheck (same as CatalogItem)
+//
+// ===============================================================
+// Access Matrix
+// ===============================================================
+//   Path                                | Guest       | Signed-in User | Owner         | Verified Admin
+//   ------------------------------------+-------------+----------------+---------------+---------------
+//   /catalog/{itemId}                   | get, list   | get, list      | N/A           | read, write*
+//   /users/{userId}                     | deny        | deny (no list) | get, c, u, d* | owner only
+//   /users/{userId}/routes/{routeId}    | deny        | deny           | full CRUD*    | owner only
+//   /users/{userId}/places/{placeId}    | deny        | deny           | full CRUD*    | owner only
+//   /{document=**} (all other paths)    | deny        | deny           | deny          | deny
+//   (* subject to strict schema, enum, coordinate, date, URL, size, and immutability validators)
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      // Fail-closed until the anonymous admin Firebase Auth UID is configured:
+      // return isAuthenticated() && request.auth.token.email_verified == true && request.auth.uid == '<ADMIN_UID>';
+      return false;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isIsoDate(dateStr) {
+      return dateStr is string &&
+        dateStr.size() == 10 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 2048 &&
+        (url.matches("^https://.+") || url.matches("^http://.+"));
+    }
+
+    function isValidCoords(coords) {
+      return coords is list &&
+        coords.size() == 2 &&
+        (coords[0] is int || coords[0] is float) &&
+        (coords[1] is int || coords[1] is float) &&
+        coords[0] >= 42.2 && coords[0] <= 55.2 &&
+        coords[1] >= -5.5 && coords[1] <= 17.5;
+    }
+
+    // Validates shared catalog/place fields, enums, corridor bounds, dates, URLs, and sizes.
+    function isValidPlaceCoreFields(data) {
+      return data.id is string &&
+        data.id.size() >= 2 &&
+        data.id.size() <= 96 &&
+        data.id.matches("^[a-z0-9][a-z0-9_-]{1,95}$") &&
+        data.kind in ['event', 'camp', 'shelter', 'hub'] &&
+        data.category in ['brevet', 'gravel', 'mtb', 'postfossil', 'camp_bike', 'alt_place'] &&
+        data.country in ['DE', 'FR', 'CH', 'AT', 'IT'] &&
+        data.name is string &&
+        data.name.size() > 0 &&
+        data.name.size() <= 200 &&
+        isValidCoords(data.coords) &&
+        data.railAccess is string &&
+        data.railAccess.size() <= 1000 &&
+        data.bikeNotes is string &&
+        data.bikeNotes.size() <= 1500 &&
+        isValidUrl(data.sourceUrl) &&
+        isIsoDate(data.verifiedAt) &&
+        (!('startDate' in data) || isIsoDate(data.startDate)) &&
+        (!('endDate' in data) || (
+          'startDate' in data &&
+          isIsoDate(data.startDate) &&
+          isIsoDate(data.endDate) &&
+          data.endDate >= data.startDate
+        )) &&
+        (!('seasonality' in data) || data.seasonality in ['year_round', 'seasonal', 'unconfirmed']) &&
+        (!('seasonNote' in data) || (data.seasonNote is string && data.seasonNote.size() <= 600)) &&
+        (!('nearestHubId' in data) || (data.nearestHubId is string && data.nearestHubId.size() <= 100)) &&
+        (!('regionLabel' in data) || (data.regionLabel is string && data.regionLabel.size() <= 120)) &&
+        (!('needsCoordCheck' in data) || data.needsCoordCheck is bool);
+    }
+
+    // ===============================================================
+    // Domain Validators (used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidCatalogItem(data) {
+      return data.keys().hasAll([
+          'id', 'kind', 'category', 'country', 'name',
+          'coords', 'railAccess', 'bikeNotes', 'sourceUrl', 'verifiedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'kind', 'category', 'country', 'name',
+          'coords', 'railAccess', 'bikeNotes', 'sourceUrl', 'verifiedAt',
+          'startDate', 'endDate', 'seasonality', 'seasonNote',
+          'nearestHubId', 'regionLabel', 'source', 'needsCoordCheck',
+          'updatedAt', 'updatedByUid'
+        ]) &&
+        isValidPlaceCoreFields(data) &&
+        (!('source' in data) || data.source in ['curated', 'user']) &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40)) &&
+        (!('updatedByUid' in data) || (data.updatedByUid is string && data.updatedByUid.size() <= 128));
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'schemaVersion', 'updatedAt', 'personalProfile']) &&
+        data.keys().hasOnly(['uid', 'schemaVersion', 'updatedAt', 'personalProfile']) &&
+        data.uid is string &&
+        data.uid.size() > 0 &&
+        data.uid.size() <= 128 &&
+        data.schemaVersion is int &&
+        data.schemaVersion == 1 &&
+        data.updatedAt is string &&
+        data.updatedAt.size() > 0 &&
+        data.updatedAt.size() <= 40 &&
+        data.personalProfile is map &&
+        data.personalProfile.keys().size() <= 30;
+    }
+
+    function isValidPrivateRoute(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'label', 'subtitle', 'travelDate',
+          'departTime', 'status', 'notes', 'tripJson', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'label', 'subtitle', 'travelDate',
+          'departTime', 'status', 'notes', 'tripJson', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string &&
+        data.id.size() >= 2 &&
+        data.id.size() <= 96 &&
+        data.id.matches("^[a-zA-Z0-9][a-zA-Z0-9_-]{1,95}$") &&
+        data.ownerId is string &&
+        data.ownerId.size() > 0 &&
+        data.ownerId.size() <= 128 &&
+        data.label is string &&
+        data.label.size() > 0 &&
+        data.label.size() <= 200 &&
+        data.subtitle is string &&
+        data.subtitle.size() <= 300 &&
+        isIsoDate(data.travelDate) &&
+        data.departTime is string &&
+        data.departTime.size() <= 10 &&
+        data.status in ['planned', 'done', 'favorite'] &&
+        data.notes is string &&
+        data.notes.size() <= 1000 &&
+        data.tripJson is string &&
+        data.tripJson.size() <= 65536 &&
+        data.createdAt is string &&
+        data.createdAt.size() > 0 &&
+        data.createdAt.size() <= 40 &&
+        data.updatedAt is string &&
+        data.updatedAt.size() > 0 &&
+        data.updatedAt.size() <= 40;
+    }
+
+    function isValidPrivatePlace(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'kind', 'category', 'country', 'name',
+          'coords', 'railAccess', 'bikeNotes', 'sourceUrl', 'verifiedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'kind', 'category', 'country', 'name',
+          'coords', 'railAccess', 'bikeNotes', 'sourceUrl', 'verifiedAt',
+          'startDate', 'endDate', 'seasonality', 'seasonNote',
+          'nearestHubId', 'regionLabel', 'needsCoordCheck',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidPlaceCoreFields(data) &&
+        data.ownerId is string &&
+        data.ownerId.size() > 0 &&
+        data.ownerId.size() <= 128 &&
+        data.createdAt is string &&
+        data.createdAt.size() > 0 &&
+        data.createdAt.size() <= 40 &&
+        data.updatedAt is string &&
+        data.updatedAt.size() > 0 &&
+        data.updatedAt.size() <= 40;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Public read-only catalog (zero PII, explicitly open for guests).
+    match /catalog/{itemId} {
+      allow get, list: if true;
+      allow create: if isAdmin() &&
+        isValidCatalogItem(request.resource.data) &&
+        request.resource.data.id == itemId &&
+        (!('updatedByUid' in request.resource.data) || request.resource.data.updatedByUid == request.auth.uid);
+      allow update: if isAdmin() &&
+        isValidCatalogItem(request.resource.data) &&
+        request.resource.data.id == itemId &&
+        areImmutableFieldsUnchanged(['id']) &&
+        (!('updatedByUid' in request.resource.data) || request.resource.data.updatedByUid == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    // Private user mobility profile (strictly owner-only, no listing).
+    match /users/{userId} {
+      allow get, delete: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+        isValidUserAccount(request.resource.data) &&
+        request.resource.data.uid == userId;
+      allow update: if isOwner(userId) &&
+        isValidUserAccount(request.resource.data) &&
+        areImmutableFieldsUnchanged(['uid']);
+
+      // Private saved intermodal routes (strictly owner-only).
+      match /routes/{routeId} {
+        allow get, list, delete: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidPrivateRoute(request.resource.data) &&
+          request.resource.data.ownerId == userId &&
+          request.resource.data.id == routeId;
+        allow update: if isOwner(userId) &&
+          isValidPrivateRoute(request.resource.data) &&
+          areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']);
+      }
+
+      // Private saved places and custom catalog entries (strictly owner-only).
+      match /places/{placeId} {
+        allow get, list, delete: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidPrivatePlace(request.resource.data) &&
+          request.resource.data.ownerId == userId &&
+          request.resource.data.id == placeId;
+        allow update: if isOwner(userId) &&
+          isValidPrivatePlace(request.resource.data) &&
+          areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt']);
+      }
+    }
+
+    // Default deny for all other paths.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

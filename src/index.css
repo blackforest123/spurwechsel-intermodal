@@ -4562,6 +4562,232 @@ html.modal-open .map-stage {
   opacity: 1;
 }
 
+/* Account & Admin Live Catalog modals (token-only, mobile-first touch targets) */
+.cloud-modal {
+  max-width: 620px;
+}
+
+.cloud-modal--wide {
+  max-width: 780px;
+}
+
+.cloud-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cloud-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cloud-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+}
+
+.cloud-card-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.cloud-card-text {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.cloud-setup-steps {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cloud-consent-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.76rem;
+  line-height: 1.42;
+  color: var(--ink-primary);
+  cursor: pointer;
+}
+
+.cloud-consent-row input[type="checkbox"] {
+  margin-top: 2px;
+  min-width: 18px;
+  min-height: 18px;
+}
+
+.cloud-link-btn {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--rail-700);
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: inherit;
+}
+
+.cloud-admin-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--pine-100);
+  border: 1px solid var(--pine-700);
+  font-size: 0.78rem;
+  color: var(--ink-primary);
+}
+
+.cloud-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .cloud-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cloud-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.cloud-field--full {
+  grid-column: 1 / -1;
+}
+
+.cloud-field input,
+.cloud-field select {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-elevated);
+  color: var(--ink-primary);
+  font-size: 0.8rem;
+  font-family: inherit;
+}
+
+.cloud-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.cloud-btn-touch {
+  min-height: 44px;
+}
+
+.cloud-icon-touch {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.cloud-tab-chip {
+  min-height: 40px;
+}
+
+.cloud-btn-danger {
+  background: var(--color-alert-crimson);
+  border-color: var(--color-alert-crimson);
+  color: var(--color-surface-white);
+}
+
+.cloud-btn-danger-outline {
+  border-color: var(--color-alert-crimson);
+  color: var(--color-alert-crimson);
+}
+
+.cloud-inline-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.76rem;
+  color: var(--ink-primary);
+}
+
+.cloud-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cloud-list-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.8rem;
+}
+
+.cloud-list-meta {
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+}
+
+.cloud-list-note {
+  font-size: 0.73rem;
+  color: var(--ink-primary);
+  margin-top: 3px;
+}
+
+.cloud-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cloud-empty {
+  margin: 4px 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
 /* Respect reduced motion preferences (battery-friendly & accessible) */
 @media (prefers-reduced-motion: reduce) {
   *,
