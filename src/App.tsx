@@ -63,10 +63,12 @@ import type {
 import {
   buildShareableTripUrl,
   decodeTripFromHash,
+  downloadBikeOnlyGpx,
   downloadModumTripJson,
   downloadRouteGpx,
   downloadRouteIcs,
   downloadSequenceGpx,
+  downloadSingleBikeLegGpx,
   downloadWeekendTourGpx,
   downloadWeekendTourIcs,
   downloadWeekendTourJson,
@@ -160,6 +162,17 @@ import {
   type EventInput,
 } from './lib/customEventStore';
 import { loadEventsStays2027 } from './lib/eventsStaysLoader';
+import {
+  USER_CATALOG_STORAGE_KEY,
+  catalogEntryToNode,
+  clearUserCatalogEntries,
+  loadModumCatalog,
+  loadUserCatalogEntries,
+  mergeCatalogWithUserEntries,
+  parseImportedCatalogJson,
+  saveUserCatalogEntries,
+} from './lib/catalogStore';
+import type { CatalogEntry } from './types/catalog';
 import { getBrowserLiveLocation, pickInspiringDestination } from './lib/liveLocation';
 import { useVisualViewport } from './hooks/useVisualViewport';
 import {
@@ -390,6 +403,10 @@ export default function App() {
   const [bookingCopied, setBookingCopied] = useState(false);
 
   const [eventsStaysNodes, setEventsStaysNodes] = useState<KnowledgeNode[]>([]);
+  const [curatedCatalogEntries, setCuratedCatalogEntries] = useState<CatalogEntry[]>([]);
+  const [userCatalogEntries, setUserCatalogEntries] = useState<CatalogEntry[]>(() =>
+    loadUserCatalogEntries()
+  );
   const userOverrodeStartRef = useRef(false);
   const userOverrodeEndRef = useRef(false);
   const [gpsLoading, setGpsLoading] = useState(false);
@@ -409,6 +426,9 @@ export default function App() {
     });
     loadEventsStays2027().then((nodes) => {
       if (!cancelled) setEventsStaysNodes(nodes);
+    });
+    loadModumCatalog().then((entries) => {
+      if (!cancelled) setCuratedCatalogEntries(entries);
     });
     return () => {
       cancelled = true;
@@ -651,21 +671,40 @@ export default function App() {
     [favoritePlaces]
   );
 
+  const mergedCatalogNodes = useMemo(() => {
+    const merged = mergeCatalogWithUserEntries(curatedCatalogEntries, userCatalogEntries);
+    return merged.entries.map(catalogEntryToNode);
+  }, [curatedCatalogEntries, userCatalogEntries]);
+
   const customDestinationNodes = useMemo(() => {
     const seen = new Set(existingNodeIds);
+    const seenNames = new Set(
+      graph ? graph.nodes.map((n) => n.name.trim().toLowerCase()) : []
+    );
     const merged: KnowledgeNode[] = [];
     for (const n of [
       ...favoritePlaceNodes,
       ...commentDestinationNodes,
       ...customEventNodes,
       ...eventsStaysNodes,
+      ...mergedCatalogNodes,
     ]) {
-      if (seen.has(n.id)) continue;
+      const normName = n.name.trim().toLowerCase();
+      if (seen.has(n.id) || (normName && seenNames.has(normName))) continue;
       seen.add(n.id);
+      if (normName) seenNames.add(normName);
       merged.push(n);
     }
     return merged;
-  }, [favoritePlaceNodes, commentDestinationNodes, customEventNodes, eventsStaysNodes, existingNodeIds]);
+  }, [
+    favoritePlaceNodes,
+    commentDestinationNodes,
+    customEventNodes,
+    eventsStaysNodes,
+    mergedCatalogNodes,
+    existingNodeIds,
+    graph,
+  ]);
 
   const nodeMap = useMemo(() => {
     const map = new Map<string, KnowledgeNode>();
@@ -1234,6 +1273,28 @@ export default function App() {
         return;
       }
 
+      const catalogImport = parseImportedCatalogJson(text);
+      if (catalogImport.ok) {
+        const merged = mergeCatalogWithUserEntries(userCatalogEntries, catalogImport.entries);
+        // Keep all surviving entries marked as source: 'user'
+        const nextUserEntries = merged.entries.map((entry) => ({
+          ...entry,
+          source: 'user' as const,
+        }));
+        saveUserCatalogEntries(nextUserEntries);
+        setUserCatalogEntries(nextUserEntries);
+        const droppedNote =
+          catalogImport.dropped > 0
+            ? ` (${catalogImport.dropped} fehlerhafte verworfen)`
+            : '';
+        setImportNotice({
+          kind: catalogImport.dropped > 0 ? 'warning' : 'info',
+          text: `Katalog importiert: ${catalogImport.entries.length} gültige Einträge übernommen${droppedNote}.`,
+        });
+        setSidebarTab('events');
+        return;
+      }
+
       const res = parseModumTripJson(text);
       if (!res.ok) {
         setImportNotice({ kind: 'warning', text: res.error });
@@ -1274,7 +1335,7 @@ export default function App() {
       });
       setSidebarTab('planner');
     },
-    [nodeMap]
+    [nodeMap, userCatalogEntries]
   );
 
   const handleLinkGpxToHubs = useCallback(
@@ -1555,14 +1616,25 @@ export default function App() {
     [graph]
   );
 
-  const eventNodes2027 = useMemo(
-    () => [
+  const eventNodes2027 = useMemo(() => {
+    const seenIds = new Set<string>();
+    const seenNames = new Set<string>();
+    const result: KnowledgeNode[] = [];
+    const candidates = [
       ...(graph ? graph.nodes.filter((n) => n.type === 'event') : []),
       ...customEventNodes,
       ...eventsStaysNodes.filter((n) => n.type === 'event'),
-    ],
-    [graph, customEventNodes, eventsStaysNodes]
-  );
+      ...mergedCatalogNodes.filter((n) => n.type === 'event'),
+    ];
+    for (const node of candidates) {
+      const normName = node.name.trim().toLowerCase();
+      if (seenIds.has(node.id) || (normName && seenNames.has(normName))) continue;
+      seenIds.add(node.id);
+      if (normName) seenNames.add(normName);
+      result.push(node);
+    }
+    return result;
+  }, [graph, customEventNodes, eventsStaysNodes, mergedCatalogNodes]);
 
   const discoverCatalog = useMemo(
     () =>
@@ -1824,10 +1896,13 @@ export default function App() {
         'spurwechsel_legal_ack_v1',
         QUICK_TRIPS_STORAGE_KEY,
         FAVORITE_PLACES_STORAGE_KEY,
+        USER_CATALOG_STORAGE_KEY,
       ].forEach((k) => window.localStorage.removeItem(k));
     } catch {
       // Ignore storage errors
     }
+    clearUserCatalogEntries();
+    setUserCatalogEntries([]);
     clearLastTourSnapshot();
     setLastSnapshot(null);
     setComments([]);
@@ -3470,28 +3545,41 @@ export default function App() {
                           </div>
 
                           {leg.mode === 'bike' && leg.geometry.length >= 2 && (
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
-                              <button
-                                type="button"
-                                className="preset-chip"
-                                onClick={() => exportSingleBikeLegGpx(leg, nodeMap, 'share')}
-                                title="Nur diese Rad-Etappe (ohne Zug) als GPX über das Teilen-Menü an OsmAnd Plus senden"
-                              >
-                                <Share2 size={11} /> GPX → OsmAnd teilen
-                              </button>
-                              <a
-                                className="preset-chip"
-                                href={getOsmAndDirectUrl(
-                                  leg.geometry[leg.geometry.length - 1][1],
-                                  leg.geometry[leg.geometry.length - 1][0],
-                                  toLabel,
-                                  'navigate'
-                                )}
-                                style={{ textDecoration: 'none' }}
-                                title="Öffnet OsmAnd Maps mit 1 Tipp direkt am Etappenziel (ohne GPX-Datei)"
-                              >
-                                <ExternalLink size={11} /> Ziel in OsmAnd
-                              </a>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 2 }}>
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                <button
+                                  type="button"
+                                  className="preset-chip"
+                                  onClick={() => exportSingleBikeLegGpx(leg, nodeMap, 'share')}
+                                  title="Nur diese Rad-Etappe (ohne Zug) als reine .gpx-Datei über das Teilen-Menü senden"
+                                >
+                                  <Share2 size={11} /> GPX teilen
+                                </button>
+                                <button
+                                  type="button"
+                                  className="preset-chip"
+                                  onClick={() => downloadSingleBikeLegGpx(leg, nodeMap)}
+                                  title="Rad-Etappe als .gpx-Datei lokal sichern (z. B. in iOS Dateien → OsmAnd öffnen)"
+                                >
+                                  <Download size={11} /> In Dateien sichern
+                                </button>
+                                <a
+                                  className="preset-chip"
+                                  href={getOsmAndDirectUrl(
+                                    leg.geometry[leg.geometry.length - 1][1],
+                                    leg.geometry[leg.geometry.length - 1][0],
+                                    toLabel,
+                                    'navigate'
+                                  )}
+                                  style={{ textDecoration: 'none' }}
+                                  title="Öffnet OsmAnd Maps direkt am Etappenziel (separat vom GPX-Export)"
+                                >
+                                  <ExternalLink size={11} /> Ziel in OsmAnd
+                                </a>
+                              </div>
+                              <p className="gpx-ios-hint gpx-ios-hint--muted">
+                                Falls OsmAnd nicht im Share-Menü liegt: „In Dateien sichern“ → in OsmAnd öffnen.
+                              </p>
                             </div>
                           )}
 
@@ -3704,10 +3792,19 @@ export default function App() {
                     )}
 
                     {activeRoute.bikeDistanceKm > 0 && (
-                      <div style={{ fontSize: '0.68rem', color: 'var(--ink-muted)', lineHeight: 1.38 }}>
-                        iPhone-Tipp: Im Teilen-Menü ganz rechts „Mehr → Bearbeiten“ antippen und{' '}
-                        <strong>OsmAnd Maps</strong> als Favorit pinnen.
-                      </div>
+                      <>
+                        <button
+                          id="btn-download-bike-gpx"
+                          type="button"
+                          className="btn btn--full"
+                          onClick={() => downloadBikeOnlyGpx(activeRoute, nodeMap)}
+                        >
+                          <Download size={14} /> Rad-GPX in Dateien sichern
+                        </button>
+                        <p className="gpx-ios-hint gpx-ios-hint--muted">
+                          Falls OsmAnd nicht im Share-Menü liegt: „In Dateien sichern“ → in OsmAnd öffnen.
+                        </p>
+                      </>
                     )}
                   </div>
                 )}

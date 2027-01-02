@@ -4550,6 +4550,18 @@ html.modal-open .map-stage {
   }
 }
 
+.gpx-ios-hint {
+  margin: 2px 0 0;
+  font-size: 0.7rem;
+  line-height: 1.38;
+  opacity: 0.88;
+}
+
+.gpx-ios-hint--muted {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
 /* Respect reduced motion preferences (battery-friendly & accessible) */
 @media (prefers-reduced-motion: reduce) {
   *,

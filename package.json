@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "validate:catalog": "node scripts/validate-catalog.mjs",
+    "prebuild": "npm run validate:catalog",
     "build": "tsc --noEmit && vite build && mkdir -p dist/data && cp data/knowledge-graph.json dist/data/knowledge-graph.json && cp data/events_stays_2027.json dist/data/events_stays_2027.json",
     "preview": "vite preview",
     "start": "node server.js",

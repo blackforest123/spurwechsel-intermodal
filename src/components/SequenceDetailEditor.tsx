@@ -650,9 +650,9 @@ export default function SequenceDetailEditor({
               type="button"
               className="btn"
               onClick={() => onDownloadSequenceGpx(sequence)}
-              title="Reine Radetappe als GPX über das Teilen-Menü an OsmAnd Plus senden"
+              title="Reine Radetappe als .gpx-Datei über das Teilen-Menü senden (oder lokal sichern)"
             >
-              <Share2 size={13} /> GPX → OsmAnd
+              <Share2 size={13} /> GPX teilen
             </button>
           </div>
           {sequence.to_coordinates && (
@@ -664,11 +664,14 @@ export default function SequenceDetailEditor({
                 sequence.to_name || sequence.title,
                 'navigate'
               )}
-              title="Öffnet OsmAnd Maps mit 1 Tipp direkt am Etappenziel (ohne GPX-Datei)"
+              title="Öffnet OsmAnd Maps direkt am Etappenziel (separat vom GPX-Export)"
             >
-              <ExternalLink size={13} /> Etappenziel direkt in OsmAnd öffnen
+              <ExternalLink size={13} /> Ziel in OsmAnd
             </a>
           )}
+          <p className="gpx-ios-hint gpx-ios-hint--muted">
+            Falls OsmAnd nicht im Share-Menü liegt: „In Dateien sichern“ → in OsmAnd öffnen.
+          </p>
 
           {osmNotice && (
             <div

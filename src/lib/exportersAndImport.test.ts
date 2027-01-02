@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ComputedRoute, KnowledgeNode, RouteLeg } from '../types/graph';
 import {
+  buildBikeLegsGpxString,
   buildFilteredGpxString,
+  buildGpxFile,
+  buildGpxSharePayload,
   buildModumTripJson,
   buildShareableTripUrl,
   decodeTripFromHash,
@@ -12,7 +15,9 @@ import {
   parseGpxImport,
   parseIcsImport,
   parseModumTripJson,
+  sanitizeGpxFilename,
   shareOrDownloadGpx,
+  validateGpxForOsmAnd,
 } from './exporters';
 import { getDefaultPersonalProfile } from './personalProfile';
 
@@ -272,6 +277,70 @@ describe('GPX segment filter, iOS Share Sheet & OsmAnd links', () => {
     expect(buildFilteredGpxString(route, nodeMap, { legIndex: 99 })).toBeNull();
   });
 
+  it('sanitizes GPX filenames to OsmAnd-safe ASCII ending in .gpx', () => {
+    expect(sanitizeGpxFilename('spurwechsel-rad-colmar-munster-vogesen-tal')).toBe(
+      'spurwechsel-rad-colmar-munster-vogesen-tal.gpx'
+    );
+    expect(sanitizeGpxFilename('Rad: Münster → Éguisheim / Süd!')).toBe(
+      'rad-muenster-eguisheim-sued.gpx'
+    );
+    expect(sanitizeGpxFilename('track.GPX')).toBe('track.gpx');
+    expect(sanitizeGpxFilename('   ')).toBe('modum-route.gpx');
+    const longName = sanitizeGpxFilename('a'.repeat(120));
+    expect(longName.endsWith('.gpx')).toBe(true);
+    expect(longName.length).toBeLessThanOrEqual(60);
+  });
+
+  it('builds valid XML-escaped GPX 1.1 for OsmAnd and filters NaN / out-of-range coordinates', () => {
+    const dirtyLeg: RouteLeg = {
+      ...route.legs[2],
+      fromLabelOverride: 'Colmar & <Bahnhof> "Nord"',
+      toLabelOverride: "Eguisheim 'Tal'\u0007",
+      geometry: [
+        [Number.NaN, 48.07],
+        [7.3585, 48.0794],
+        [200, 48.06],
+        [7.3055, 48.0428],
+      ],
+    };
+    const xml = buildBikeLegsGpxString([dirtyLeg], nodeMap, 'Test & <Route>');
+    expect(xml).toContain('<gpx version="1.1" creator="MODUM"');
+    expect(xml).toContain('&amp;');
+    expect(xml).toContain('&lt;Bahnhof&gt;');
+    expect(xml).toContain('&quot;Nord&quot;');
+    expect(xml).toContain('&apos;Tal&apos;');
+    expect(xml).not.toContain('\u0007');
+    expect(xml).not.toContain('NaN');
+    expect(xml).not.toContain('lon="200');
+
+    const validation = validateGpxForOsmAnd(xml);
+    expect(validation.valid).toBe(true);
+    expect(validation.trackPointCount).toBe(2);
+
+    expect(validateGpxForOsmAnd('<gpx/>').valid).toBe(false);
+    expect(
+      validateGpxForOsmAnd(
+        '<gpx version="1.1" creator="MODUM"><trk><trkseg><trkpt lat="" lon="7.3"></trkpt></trkseg></trk></gpx>'
+      ).valid
+    ).toBe(false);
+  });
+
+  it('builds strict file-only Share Sheet payload with application/gpx+xml and .gpx extension', () => {
+    const xml = buildBikeLegsGpxString([route.legs[2]], nodeMap, 'Colmar → Eguisheim');
+    const file = buildGpxFile('spurwechsel-rad-colmar-munster-vogesen-tal', xml);
+    expect(file.name).toBe('spurwechsel-rad-colmar-munster-vogesen-tal.gpx');
+    expect(file.type).toBe('application/gpx+xml');
+
+    const payload = buildGpxSharePayload('spurwechsel-rad-colmar-munster-vogesen-tal', xml);
+    expect(Object.keys(payload)).toEqual(['files']);
+    expect(payload).not.toHaveProperty('text');
+    expect(payload).not.toHaveProperty('url');
+    expect(payload).not.toHaveProperty('title');
+    expect(payload.files).toHaveLength(1);
+    expect(payload.files[0].name).toBe('spurwechsel-rad-colmar-munster-vogesen-tal.gpx');
+    expect(payload.files[0].type).toBe('application/gpx+xml');
+  });
+
   it('shares GPX via navigator.share with ONLY { files: [File] } (no text/url conflict for OsmAnd)', async () => {
     const shareMock = vi.fn(async () => undefined);
     const canShareMock = vi.fn(() => true);
@@ -282,13 +351,49 @@ describe('GPX segment filter, iOS Share Sheet & OsmAnd links', () => {
     });
 
     try {
-      const result = await shareOrDownloadGpx('test.gpx', '<gpx/>', 'Test Track', 'share');
+      const validXml = buildBikeLegsGpxString([route.legs[2]], nodeMap, 'Test Track');
+      const result = await shareOrDownloadGpx('test-track', validXml, 'Test Track', 'share');
       expect(result).toBe('shared');
       expect(shareMock).toHaveBeenCalledTimes(1);
       const firstArg = (shareMock.mock.calls as unknown as Array<[Record<string, unknown>]>)[0][0];
       expect(Object.keys(firstArg)).toEqual(['files']);
       expect(firstArg).not.toHaveProperty('text');
       expect(firstArg).not.toHaveProperty('url');
+      const sharedFile = (firstArg.files as File[])[0];
+      expect(sharedFile.name).toBe('test-track.gpx');
+      expect(sharedFile.type).toBe('application/gpx+xml');
+
+      expect(await shareOrDownloadGpx('bad.gpx', '<gpx/>', 'Bad', 'share')).toBe('cancelled');
+    } finally {
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: origNav });
+    }
+  });
+
+  it('falls back to application/xml MIME if canShare rejects application/gpx+xml, and returns cancelled on AbortError', async () => {
+    const validXml = buildBikeLegsGpxString([route.legs[2]], nodeMap, 'Fallback Track');
+    const seenMimes: string[] = [];
+    const shareMock = vi.fn(async (payload: { files: File[] }) => {
+      seenMimes.push(payload.files[0].type);
+    });
+    const canShareMock = vi.fn((payload: { files: File[] }) => {
+      return payload.files[0].type !== 'application/gpx+xml';
+    });
+    const origNav = globalThis.navigator;
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { share: shareMock, canShare: canShareMock },
+    });
+
+    try {
+      const res = await shareOrDownloadGpx('fallback.gpx', validXml, 'Fallback', 'share');
+      expect(res).toBe('shared');
+      expect(seenMimes).toEqual(['application/xml']);
+
+      const abortErr = new Error('User cancelled');
+      abortErr.name = 'AbortError';
+      shareMock.mockRejectedValueOnce(abortErr);
+      const cancelRes = await shareOrDownloadGpx('fallback.gpx', validXml, 'Fallback', 'share');
+      expect(cancelRes).toBe('cancelled');
     } finally {
       Object.defineProperty(globalThis, 'navigator', { configurable: true, value: origNav });
     }

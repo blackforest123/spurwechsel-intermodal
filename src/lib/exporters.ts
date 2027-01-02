@@ -2,7 +2,10 @@ import type { ComputedRoute, KnowledgeNode, RouteLeg } from '../types/graph';
 import type { ResolvedRouteBookingStations } from './stationIdLookup';
 
 function escapeXml(value: string): string {
-  return value
+  // Strip XML 1.0 disallowed control chars before escaping entities
+  return String(value)
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -17,16 +20,100 @@ function slugify(value: string): string {
     .replace(/ö/g, 'oe')
     .replace(/ü/g, 'ue')
     .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
 }
 
+/**
+ * Produces an iOS- / OsmAnd-safe ASCII filename ending explicitly in `.gpx`.
+ */
+export function sanitizeGpxFilename(rawName: string): string {
+  const withoutExt = String(rawName || '').trim().replace(/\.gpx$/i, '');
+  const stem = slugify(withoutExt).slice(0, 56).replace(/(^-|-$)/g, '');
+  return `${stem || 'modum-route'}.gpx`;
+}
+
+/**
+ * Checks whether a GeoJSON coordinate pair `[lon, lat]` is finite and in WGS84 bounds.
+ */
+export function isValidGpxCoord(pt: unknown): pt is [number, number] {
+  if (!Array.isArray(pt) || pt.length !== 2) return false;
+  const [lon, lat] = pt;
+  return (
+    typeof lon === 'number' &&
+    typeof lat === 'number' &&
+    Number.isFinite(lon) &&
+    Number.isFinite(lat) &&
+    lon >= -180 &&
+    lon <= 180 &&
+    lat >= -90 &&
+    lat <= 90
+  );
+}
+
+/**
+ * Validates that a GPX 1.1 XML string is safe for OsmAnd import:
+ * - contains `<gpx version="1.1" creator="MODUM"`
+ * - contains `<trk>` and `<trkseg>`
+ * - contains at least one valid `<trkpt lat="..." lon="...">` with finite WGS84 coordinates
+ * - contains no empty or `NaN` coordinate attributes
+ */
+export function validateGpxForOsmAnd(xml: string): {
+  valid: boolean;
+  trackPointCount: number;
+  errors: string[];
+} {
+  const errors: string[] = [];
+  if (!xml || typeof xml !== 'string') {
+    return { valid: false, trackPointCount: 0, errors: ['GPX-Inhalt ist leer.'] };
+  }
+  if (!/<gpx\b[^>]*version="1\.1"[^>]*creator="MODUM"/i.test(xml)) {
+    errors.push('GPX-Header (<gpx version="1.1" creator="MODUM">) fehlt.');
+  }
+  if (!/<trk\b/i.test(xml) || !/<trkseg\b/i.test(xml)) {
+    errors.push('GPX enthält keinen <trk>/<trkseg>-Abschnitt.');
+  }
+  if (/\b(?:lat|lon)="(?:\s*|NaN|undefined|null)"/i.test(xml)) {
+    errors.push('GPX enthält leere oder ungültige lat/lon-Koordinaten.');
+  }
+
+  let trackPointCount = 0;
+  const trkptRe = /<trkpt\b[^>]*lat="([^"]*)"[^>]*lon="([^"]*)"[^>]*>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = trkptRe.exec(xml)) !== null) {
+    const lat = Number(match[1]);
+    const lon = Number(match[2]);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lon) ||
+      lat < -90 ||
+      lat > 90 ||
+      lon < -180 ||
+      lon > 180
+    ) {
+      errors.push(`Ungültiger Trackpunkt lat="${match[1]}" lon="${match[2]}".`);
+      continue;
+    }
+    trackPointCount += 1;
+  }
+
+  if (trackPointCount === 0) {
+    errors.push('GPX enthält keinen gültigen <trkpt>-Punkt.');
+  }
+
+  return { valid: errors.length === 0, trackPointCount, errors };
+}
+
 function triggerDownload(filename: string, content: string, mimeType: string) {
+  const isGpx = mimeType.toLowerCase().includes('gpx') || /\.gpx$/i.test(filename);
+  const safeName = isGpx ? sanitizeGpxFilename(filename) : filename;
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = filename;
+  anchor.download = safeName;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
@@ -35,7 +122,7 @@ function triggerDownload(filename: string, content: string, mimeType: string) {
 
 /**
  * Builds an official OsmAnd iOS / Android URL scheme link to jump directly into
- * OsmAnd Maps at a destination coordinate (1-tap launch without file dialog).
+ * OsmAnd Maps at a destination coordinate (separate action — never mixed with `files` sharing).
  */
 export function getOsmAndDirectUrl(
   lat: number,
@@ -43,21 +130,40 @@ export function getOsmAndDirectUrl(
   title: string,
   mode: 'navigate' | 'show' = 'navigate'
 ): string {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    return 'osmandmaps://';
+  }
   const path = mode === 'navigate' ? 'navigate' : '';
   return `osmandmaps://${path}?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}&z=14&title=${encodeURIComponent(title)}`;
 }
 
 /**
- * Opens the native iOS / Android Share Sheet (e.g. "OsmAnd Maps") when supported,
- * and falls back smoothly to a standard .gpx file download on desktop browsers.
- *
- * iOS Safari notes:
- * 1. WebKit's navigator.canShare({ files }) rejects 'application/gpx+xml' on iOS,
- *    so we probe compatible XML/text MIME types while keeping the '.gpx' extension
- *    (which iOS uses to match OsmAnd's GPX document UTI).
- * 2. We intentionally pass ONLY `{ files: [file] }` (no `text`/`url` fields),
- *    because passing text alongside a file on iOS causes GPX-only apps like OsmAnd
- *    to be filtered out of the iOS Share Sheet.
+ * Creates a sanitized `.gpx` File object with explicit MIME type (`application/gpx+xml` by default).
+ */
+export function buildGpxFile(
+  filename: string,
+  xml: string,
+  mimeType = 'application/gpx+xml'
+): File {
+  return new File([xml], sanitizeGpxFilename(filename), { type: mimeType });
+}
+
+/**
+ * Builds a strict file-only Web Share payload (`{ files: [file] }`).
+ * Intentionally omits `url`, `text`, and `title`, because passing them alongside a `.gpx` file
+ * causes iOS Safari to filter out GPX-only targets such as OsmAnd Maps.
+ */
+export function buildGpxSharePayload(
+  filename: string,
+  xml: string,
+  mimeType = 'application/gpx+xml'
+): { files: File[] } {
+  return { files: [buildGpxFile(filename, xml, mimeType)] };
+}
+
+/**
+ * Opens the native iOS / Android Share Sheet (e.g. "OsmAnd Maps") with `{ files: [File] }` only,
+ * and falls back cleanly to a `.gpx` file download ("In Dateien sichern").
  */
 export async function shareOrDownloadGpx(
   filename: string,
@@ -65,6 +171,12 @@ export async function shareOrDownloadGpx(
   _title: string,
   mode: 'share' | 'download' = 'share'
 ): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const safeName = sanitizeGpxFilename(filename);
+  const validation = validateGpxForOsmAnd(xml);
+  if (!validation.valid) {
+    return 'cancelled';
+  }
+
   if (
     mode === 'share' &&
     typeof navigator !== 'undefined' &&
@@ -73,19 +185,19 @@ export async function shareOrDownloadGpx(
   ) {
     const mimeCandidates = [
       'application/gpx+xml',
+      'application/xml',
       'text/xml',
-      'text/plain',
       'application/octet-stream',
     ];
 
     for (const mime of mimeCandidates) {
-      const file = new File([xml], filename, { type: mime });
+      const payload = buildGpxSharePayload(safeName, xml, mime);
       const canShare =
-        typeof navigator.canShare === 'function' ? navigator.canShare({ files: [file] }) : true;
+        typeof navigator.canShare === 'function' ? navigator.canShare(payload) : true;
       if (!canShare) continue;
 
       try {
-        await navigator.share({ files: [file] });
+        await navigator.share(payload);
         return 'shared';
       } catch (err) {
         if (err instanceof Error && err.name === 'AbortError') {
@@ -96,7 +208,7 @@ export async function shareOrDownloadGpx(
     }
   }
 
-  triggerDownload(filename, xml, 'application/gpx+xml;charset=utf-8');
+  triggerDownload(safeName, xml, 'application/gpx+xml;charset=utf-8');
   return 'downloaded';
 }
 
@@ -109,31 +221,30 @@ export function buildBikeLegsGpxString(
   const tracks: string[] = [];
 
   bikeLegs.forEach((leg, idx) => {
+    const validPts = (leg.geometry || []).filter(isValidGpxCoord);
+    if (validPts.length < 2) return;
+
     const fromName =
       leg.fromLabelOverride || nodeMap.get(leg.fromNodeId)?.name || leg.fromNodeId;
     const toName =
       leg.toLabelOverride || nodeMap.get(leg.toNodeId)?.name || leg.toNodeId;
 
-    const firstPt = leg.geometry[0];
-    const lastPt = leg.geometry[leg.geometry.length - 1];
-    if (firstPt) {
-      waypoints.push(
-        `  <wpt lat="${firstPt[1].toFixed(6)}" lon="${firstPt[0].toFixed(6)}">\n` +
-          `    <name>${escapeXml(`Start Rad: ${fromName}`)}</name>\n` +
-          `    <sym>Flag, Green</sym>\n` +
-          `  </wpt>`
-      );
-    }
-    if (lastPt) {
-      waypoints.push(
-        `  <wpt lat="${lastPt[1].toFixed(6)}" lon="${lastPt[0].toFixed(6)}">\n` +
-          `    <name>${escapeXml(`Ziel Rad: ${toName}`)}</name>\n` +
-          `    <sym>Flag, Red</sym>\n` +
-          `  </wpt>`
-      );
-    }
+    const firstPt = validPts[0];
+    const lastPt = validPts[validPts.length - 1];
+    waypoints.push(
+      `  <wpt lat="${firstPt[1].toFixed(6)}" lon="${firstPt[0].toFixed(6)}">\n` +
+        `    <name>${escapeXml(`Start Rad: ${fromName}`)}</name>\n` +
+        `    <sym>Flag, Green</sym>\n` +
+        `  </wpt>`
+    );
+    waypoints.push(
+      `  <wpt lat="${lastPt[1].toFixed(6)}" lon="${lastPt[0].toFixed(6)}">\n` +
+        `    <name>${escapeXml(`Ziel Rad: ${toName}`)}</name>\n` +
+        `    <sym>Flag, Red</sym>\n` +
+        `  </wpt>`
+    );
 
-    const points = leg.geometry
+    const points = validPts
       .map((pt) => `      <trkpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}"></trkpt>`)
       .join('\n');
 
@@ -153,7 +264,7 @@ export function buildBikeLegsGpxString(
 
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<gpx version="1.1" creator="MODUM (OsmAnd Bike Export)" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+    `<gpx version="1.1" creator="MODUM" xmlns="http://www.topografix.com/GPX/1/1">\n` +
     `  <metadata>\n` +
     `    <name>${escapeXml(title)}</name>\n` +
     `    <desc>${escapeXml('Reiner Fahrrad-Track ohne Bahnabschnitte – optimiert für OsmAnd Plus / Komoot / Garmin.')}</desc>\n` +
@@ -170,7 +281,9 @@ export async function exportBikeOnlyGpx(
   nodeMap: Map<string, KnowledgeNode>,
   mode: 'share' | 'download' = 'share'
 ) {
-  const bikeLegs = route.legs.filter((l) => l.mode === 'bike' && l.geometry.length >= 2);
+  const bikeLegs = route.legs.filter(
+    (l) => l.mode === 'bike' && (l.geometry || []).filter(isValidGpxCoord).length >= 2
+  );
   if (bikeLegs.length === 0) return 'cancelled' as const;
 
   const first = bikeLegs[0];
@@ -181,7 +294,19 @@ export async function exportBikeOnlyGpx(
     last.toLabelOverride || nodeMap.get(last.toNodeId)?.short_name || 'ziel';
   const title = `Radroute ${start} → ${end}`;
   const xml = buildBikeLegsGpxString(bikeLegs, nodeMap, title);
-  return shareOrDownloadGpx(`spurwechsel-rad-${slugify(start)}-${slugify(end)}.gpx`, xml, title, mode);
+  return shareOrDownloadGpx(
+    sanitizeGpxFilename(`modum-rad-${start}-${end}`),
+    xml,
+    title,
+    mode
+  );
+}
+
+export function downloadBikeOnlyGpx(
+  route: ComputedRoute,
+  nodeMap: Map<string, KnowledgeNode>
+) {
+  return exportBikeOnlyGpx(route, nodeMap, 'download');
 }
 
 export async function exportSingleBikeLegGpx(
@@ -189,12 +314,24 @@ export async function exportSingleBikeLegGpx(
   nodeMap: Map<string, KnowledgeNode>,
   mode: 'share' | 'download' = 'share'
 ) {
-  if (leg.geometry.length < 2) return 'cancelled' as const;
+  if ((leg.geometry || []).filter(isValidGpxCoord).length < 2) return 'cancelled' as const;
   const start = leg.fromLabelOverride || nodeMap.get(leg.fromNodeId)?.short_name || 'start';
   const end = leg.toLabelOverride || nodeMap.get(leg.toNodeId)?.short_name || 'ziel';
   const title = `Rad-Etappe ${start} → ${end}`;
   const xml = buildBikeLegsGpxString([leg], nodeMap, title);
-  return shareOrDownloadGpx(`spurwechsel-rad-${slugify(start)}-${slugify(end)}.gpx`, xml, title, mode);
+  return shareOrDownloadGpx(
+    sanitizeGpxFilename(`modum-rad-${start}-${end}`),
+    xml,
+    title,
+    mode
+  );
+}
+
+export function downloadSingleBikeLegGpx(
+  leg: RouteLeg,
+  nodeMap: Map<string, KnowledgeNode>
+) {
+  return exportSingleBikeLegGpx(leg, nodeMap, 'download');
 }
 
 export function buildGpxString(route: ComputedRoute, nodeMap: Map<string, KnowledgeNode>): string {
@@ -214,11 +351,11 @@ export function buildGpxString(route: ComputedRoute, nodeMap: Map<string, Knowle
       if (visitedNodeIds.has(id)) continue;
       visitedNodeIds.add(id);
       const node = nodeMap.get(id);
-      if (!node) continue;
+      if (!node || !isValidGpxCoord(node.coordinates)) continue;
       const desc = `${node.accessibility_notes} | Rad-Umstiegsbewertung: ${node.bike_transfer_rating.toFixed(1)}/5`;
       waypoints.push(
         `  <wpt lat="${node.coordinates[1].toFixed(6)}" lon="${node.coordinates[0].toFixed(6)}">\n` +
-          `    <ele>${node.elevation_m}</ele>\n` +
+          `    <ele>${Number.isFinite(node.elevation_m) ? node.elevation_m : 0}</ele>\n` +
           `    <name>${escapeXml(node.name)}</name>\n` +
           `    <desc>${escapeXml(desc)}</desc>\n` +
           `  </wpt>`
@@ -228,14 +365,13 @@ export function buildGpxString(route: ComputedRoute, nodeMap: Map<string, Knowle
 
   const tracks = route.legs
     .map((leg, idx) => {
+      const validPts = (leg.geometry || []).filter(isValidGpxCoord);
+      if (validPts.length < 2) return null;
       const fromName =
         leg.fromLabelOverride || nodeMap.get(leg.fromNodeId)?.short_name || leg.fromNodeId;
       const toName = leg.toLabelOverride || nodeMap.get(leg.toNodeId)?.short_name || leg.toNodeId;
-      const points = leg.geometry
-        .map(
-          (pt) =>
-            `      <trkpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}"></trkpt>`
-        )
+      const points = validPts
+        .map((pt) => `      <trkpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}"></trkpt>`)
         .join('\n');
       return (
         `  <trk>\n` +
@@ -246,11 +382,12 @@ export function buildGpxString(route: ComputedRoute, nodeMap: Map<string, Knowle
         `  </trk>`
       );
     })
+    .filter((t): t is string => t !== null)
     .join('\n');
 
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<gpx version="1.1" creator="MODUM Intermodal Prototype" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+    `<gpx version="1.1" creator="MODUM" xmlns="http://www.topografix.com/GPX/1/1">\n` +
     `  <metadata>\n` +
     `    <name>${escapeXml(routeTitle)}</name>\n` +
     `    <desc>${escapeXml(`Intermodale Route: ${route.totalDistanceKm} km, ${route.totalDurationMin} Min., CO2-Ersparnis ca. ${route.co2SavedKg} kg`)}</desc>\n` +
@@ -269,7 +406,7 @@ export function downloadRouteGpx(route: ComputedRoute, nodeMap: Map<string, Know
     firstLeg?.fromLabelOverride || nodeMap.get(firstLeg?.fromNodeId || '')?.short_name || 'start';
   const end =
     lastLeg?.toLabelOverride || nodeMap.get(lastLeg?.toNodeId || '')?.short_name || 'ziel';
-  const filename = `spurwechsel-${slugify(start)}-${slugify(end)}.gpx`;
+  const filename = sanitizeGpxFilename(`modum-${start}-${end}`);
   triggerDownload(filename, buildGpxString(route, nodeMap), 'application/gpx+xml;charset=utf-8');
 }
 
@@ -284,15 +421,20 @@ export function downloadWeekendTourGpx(tour: import('../types/graph').WeekendTou
 
   if (sequences) {
     for (const seq of sequences) {
-      if (seq.kind === 'overnight' && seq.location_coordinates) {
+      if (seq.kind === 'overnight' && isValidGpxCoord(seq.location_coordinates)) {
         waypoints.push(
           `  <wpt lat="${seq.location_coordinates[1].toFixed(6)}" lon="${seq.location_coordinates[0].toFixed(6)}">\n` +
             `    <name>${escapeXml(`${seq.order}. ${seq.day_label}: ${seq.location_name || seq.title}`)}</name>\n` +
             `    <desc>${escapeXml(`${seq.overnight_type || 'Übernachtung'} | ${seq.summary}${seq.notes ? ` | ${seq.notes}` : ''}`)}</desc>\n` +
             `  </wpt>`
         );
-      } else if (seq.kind === 'transit' && seq.to_coordinates) {
-        const pt = seq.order === 1 ? seq.to_coordinates : seq.from_coordinates || seq.to_coordinates;
+      } else if (seq.kind === 'transit' && isValidGpxCoord(seq.to_coordinates)) {
+        const pt =
+          seq.order === 1
+            ? seq.to_coordinates
+            : isValidGpxCoord(seq.from_coordinates)
+              ? seq.from_coordinates
+              : seq.to_coordinates;
         waypoints.push(
           `  <wpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}">\n` +
             `    <name>${escapeXml(`${seq.order}. ${seq.title}`)}</name>\n` +
@@ -300,12 +442,13 @@ export function downloadWeekendTourGpx(tour: import('../types/graph').WeekendTou
             `  </wpt>`
         );
       } else if (seq.kind === 'bike_stage') {
-        const pts =
+        const rawPts =
           seq.geometry && seq.geometry.length >= 2
             ? seq.geometry
             : seq.from_coordinates && seq.to_coordinates
               ? [seq.from_coordinates, seq.to_coordinates]
               : [];
+        const pts = rawPts.filter(isValidGpxCoord);
         if (pts.length >= 2) {
           const segXml = pts
             .map((pt) => `      <trkpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}"></trkpt>`)
@@ -323,13 +466,16 @@ export function downloadWeekendTourGpx(tour: import('../types/graph').WeekendTou
   }
 
   if (tracks.length === 0) {
-    waypoints.push(
-      `  <wpt lat="${tour.start_station.coordinates[1].toFixed(6)}" lon="${tour.start_station.coordinates[0].toFixed(6)}">\n` +
-        `    <name>${escapeXml(`Start-Bahnhof: ${tour.start_station.name}`)}</name>\n` +
-        `    <desc>${escapeXml(tour.rail_tip)}</desc>\n` +
-        `  </wpt>`
-    );
+    if (isValidGpxCoord(tour.start_station.coordinates)) {
+      waypoints.push(
+        `  <wpt lat="${tour.start_station.coordinates[1].toFixed(6)}" lon="${tour.start_station.coordinates[0].toFixed(6)}">\n` +
+          `    <name>${escapeXml(`Start-Bahnhof: ${tour.start_station.name}`)}</name>\n` +
+          `    <desc>${escapeXml(tour.rail_tip)}</desc>\n` +
+          `  </wpt>`
+      );
+    }
     for (const day of tour.days) {
+      if (!isValidGpxCoord(day.waypoint)) continue;
       waypoints.push(
         `  <wpt lat="${day.waypoint[1].toFixed(6)}" lon="${day.waypoint[0].toFixed(6)}">\n` +
           `    <name>${escapeXml(`${day.day_label}: ${day.overnight?.name || day.stage_title}`)}</name>\n` +
@@ -337,17 +483,20 @@ export function downloadWeekendTourGpx(tour: import('../types/graph').WeekendTou
           `  </wpt>`
       );
     }
-    const points = tour.geometry
-      .map((pt) => `      <trkpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}"></trkpt>`)
-      .join('\n');
-    tracks.push(
-      `  <trk>\n    <name>${escapeXml(tour.title)}</name>\n    <trkseg>\n${points}\n    </trkseg>\n  </trk>`
-    );
+    const validTourPts = (tour.geometry || []).filter(isValidGpxCoord);
+    if (validTourPts.length >= 2) {
+      const points = validTourPts
+        .map((pt) => `      <trkpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}"></trkpt>`)
+        .join('\n');
+      tracks.push(
+        `  <trk>\n    <name>${escapeXml(tour.title)}</name>\n    <trkseg>\n${points}\n    </trkseg>\n  </trk>`
+      );
+    }
   }
 
   const xml =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<gpx version="1.1" creator="MODUM Weekend Tour" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+    `<gpx version="1.1" creator="MODUM" xmlns="http://www.topografix.com/GPX/1/1">\n` +
     `  <metadata>\n` +
     `    <name>${escapeXml(`Wochenendtour: ${tour.title}`)}</name>\n` +
     `    <desc>${escapeXml(`${tour.summary} | ${tour.rail_tip}`)}</desc>\n` +
@@ -358,7 +507,7 @@ export function downloadWeekendTourGpx(tour: import('../types/graph').WeekendTou
     `</gpx>\n`;
 
   return shareOrDownloadGpx(
-    `spurwechsel-wochenende-${slugify(tour.id)}.gpx`,
+    sanitizeGpxFilename(`modum-wochenende-${tour.id}`),
     xml,
     `Wochenendtour: ${tour.title}`,
     'share'
@@ -369,7 +518,7 @@ export function downloadSequenceGpx(
   tour: import('../types/graph').WeekendTour,
   seq: import('../types/graph').TourSequence
 ) {
-  const pts =
+  const rawPts =
     seq.geometry && seq.geometry.length >= 2
       ? seq.geometry
       : seq.from_coordinates && seq.to_coordinates
@@ -377,9 +526,10 @@ export function downloadSequenceGpx(
         : seq.location_coordinates
           ? [seq.location_coordinates]
           : [];
+  const pts = rawPts.filter(isValidGpxCoord);
 
   const waypoints: string[] = [];
-  if (seq.from_coordinates) {
+  if (isValidGpxCoord(seq.from_coordinates)) {
     waypoints.push(
       `  <wpt lat="${seq.from_coordinates[1].toFixed(6)}" lon="${seq.from_coordinates[0].toFixed(6)}">\n` +
         `    <name>${escapeXml(`Start: ${seq.from_name || 'Etappenstart'}`)}</name>\n` +
@@ -387,7 +537,7 @@ export function downloadSequenceGpx(
         `  </wpt>`
     );
   }
-  if (seq.to_coordinates) {
+  if (isValidGpxCoord(seq.to_coordinates)) {
     waypoints.push(
       `  <wpt lat="${seq.to_coordinates[1].toFixed(6)}" lon="${seq.to_coordinates[0].toFixed(6)}">\n` +
         `    <name>${escapeXml(`Ziel: ${seq.to_name || 'Etappenziel'}`)}</name>\n` +
@@ -395,7 +545,7 @@ export function downloadSequenceGpx(
         `  </wpt>`
     );
   }
-  if (seq.location_coordinates) {
+  if (isValidGpxCoord(seq.location_coordinates)) {
     waypoints.push(
       `  <wpt lat="${seq.location_coordinates[1].toFixed(6)}" lon="${seq.location_coordinates[0].toFixed(6)}">\n` +
         `    <name>${escapeXml(seq.location_name || seq.title)}</name>\n` +
@@ -418,7 +568,7 @@ export function downloadSequenceGpx(
 
   const xml =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<gpx version="1.1" creator="MODUM Sequence Export" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+    `<gpx version="1.1" creator="MODUM" xmlns="http://www.topografix.com/GPX/1/1">\n` +
     `  <metadata>\n` +
     `    <name>${escapeXml(`${seq.day_label} · ${seq.title}`)}</name>\n` +
     `    <desc>${escapeXml(`${seq.summary}${seq.bailout_station ? ` | Ausstieg: ${seq.bailout_station}` : ''}`)}</desc>\n` +
@@ -429,7 +579,7 @@ export function downloadSequenceGpx(
     `</gpx>\n`;
 
   return shareOrDownloadGpx(
-    `spurwechsel-${slugify(tour.id)}-seq-${seq.order}-${slugify(seq.day_label)}.gpx`,
+    sanitizeGpxFilename(`modum-${tour.id}-seq-${seq.order}-${seq.day_label}`),
     xml,
     `${seq.day_label} · ${seq.title}`,
     'share'
@@ -992,32 +1142,29 @@ function buildSingleLegGpxString(
   if (leg.mode === 'bike') {
     return buildBikeLegsGpxString([leg], nodeMap, title);
   }
+  const validPts = (leg.geometry || []).filter(isValidGpxCoord);
+  if (validPts.length < 2) {
+    return '';
+  }
   const fromName = leg.fromLabelOverride || nodeMap.get(leg.fromNodeId)?.name || leg.fromNodeId;
   const toName = leg.toLabelOverride || nodeMap.get(leg.toNodeId)?.name || leg.toNodeId;
-  const firstPt = leg.geometry[0];
-  const lastPt = leg.geometry[leg.geometry.length - 1];
-  const waypoints: string[] = [];
-  if (firstPt) {
-    waypoints.push(
-      `  <wpt lat="${firstPt[1].toFixed(6)}" lon="${firstPt[0].toFixed(6)}">\n` +
-        `    <name>${escapeXml(`Start: ${fromName}`)}</name>\n` +
-        `  </wpt>`
-    );
-  }
-  if (lastPt) {
-    waypoints.push(
-      `  <wpt lat="${lastPt[1].toFixed(6)}" lon="${lastPt[0].toFixed(6)}">\n` +
-        `    <name>${escapeXml(`Ziel: ${toName}`)}</name>\n` +
-        `  </wpt>`
-    );
-  }
-  const points = leg.geometry
+  const firstPt = validPts[0];
+  const lastPt = validPts[validPts.length - 1];
+  const waypoints: string[] = [
+    `  <wpt lat="${firstPt[1].toFixed(6)}" lon="${firstPt[0].toFixed(6)}">\n` +
+      `    <name>${escapeXml(`Start: ${fromName}`)}</name>\n` +
+      `  </wpt>`,
+    `  <wpt lat="${lastPt[1].toFixed(6)}" lon="${lastPt[0].toFixed(6)}">\n` +
+      `    <name>${escapeXml(`Ziel: ${toName}`)}</name>\n` +
+      `  </wpt>`,
+  ];
+  const points = validPts
     .map((pt) => `      <trkpt lat="${pt[1].toFixed(6)}" lon="${pt[0].toFixed(6)}"></trkpt>`)
     .join('\n');
 
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<gpx version="1.1" creator="MODUM Leg Export" xmlns="http://www.topografix.com/GPX/1/1">\n` +
+    `<gpx version="1.1" creator="MODUM" xmlns="http://www.topografix.com/GPX/1/1">\n` +
     `  <metadata>\n` +
     `    <name>${escapeXml(title)}</name>\n` +
     `    <desc>${escapeXml(`${leg.lineName} · ${leg.departTime}–${leg.arriveTime} | ${leg.distanceKm} km`)}</desc>\n` +
@@ -1035,7 +1182,7 @@ function buildSingleLegGpxString(
 
 /**
  * Builds a GPX XML string filtered by scope: full route, bike-only legs, or a single leg index.
- * Returns null if the requested scope contains no valid track geometry (>= 2 points).
+ * Returns null if the requested scope contains no valid track geometry (>= 2 valid points).
  */
 export function buildFilteredGpxString(
   route: ComputedRoute,
@@ -1043,12 +1190,14 @@ export function buildFilteredGpxString(
   scope: GpxExportScope
 ): string | null {
   if (scope === 'all') {
-    if (!route.legs.some((l) => l.geometry.length >= 2)) return null;
+    if (!route.legs.some((l) => (l.geometry || []).filter(isValidGpxCoord).length >= 2)) return null;
     return buildGpxString(route, nodeMap);
   }
 
   if (scope === 'bike_only') {
-    const bikeLegs = route.legs.filter((l) => l.mode === 'bike' && l.geometry.length >= 2);
+    const bikeLegs = route.legs.filter(
+      (l) => l.mode === 'bike' && (l.geometry || []).filter(isValidGpxCoord).length >= 2
+    );
     if (bikeLegs.length === 0) return null;
     const first = bikeLegs[0];
     const last = bikeLegs[bikeLegs.length - 1];
@@ -1058,14 +1207,15 @@ export function buildFilteredGpxString(
   }
 
   const leg = route.legs[scope.legIndex];
-  if (!leg || leg.geometry.length < 2) return null;
+  if (!leg || (leg.geometry || []).filter(isValidGpxCoord).length < 2) return null;
   const start = leg.fromLabelOverride || nodeMap.get(leg.fromNodeId)?.short_name || 'Start';
   const end = leg.toLabelOverride || nodeMap.get(leg.toNodeId)?.short_name || 'Ziel';
   const title =
     leg.mode === 'bike'
       ? `Rad-Etappe ${scope.legIndex + 1}: ${start} → ${end}`
       : `Etappe ${scope.legIndex + 1}: ${leg.lineName} (${start} → ${end})`;
-  return buildSingleLegGpxString(leg, nodeMap, title);
+  const xml = buildSingleLegGpxString(leg, nodeMap, title);
+  return xml || null;
 }
 
 export async function exportRouteGpx(
@@ -1082,16 +1232,16 @@ export async function exportRouteGpx(
   const start = firstLeg?.fromLabelOverride || nodeMap.get(firstLeg?.fromNodeId || '')?.short_name || 'start';
   const end = lastLeg?.toLabelOverride || nodeMap.get(lastLeg?.toNodeId || '')?.short_name || 'ziel';
 
-  let filename = `modum-${slugify(start)}-${slugify(end)}.gpx`;
+  let filename = sanitizeGpxFilename(`modum-${start}-${end}`);
   let title = `${start} → ${end}`;
   if (scope === 'bike_only') {
-    filename = `modum-rad-${slugify(start)}-${slugify(end)}.gpx`;
+    filename = sanitizeGpxFilename(`modum-rad-${start}-${end}`);
     title = `Radroute ${start} → ${end}`;
   } else if (typeof scope === 'object') {
     const leg = route.legs[scope.legIndex];
     const ls = leg?.fromLabelOverride || nodeMap.get(leg?.fromNodeId || '')?.short_name || 'start';
     const le = leg?.toLabelOverride || nodeMap.get(leg?.toNodeId || '')?.short_name || 'ziel';
-    filename = `modum-etappe-${scope.legIndex + 1}-${slugify(ls)}-${slugify(le)}.gpx`;
+    filename = sanitizeGpxFilename(`modum-etappe-${scope.legIndex + 1}-${ls}-${le}`);
     title = `Etappe ${scope.legIndex + 1}: ${ls} → ${le}`;
   }
 
@@ -1104,9 +1254,9 @@ export function getOsmAndLegDirectUrl(
   target: 'start' | 'end' = 'end',
   mode: 'navigate' | 'show' = 'navigate'
 ): string | null {
-  if (!leg.geometry || leg.geometry.length === 0) return null;
-  const pt = target === 'start' ? leg.geometry[0] : leg.geometry[leg.geometry.length - 1];
-  if (!pt || !Number.isFinite(pt[0]) || !Number.isFinite(pt[1])) return null;
+  const validPts = (leg.geometry || []).filter(isValidGpxCoord);
+  if (validPts.length === 0) return null;
+  const pt = target === 'start' ? validPts[0] : validPts[validPts.length - 1];
   const label =
     target === 'start'
       ? leg.fromLabelOverride || nodeMap.get(leg.fromNodeId)?.name || 'Etappenstart'

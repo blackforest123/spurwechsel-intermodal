@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  Download,
   ExternalLink,
   FileJson,
   Link2,
@@ -34,6 +35,7 @@ import type { ContextFeedbackPrompt } from '../lib/transferContext';
 import {
   buildShareableTripUrl,
   downloadModumTripJson,
+  downloadSingleBikeLegGpx,
   exportSingleBikeLegGpx,
   getOsmAndLegDirectUrl,
   getPerLegBookingHandoffs,
@@ -462,24 +464,36 @@ export default function JourneyModeModal({
           </div>
           <div className="live-handoff-chips">
             {leg.geometry.length >= 2 && (
-              <button
-                type="button"
-                className="preset-chip preset-chip--active"
-                onClick={() => exportSingleBikeLegGpx(leg, nodeMap, 'share')}
-              >
-                <Share2 size={12} aria-hidden="true" /> GPX teilen
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="preset-chip preset-chip--active"
+                  onClick={() => exportSingleBikeLegGpx(leg, nodeMap, 'share')}
+                >
+                  <Share2 size={12} aria-hidden="true" /> GPX teilen
+                </button>
+                <button
+                  type="button"
+                  className="preset-chip"
+                  onClick={() => downloadSingleBikeLegGpx(leg, nodeMap)}
+                >
+                  <Download size={12} aria-hidden="true" /> In Dateien sichern
+                </button>
+              </>
             )}
             {osmUrl && (
               <a
                 className="preset-chip"
                 href={osmUrl}
-                title="Öffnet OsmAnd Maps direkt am Ziel dieser Rad-Etappe"
+                title="Öffnet OsmAnd Maps separat direkt am Ziel dieser Rad-Etappe"
               >
                 <ExternalLink size={12} aria-hidden="true" /> Ziel in OsmAnd
               </a>
             )}
           </div>
+          <p className="gpx-ios-hint">
+            Falls OsmAnd nicht im Share-Menü liegt: „In Dateien sichern“ → in OsmAnd öffnen.
+          </p>
         </div>
       );
     }
