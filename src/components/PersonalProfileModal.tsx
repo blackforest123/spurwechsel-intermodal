@@ -1,9 +1,26 @@
-import { BatteryCharging, Bike, Check, Gauge, ShieldAlert, TrainFront, X, Zap } from 'lucide-react';
+import { useRef, useState } from 'react';
+import {
+  BatteryCharging,
+  Bike,
+  Check,
+  Copy,
+  Download,
+  FileJson,
+  Gauge,
+  Plus,
+  ShieldAlert,
+  Star,
+  TrainFront,
+  Upload,
+  X,
+  Zap,
+} from 'lucide-react';
 import type {
   AssistLevel,
   BikeSharePreference,
   FitnessLevel,
   PersonalProfile,
+  RouteEndpoint,
   VehicleType,
 } from '../types/graph';
 import {
@@ -19,10 +36,24 @@ import {
   VEHICLE_ORDER,
   VEHICLE_SPECS,
 } from '../lib/personalProfile';
+import {
+  buildTemplateProfileBackup,
+  downloadProfileBackupJson,
+  parseProfileBackupJson,
+  type FavoritePlace,
+  type ModumProfileBundle,
+} from '../lib/profileBackupStore';
 
 interface PersonalProfileModalProps {
   profile: PersonalProfile;
+  favoritePlaces: FavoritePlace[];
+  currentFrom: RouteEndpoint;
+  currentTo: RouteEndpoint;
   onChange: (next: PersonalProfile) => void;
+  onAddFavoritePlace: (ep: RouteEndpoint, tag?: string) => void;
+  onRemoveFavoritePlace: (id: string) => void;
+  onBuildBackup: () => ModumProfileBundle;
+  onImportBackup: (bundle: ModumProfileBundle) => void;
   onClose: () => void;
 }
 
@@ -31,9 +62,25 @@ const CHARGER_PRESETS_A = [2, 3, 4, 5];
 
 export default function PersonalProfileModal({
   profile,
+  favoritePlaces,
+  currentFrom,
+  currentTo,
   onChange,
+  onAddFavoritePlace,
+  onRemoveFavoritePlace,
+  onBuildBackup,
+  onImportBackup,
   onClose,
 }: PersonalProfileModalProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [backupStatus, setBackupStatus] = useState<{
+    kind: 'ok' | 'error';
+    text: string;
+  } | null>(null);
+
   const activeVehicle = VEHICLE_SPECS[profile.vehicleType];
   const systemMassKg = getTotalSystemMassKg(profile);
   const usableWh = profile.isElectric ? getUsableBatteryWh(profile) : 0;
@@ -43,6 +90,71 @@ export default function PersonalProfileModal({
 
   const update = (patch: Partial<PersonalProfile>) => {
     onChange({ ...profile, ...patch });
+  };
+
+  const applyRawJson = (rawText: string) => {
+    const result = parseProfileBackupJson(rawText);
+    if (!result.ok) {
+      setBackupStatus({ kind: 'error', text: result.error });
+      return;
+    }
+    onImportBackup(result.bundle);
+    setBackupStatus({
+      kind: 'ok',
+      text: `Importiert: ${result.summary.join(' · ')}.`,
+    });
+    setPasteText('');
+    setPasteOpen(false);
+  };
+
+  const handleExportJson = () => {
+    const bundle = onBuildBackup();
+    downloadProfileBackupJson(bundle, 'modum-profil.json');
+    setBackupStatus({
+      kind: 'ok',
+      text: 'modum-profil.json wurde heruntergeladen.',
+    });
+  };
+
+  const handleCopyJson = async () => {
+    const bundle = onBuildBackup();
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(bundle, null, 2));
+      setCopied(true);
+      setBackupStatus({
+        kind: 'ok',
+        text: 'Profil-JSON in die Zwischenablage kopiert.',
+      });
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setBackupStatus({
+        kind: 'error',
+        text: 'Zwischenablage nicht verfügbar – bitte „JSON exportieren“ nutzen.',
+      });
+    }
+  };
+
+  const handleDownloadTemplate = () => {
+    downloadProfileBackupJson(buildTemplateProfileBackup(), 'modum-profil-vorlage.json');
+    setBackupStatus({
+      kind: 'ok',
+      text: 'Vorlage modum-profil-vorlage.json heruntergeladen.',
+    });
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      applyRawJson(text);
+    } catch {
+      setBackupStatus({
+        kind: 'error',
+        text: 'Die Datei konnte nicht gelesen werden.',
+      });
+    }
   };
 
   const handleSelectVehicle = (type: VehicleType) => {
@@ -397,6 +509,186 @@ export default function PersonalProfileModal({
                   </div>
                 </div>
               </>
+            )}
+          </section>
+
+          {/* 5. Lieblingsorte */}
+          <section className="profile-section" aria-label="Lieblingsorte">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+              <Star size={14} color="var(--pine-700)" />
+              <span className="field-label" style={{ margin: 0 }}>
+                Lieblingsorte ({favoritePlaces.length})
+              </span>
+            </div>
+            <p style={{ margin: '0 0 8px', fontSize: '0.73rem', color: 'var(--ink-secondary)' }}>
+              Erscheinen ganz oben in der Start-/Ziel-Suche und werden im JSON-Profil mitgesichert.
+            </p>
+            <div className="presets-bar" style={{ marginBottom: favoritePlaces.length > 0 ? 8 : 0 }}>
+              <button
+                type="button"
+                className="preset-chip"
+                onClick={() => {
+                  onAddFavoritePlace(currentFrom, 'Start');
+                  setBackupStatus({
+                    kind: 'ok',
+                    text: `Start „${currentFrom.shortName || currentFrom.name}“ als Lieblingsort gespeichert.`,
+                  });
+                }}
+              >
+                <Plus size={12} /> Start speichern: {currentFrom.shortName || currentFrom.name}
+              </button>
+              <button
+                type="button"
+                className="preset-chip"
+                onClick={() => {
+                  onAddFavoritePlace(currentTo, 'Ziel');
+                  setBackupStatus({
+                    kind: 'ok',
+                    text: `Ziel „${currentTo.shortName || currentTo.name}“ als Lieblingsort gespeichert.`,
+                  });
+                }}
+              >
+                <Plus size={12} /> Ziel speichern: {currentTo.shortName || currentTo.name}
+              </button>
+            </div>
+            {favoritePlaces.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {favoritePlaces.map((place) => (
+                  <span
+                    key={place.id}
+                    className="preset-chip"
+                    style={{ gap: 5, paddingRight: 6 }}
+                  >
+                    <span>
+                      ★ {place.shortName || place.name}
+                      {place.tag ? ` (${place.tag})` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveFavoritePlace(place.id)}
+                      aria-label={`${place.name} aus Lieblingsorten entfernen`}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: 'var(--ink-muted)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        padding: 2,
+                      }}
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* 6. JSON-Profil (Export & Import) */}
+          <section className="profile-section" aria-label="Profil sichern und laden (JSON)">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+              <FileJson size={14} color="var(--pine-700)" />
+              <span className="field-label" style={{ margin: 0 }}>
+                Profil sichern &amp; laden (JSON)
+              </span>
+            </div>
+            <p style={{ margin: '0 0 8px', fontSize: '0.73rem', color: 'var(--ink-secondary)' }}>
+              Enthält Fahrerprofil, Präferenzen (z. B. ohne Fernverkehr, Layer), Lieblingsorte, Schnelltouren, Bewertungen, eigene Events und Notizen.
+            </p>
+            <div className="presets-bar" style={{ flexWrap: 'wrap' }}>
+              <button type="button" className="preset-chip" onClick={handleExportJson}>
+                <Download size={12} /> JSON exportieren
+              </button>
+              <button type="button" className="preset-chip" onClick={handleCopyJson}>
+                {copied ? <Check size={12} /> : <Copy size={12} />}
+                {copied ? 'Kopiert' : 'Kopieren'}
+              </button>
+              <button type="button" className="preset-chip" onClick={handleDownloadTemplate}>
+                <FileJson size={12} /> Vorlage
+              </button>
+              <button
+                type="button"
+                className="preset-chip preset-chip--active"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload size={12} /> JSON-Datei laden
+              </button>
+              <button
+                type="button"
+                className="preset-chip"
+                onClick={() => setPasteOpen((v) => !v)}
+              >
+                {pasteOpen ? 'Einfügen schließen' : 'JSON direkt einfügen'}
+              </button>
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleFileChange}
+              style={{ display: 'none' }}
+              aria-hidden="true"
+              tabIndex={-1}
+            />
+
+            {pasteOpen && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+                <textarea
+                  value={pasteText}
+                  onChange={(e) => setPasteText(e.target.value)}
+                  rows={5}
+                  placeholder='{ "schemaVersion": 1, "favoritePlaces": [ ... ] }'
+                  aria-label="JSON-Profil einfügen"
+                  style={{
+                    width: '100%',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-strong)',
+                    background: 'var(--surface-white)',
+                    color: 'var(--ink-primary)',
+                    padding: 8,
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.78rem',
+                    resize: 'vertical',
+                  }}
+                />
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    disabled={!pasteText.trim()}
+                    onClick={() => applyRawJson(pasteText)}
+                  >
+                    <Upload size={13} /> Importieren
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {backupStatus && (
+              <div
+                role={backupStatus.kind === 'error' ? 'alert' : 'status'}
+                style={{
+                  marginTop: 8,
+                  padding: '8px 10px',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: '0.76rem',
+                  fontWeight: 600,
+                  background:
+                    backupStatus.kind === 'error'
+                      ? 'color-mix(in srgb, var(--color-hub-amber) 14%, var(--surface-white))'
+                      : 'var(--pine-50)',
+                  border:
+                    backupStatus.kind === 'error'
+                      ? '1px solid color-mix(in srgb, var(--color-hub-amber) 50%, var(--surface-white))'
+                      : '1px solid var(--pine-200, var(--border-strong))',
+                  color:
+                    backupStatus.kind === 'error' ? 'var(--ink-primary)' : 'var(--pine-800)',
+                }}
+              >
+                {backupStatus.text}
+              </div>
             )}
           </section>
 

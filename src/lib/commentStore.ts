@@ -49,7 +49,7 @@ export function loadComments(): NodeComment[] {
   }
 }
 
-function saveComments(comments: NodeComment[]): void {
+export function saveComments(comments: NodeComment[]): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(comments));

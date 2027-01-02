@@ -74,6 +74,7 @@ import {
   buildCustomDestinationNodes,
   deleteComment,
   loadComments,
+  saveComments,
   type NewCommentInput,
 } from './lib/commentStore';
 import {
@@ -93,6 +94,7 @@ import {
   ASSIST_SPECS,
   BIKE_SHARE_SPECS,
   evaluateRouteForProfile,
+  getDefaultPersonalProfile,
   getTotalSystemMassKg,
   getUsableBatteryWh,
   loadPersonalProfile,
@@ -160,9 +162,19 @@ import {
   getRouteRating,
   getRouteRatingScoreOffset,
   loadRouteRatings,
+  saveRouteRatings,
   toggleRouteRating,
   type RouteRatingValue,
 } from './lib/routeRatingsStore';
+import {
+  FAVORITE_PLACES_STORAGE_KEY,
+  buildProfileBackup,
+  favoritePlaceToNode,
+  loadFavoritePlaces,
+  saveFavoritePlaces,
+  type FavoritePlace,
+  type ModumProfileBundle,
+} from './lib/profileBackupStore';
 
 const MODE_META: Record<string, { label: string; className: string }> = {
   rail: { label: 'Bahn', className: 'badge--rail' },
@@ -424,6 +436,9 @@ export default function App() {
   const [personalProfile, setPersonalProfile] = useState<PersonalProfile>(() =>
     loadPersonalProfile()
   );
+  const [favoritePlaces, setFavoritePlaces] = useState<FavoritePlace[]>(() =>
+    loadFavoritePlaces()
+  );
   // Mobile-First Map-First Bottom-Sheet: default 'peek' keeps >= 70% of mobile viewport on the map
   const [mobileSheetSnap, setMobileSheetSnap] = useState<'peek' | 'half' | 'full'>('peek');
   const { isKeyboardOpen } = useVisualViewport();
@@ -550,16 +565,26 @@ export default function App() {
     return nodes;
   }, [staticExtraEvents, customEvents, existingNodeIds]);
 
+  const favoritePlaceNodes = useMemo(
+    () => favoritePlaces.map(favoritePlaceToNode),
+    [favoritePlaces]
+  );
+
   const customDestinationNodes = useMemo(() => {
     const seen = new Set(existingNodeIds);
     const merged: KnowledgeNode[] = [];
-    for (const n of [...commentDestinationNodes, ...customEventNodes, ...eventsStaysNodes]) {
+    for (const n of [
+      ...favoritePlaceNodes,
+      ...commentDestinationNodes,
+      ...customEventNodes,
+      ...eventsStaysNodes,
+    ]) {
       if (seen.has(n.id)) continue;
       seen.add(n.id);
       merged.push(n);
     }
     return merged;
-  }, [commentDestinationNodes, customEventNodes, eventsStaysNodes, existingNodeIds]);
+  }, [favoritePlaceNodes, commentDestinationNodes, customEventNodes, eventsStaysNodes, existingNodeIds]);
 
   const nodeMap = useMemo(() => {
     const map = new Map<string, KnowledgeNode>();
@@ -881,6 +906,177 @@ export default function App() {
     savePersonalProfile(next);
   }, []);
 
+  const handleAddFavoritePlace = useCallback((ep: RouteEndpoint, tag?: string) => {
+    const [lng, lat] = ep.coordinates;
+    const rounded: [number, number] = [Number(lng.toFixed(6)), Number(lat.toFixed(6))];
+    const nextPlace: FavoritePlace = {
+      id: ep.id || `fav-${Math.round(lng * 1000)}-${Math.round(lat * 1000)}`,
+      name: ep.name,
+      shortName: ep.shortName || ep.name,
+      coordinates: rounded,
+      country: ep.country || inferCountryFromCoords(lng, lat),
+      tag: tag?.trim() || undefined,
+    };
+    setFavoritePlaces((prev) => {
+      const idx = prev.findIndex(
+        (p) =>
+          p.id === nextPlace.id ||
+          (Math.abs(p.coordinates[0] - rounded[0]) < 0.0005 &&
+            Math.abs(p.coordinates[1] - rounded[1]) < 0.0005)
+      );
+      const next = [...prev];
+      if (idx >= 0) {
+        next[idx] = { ...next[idx], ...nextPlace };
+      } else {
+        next.unshift(nextPlace);
+      }
+      saveFavoritePlaces(next);
+      return next;
+    });
+  }, []);
+
+  const handleRemoveFavoritePlace = useCallback((id: string) => {
+    setFavoritePlaces((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      saveFavoritePlaces(next);
+      return next;
+    });
+  }, []);
+
+  const handleGetProfileBackup = useCallback((): ModumProfileBundle => {
+    let railLayer = false;
+    let bikeLayer = false;
+    try {
+      railLayer = window.localStorage.getItem('modum_map_layer_rail') === '1';
+      bikeLayer = window.localStorage.getItem('modum_map_layer_bike') === '1';
+    } catch {
+      // Ignore storage access errors
+    }
+    return buildProfileBackup({
+      personalProfile,
+      preferences: {
+        regionalOnly,
+        railLayer,
+        bikeLayer,
+        bikeSurfaceProfile: bikeRoutingProfile,
+        profile,
+      },
+      favoritePlaces,
+      quickTrips,
+      routeRatings,
+      customEvents,
+      comments,
+    });
+  }, [
+    personalProfile,
+    regionalOnly,
+    bikeRoutingProfile,
+    profile,
+    favoritePlaces,
+    quickTrips,
+    routeRatings,
+    customEvents,
+    comments,
+  ]);
+
+  const handleImportProfileBundle = useCallback(
+    (bundle: ModumProfileBundle) => {
+      if (bundle.personalProfile) {
+        const mergedProfile: PersonalProfile = {
+          ...getDefaultPersonalProfile(),
+          ...personalProfile,
+          ...bundle.personalProfile,
+        };
+        handleUpdatePersonalProfile(mergedProfile);
+      }
+      if (bundle.preferences) {
+        if (typeof bundle.preferences.regionalOnly === 'boolean') {
+          setRegionalOnly(bundle.preferences.regionalOnly);
+          try {
+            window.localStorage.setItem(
+              'spurwechsel_regional_only_v1',
+              bundle.preferences.regionalOnly ? '1' : '0'
+            );
+          } catch {
+            // Ignore storage errors
+          }
+        }
+        if (bundle.preferences.bikeSurfaceProfile) {
+          setBikeRoutingProfile(bundle.preferences.bikeSurfaceProfile);
+        }
+        if (bundle.preferences.profile) {
+          setProfile(bundle.preferences.profile);
+        }
+        if (typeof bundle.preferences.railLayer === 'boolean') {
+          try {
+            window.localStorage.setItem(
+              'modum_map_layer_rail',
+              bundle.preferences.railLayer ? '1' : '0'
+            );
+          } catch {
+            // Ignore storage errors
+          }
+        }
+        if (typeof bundle.preferences.bikeLayer === 'boolean') {
+          try {
+            window.localStorage.setItem(
+              'modum_map_layer_bike',
+              bundle.preferences.bikeLayer ? '1' : '0'
+            );
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      }
+      if (bundle.favoritePlaces && bundle.favoritePlaces.length > 0) {
+        setFavoritePlaces((prev) => {
+          const next = [...prev];
+          for (const item of bundle.favoritePlaces!) {
+            const idx = next.findIndex((p) => p.id === item.id);
+            if (idx >= 0) next[idx] = item;
+            else next.push(item);
+          }
+          saveFavoritePlaces(next);
+          return next;
+        });
+      }
+      if (bundle.quickTrips && bundle.quickTrips.length > 0) {
+        const mergedTrips = [...quickTrips];
+        for (const trip of bundle.quickTrips) {
+          const idx = mergedTrips.findIndex((t) => t.id === trip.id);
+          if (idx >= 0) mergedTrips[idx] = trip;
+          else mergedTrips.unshift(trip);
+        }
+        handleSaveQuickTrips(mergedTrips);
+      }
+      if (bundle.routeRatings && Object.keys(bundle.routeRatings).length > 0) {
+        const mergedRatings = { ...routeRatings, ...bundle.routeRatings };
+        saveRouteRatings(mergedRatings);
+        setRouteRatings(mergedRatings);
+      }
+      if (bundle.customEvents && bundle.customEvents.length > 0) {
+        setCustomEvents(addCustomEvents(bundle.customEvents));
+      }
+      if (bundle.comments && bundle.comments.length > 0) {
+        setComments((prev) => {
+          const byId = new Map<string, NodeComment>();
+          for (const c of prev) byId.set(c.id, c);
+          for (const c of bundle.comments!) byId.set(c.id, c);
+          const next = Array.from(byId.values());
+          saveComments(next);
+          return next;
+        });
+      }
+    },
+    [
+      personalProfile,
+      handleUpdatePersonalProfile,
+      quickTrips,
+      handleSaveQuickTrips,
+      routeRatings,
+    ]
+  );
+
   const handleApplyAssistMode = useCallback((mode: AssistLevel) => {
     setPersonalProfile((prev) => {
       const next = { ...prev, assistMode: mode };
@@ -1181,11 +1377,13 @@ export default function App() {
         'spurwechsel_weekend_custom_v1',
         'spurwechsel_legal_ack_v1',
         QUICK_TRIPS_STORAGE_KEY,
+        FAVORITE_PLACES_STORAGE_KEY,
       ].forEach((k) => window.localStorage.removeItem(k));
     } catch {
       // Ignore storage errors
     }
     setComments([]);
+    setFavoritePlaces([]);
     setPersonalProfile(loadPersonalProfile());
     setWeekendStoreVersion((v) => v + 1);
     setQuickTripsVersion((v) => v + 1);
@@ -3166,7 +3364,14 @@ export default function App() {
         <ModalPortal onClose={() => setShowProfileModal(false)}>
           <PersonalProfileModal
             profile={personalProfile}
+            favoritePlaces={favoritePlaces}
+            currentFrom={fromEndpoint}
+            currentTo={toEndpoint}
             onChange={handleUpdatePersonalProfile}
+            onAddFavoritePlace={handleAddFavoritePlace}
+            onRemoveFavoritePlace={handleRemoveFavoritePlace}
+            onBuildBackup={handleGetProfileBackup}
+            onImportBackup={handleImportProfileBundle}
             onClose={() => setShowProfileModal(false)}
           />
         </ModalPortal>

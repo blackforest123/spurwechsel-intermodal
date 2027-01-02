@@ -70,14 +70,23 @@ export default function PlaceSearchInput({
     let cancelled = false;
     const trimmed = query.trim();
 
-    // When input matches current selected value or is empty, show curated hubs + regions immediately
+    // When input matches current selected value or is empty, show favorites first, then core hubs + regions
     if (!trimmed || trimmed === value.name) {
-      const defaults = [
-        ...graphNodes.filter((n) => n.is_core_hub),
-        ...graphNodes.filter((n) => n.type === 'region' || n.type === 'poi'),
-        ...customNodes,
-      ].map(nodeToEndpoint);
-      setSuggestions(defaults);
+      const favoriteNodes = customNodes.filter((n) => n.region_label.startsWith('★'));
+      const otherCustomNodes = customNodes.filter((n) => !n.region_label.startsWith('★'));
+      const seen = new Set<string>();
+      const ordered: KnowledgeNode[] = [];
+      for (const n of [
+        ...favoriteNodes,
+        ...graphNodes.filter((x) => x.is_core_hub),
+        ...graphNodes.filter((x) => x.type === 'region' || x.type === 'poi'),
+        ...otherCustomNodes,
+      ]) {
+        if (seen.has(n.id)) continue;
+        seen.add(n.id);
+        ordered.push(n);
+      }
+      setSuggestions(ordered.map(nodeToEndpoint));
       setSearching(false);
       return;
     }
